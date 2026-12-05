@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { browser } from "react-dom";
+import { usePathname } from "next/navigation";
 import {
   clearTransactions,
   loadSettings,
@@ -21,6 +22,7 @@ import {
 import { dayKey, todayKey, type DayKey } from "@/lib/dates";
 import { roundMoney } from "@/lib/format";
 import { dictionaries, type Dictionary } from "@/lib/i18n";
+import { hasSeenOnboarding, ONBOARDING_TOUR_HASH } from "@/lib/onboarding";
 import { intakeSms, needsClipboardHandover, readIncomingSms, stripIncomingSms } from "@/lib/sms-intake";
 import {
   isCustomCategoryId,
@@ -50,6 +52,8 @@ export type TxSheetDraft = {
 
 export type Sheet =
   | { type: "add" }
+  | { type: "onboarding" }
+  | { type: "feature-tour" }
   | { type: "sms"; text?: string }
   | { type: "paste" }
   | { type: "calendar" }
@@ -159,6 +163,7 @@ function createInitialState(): InitialState {
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   use(browser("Accounting data is stored in browser cookies."));
 
+  const pathname = usePathname();
   const [initial] = useState(createInitialState);
   const [settings, setSettings] = useState(initial.settings);
   const [transactions, setTransactions] = useState(initial.transactions);
@@ -356,6 +361,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     ask();
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
+
+  useEffect(() => {
+    if (pathname !== "/app") return;
+    const openRequestedTour = () => {
+      if (location.hash !== ONBOARDING_TOUR_HASH) return;
+      history.replaceState(history.state, "", location.pathname + location.search);
+      setSheet((current) => current ?? { type: "feature-tour" });
+    };
+    openRequestedTour();
+    window.addEventListener("hashchange", openRequestedTour);
+    return () => window.removeEventListener("hashchange", openRequestedTour);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (pathname !== "/app" || initial.incoming || sheet || transactions.length || hasSeenOnboarding()) return;
+
+    // Let incoming SMS and the iOS clipboard prompt take priority over the introduction.
+    const timer = window.setTimeout(() => {
+      if (!hasSeenOnboarding()) setSheet((current) => current ?? { type: "onboarding" });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [pathname, initial.incoming, sheet, transactions.length]);
 
   const confirmSms = useCallback(
     (tx: Transaction) => {

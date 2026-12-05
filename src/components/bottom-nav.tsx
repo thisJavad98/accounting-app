@@ -8,6 +8,12 @@ import { useStore } from "./store";
 
 type NavHref = "/app" | "/app/reports/savings" | "/app/reports" | "/app/settings";
 
+const tourTargets: Partial<Record<NavHref, string>> = {
+  "/app": "day",
+  "/app/reports": "reports",
+  "/app/reports/savings": "savings",
+};
+
 function isNavActive(pathname: string, href: NavHref): boolean {
   if (href === "/app") return pathname === "/app";
   if (href === "/app/reports/savings") {
@@ -46,6 +52,7 @@ export function BottomNav() {
       <div className="flex justify-end px-5 pb-3">
         <button
           type="button"
+          data-tour-target="add"
           onClick={() => openSheet({ type: "add" })}
           className="pointer-events-auto inline-flex h-14 items-center gap-2 rounded-full bg-brand ps-5 pe-6 text-base font-semibold text-on-brand shadow-[0_10px_30px_-10px_rgb(200_68_15/0.6)] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97]"
         >
@@ -62,6 +69,7 @@ export function BottomNav() {
                 <li key={href}>
                   <AppLink
                     href={href}
+                    data-tour-target={tourTargets[href]}
                     aria-current={active ? "page" : undefined}
                     className={`flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors ${
                       active ? "text-brand" : "text-muted"

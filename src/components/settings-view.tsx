@@ -2,6 +2,7 @@
 
 import {
   AppleLogo,
+  BookOpen,
   CaretRight,
   Desktop,
   DeviceMobile,
@@ -136,7 +137,7 @@ function InstallCard() {
 }
 
 export function SettingsView() {
-  const { t, settings, transactions, setLocale, setCurrency, setTheme, replaceAll, notify } = useStore();
+  const { t, settings, transactions, setLocale, setCurrency, setTheme, replaceAll, notify, openSheet } = useStore();
   const [confirmClear, setConfirmClear] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const locale = settings.locale;
@@ -174,6 +175,21 @@ export function SettingsView() {
   return (
     <div className="flex flex-col gap-9 px-5 pt-[max(env(safe-area-inset-top),1.5rem)]">
       <h1 className="text-2xl font-black tracking-tight">{t.settings.title}</h1>
+
+      <button
+        type="button"
+        onClick={(event) => {
+          event.currentTarget.focus();
+          openSheet({ type: "onboarding" });
+        }}
+        className="flex min-h-14 items-center gap-3 rounded-2xl bg-sunken p-3 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      >
+        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
+          <BookOpen size={22} weight="duotone" aria-hidden />
+        </span>
+        <span className="flex-1 font-bold">{t.onboarding.replay}</span>
+        <CaretRight size={18} weight="bold" className="shrink-0 text-faint rtl:rotate-180" aria-hidden />
+      </button>
 
       <Section title={t.settings.install}>
         <InstallCard />
