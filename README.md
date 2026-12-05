@@ -34,7 +34,7 @@ Transactions are stored as compact tuples, deflate-compressed, base64-encoded an
 
 ## Android TWA for Cafe Bazaar
 
-The Android package is `app.dakhl.twa`. Its launcher opens `/app` on the production origin. Cafe Bazaar reads that origin from `android.support.customtabs.trusted.DEFAULT_URL` and checks the `cafebazaar_twa` entry in [assetlinks.json](public/.well-known/assetlinks.json). The Android and Chrome association in the same file uses the SHA-256 fingerprint of the installed APK's signing certificate.
+The Android package is `app.dakhl.twa` and requires Android 7.0 or later. Its launcher opens `/app` on the production origin. Cafe Bazaar reads that origin from `android.support.customtabs.trusted.DEFAULT_URL` and checks the `cafebazaar_twa` entry in [assetlinks.json](public/.well-known/assetlinks.json). The Android and Chrome association in the same file uses the SHA-256 fingerprint of the installed APK's signing certificate.
 
 Build the signed APK with Bubblewrap CLI 1.27.0, JDK 17 (`JAVA_HOME`), Android SDK Platform 36 and Build Tools 36.0.0. Set `ANDROID_HOME` if the SDK is installed outside Bubblewrap's default directory. The Bubblewrap configuration must also point to the installed JDK and SDK.
 
