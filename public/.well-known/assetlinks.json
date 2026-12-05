@@ -1,0 +1,19 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.dakhl.twa",
+      "sha256_cert_fingerprints": [
+        "E4:A7:95:E1:09:D7:A4:38:C4:00:D8:2A:A3:17:21:9A:10:26:B0:90:75:E9:76:75:A3:07:48:2A:E7:E1:F3:40"
+      ]
+    }
+  },
+  {
+    "relation": ["check_validation"],
+    "target": {
+      "namespace": "cafebazaar_twa",
+      "package_name": "app.dakhl.twa"
+    }
+  }
+]

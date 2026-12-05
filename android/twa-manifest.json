@@ -1,0 +1,58 @@
+{
+  "packageId": "app.dakhl.twa",
+  "host": "accounting-app-lemon-nine.vercel.app",
+  "name": "دخل",
+  "launcherName": "دخل",
+  "display": "standalone",
+  "displayOverride": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "themeColor": "#c8440f",
+  "themeColorDark": "#111113",
+  "navigationColor": "#fafafa",
+  "navigationColorDark": "#111113",
+  "backgroundColor": "#fafafa",
+  "startUrl": "/app",
+  "fullScopeUrl": "https://accounting-app-lemon-nine.vercel.app/",
+  "webManifestUrl": "https://accounting-app-lemon-nine.vercel.app/manifest.webmanifest",
+  "iconUrl": "https://accounting-app-lemon-nine.vercel.app/icons/512",
+  "maskableIconUrl": "https://accounting-app-lemon-nine.vercel.app/icons/maskable",
+  "splashScreenFadeOutDuration": 300,
+  "fallbackType": "customtabs",
+  "enableNotifications": true,
+  "appVersion": "1.0.0",
+  "appVersionCode": 1,
+  "minSdkVersion": 23,
+  "signingKey": {
+    "path": "./release.p12",
+    "alias": "dakhl"
+  },
+  "shareTarget": {
+    "action": "https://accounting-app-lemon-nine.vercel.app/app",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text"
+    }
+  },
+  "shortcuts": [
+    {
+      "name": "امروز",
+      "shortName": "امروز",
+      "url": "https://accounting-app-lemon-nine.vercel.app/app",
+      "chosenIconUrl": "https://accounting-app-lemon-nine.vercel.app/icons/192"
+    },
+    {
+      "name": "گزارش ماه",
+      "shortName": "ماه",
+      "url": "https://accounting-app-lemon-nine.vercel.app/app/month",
+      "chosenIconUrl": "https://accounting-app-lemon-nine.vercel.app/icons/192"
+    },
+    {
+      "name": "تنظیمات",
+      "shortName": "تنظیمات",
+      "url": "https://accounting-app-lemon-nine.vercel.app/app/settings",
+      "chosenIconUrl": "https://accounting-app-lemon-nine.vercel.app/icons/192"
+    }
+  ]
+}
