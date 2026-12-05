@@ -88,6 +88,12 @@ html {
   -webkit-tap-highlight-color: transparent;
 }
 
+@media (any-pointer: coarse) {
+  html {
+    touch-action: pan-x pan-y;
+  }
+}
+
 /* Mobile: block long-press text selection / callout; keep form fields editable. */
 @media (hover: none) and (pointer: coarse) {
   html {

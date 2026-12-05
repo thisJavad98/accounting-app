@@ -141,7 +141,7 @@ export function BankInventoryCard() {
             }}
             rows={4}
             placeholder={t.inventory.smsPlaceholder}
-            className={`${inputClass} h-auto py-2.5 text-xs leading-relaxed`}
+            className={`${inputClass} h-auto py-2.5 leading-relaxed pointer-fine:text-xs`}
           />
 
           {preview.items.length > 0 && (
