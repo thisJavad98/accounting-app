@@ -19,8 +19,8 @@
   "splashScreenFadeOutDuration": 300,
   "fallbackType": "customtabs",
   "enableNotifications": true,
-  "appVersion": "1.5.0",
-  "appVersionCode": 2,
+  "appVersion": "2.0.0",
+  "appVersionCode": 3,
   "minSdkVersion": 24,
   "signingKey": {
     "path": "./release.p12",

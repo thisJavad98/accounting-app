@@ -4,7 +4,7 @@ Mobile-first personal accounting in Persian and English. Paste a bank SMS, revie
 
 Live: [accounting-app-lemon-nine.vercel.app](https://accounting-app-lemon-nine.vercel.app) (landing page), with the app itself at [`/app`](https://accounting-app-lemon-nine.vercel.app/app).
 
-V1.5 is the Foundation & Stability Update. See [CHANGELOG.md](CHANGELOG.md), [V1.5_RELEASE_NOTES.md](V1.5_RELEASE_NOTES.md), and [V1.5_QA_REPORT.md](V1.5_QA_REPORT.md).
+V2.0 is the local redesign and financial planner on `feature/dakhl-v2`. Production remains V1.5.0 until an explicit release. See [CHANGELOG.md](CHANGELOG.md), [docs/V2_IMPLEMENTATION_PLAN.md](docs/V2_IMPLEMENTATION_PLAN.md), and [docs/V2_TEST_REPORT.md](docs/V2_TEST_REPORT.md).
 
 Settings has install guidance, light, dark and system themes, language, currency, JSON backup, CSV export, transaction search, and SMS import instructions.
 
@@ -37,7 +37,7 @@ The SMS is parsed in the browser. Amount, currency, income or expense, bank, bal
 
 ## Storage
 
-Financial records live in the IndexedDB database `dakhl` (schema version 1). Language and appearance remain in `dk_lang` and `dk_theme` cookies so the first paint can set locale and theme. Existing cookie ledgers (`dk_tn`, `dk_t0..t2`, `dk_sav`, and related preference cookies) migrate automatically on first V1.5 launch. See [DATA_MODEL.md](DATA_MODEL.md) and [BACKUP_FORMAT.md](BACKUP_FORMAT.md).
+Financial records live in the IndexedDB database `dakhl` (schema version 2). Language and appearance remain in `dk_lang` and `dk_theme` cookies so the first paint can set locale and theme. Existing cookie ledgers (`dk_tn`, `dk_t0..t2`, `dk_sav`, and related preference cookies) migrate automatically on first V1.5 launch. See [DATA_MODEL.md](DATA_MODEL.md) and [BACKUP_FORMAT.md](BACKUP_FORMAT.md).
 
 ## Android TWA for Cafe Bazaar
 

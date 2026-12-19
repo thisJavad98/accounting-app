@@ -2,7 +2,11 @@ import { categoryLabel, isBuiltinCategory, isCustomCategoryId } from "./categori
 import type { DatabaseSnapshot, FinancialData, RestoreData } from "./database";
 import { dictionaries } from "./i18n";
 import { legacyTransaction } from "./legacy-data";
-import { asObject, RecordError, validateAccount, validateHolding, validateRelationships, validateSettings, validateTransaction } from "./records";
+import {
+  asObject, RecordError, validateAccount, validateAccountMapping, validateAdjustment, validateBudget,
+  validateCategoryMemory, validateContribution, validateGoal, validateHolding, validateRelationships,
+  validateSettings, validateTag, validateTransaction,
+} from "./records";
 import type { Account, Currency, Settings, Transaction } from "./types";
 
 export const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
@@ -13,17 +17,24 @@ export class BackupError extends Error {
   }
 }
 
-export type BackupPreview = { version: 1 | 2; exportedAt?: string; data: RestoreData };
+export type BackupPreview = { version: 1 | 2 | 3; exportedAt?: string; data: RestoreData };
 
-export function exportBackup(snapshot: FinancialData & Partial<Pick<DatabaseSnapshot, "migration">>, now = new Date()): string {
+export function exportBackup(snapshot: Partial<FinancialData> & Pick<FinancialData, "transactions" | "accounts" | "holdings" | "settings"> & Partial<Pick<DatabaseSnapshot, "migration">>, now = new Date()): string {
   return JSON.stringify({
     app: "dakhl",
-    version: 2,
+    version: 3,
     exportedAt: now.toISOString(),
     transactions: snapshot.transactions,
     accounts: snapshot.accounts,
     holdings: snapshot.holdings,
     settings: snapshot.settings,
+    budgets: snapshot.budgets ?? [],
+    goals: snapshot.goals ?? [],
+    contributions: snapshot.contributions ?? [],
+    tags: snapshot.tags ?? [],
+    adjustments: snapshot.adjustments ?? [],
+    categoryMemory: snapshot.categoryMemory ?? [],
+    accountMappings: snapshot.accountMappings ?? [],
     migration: snapshot.migration ?? undefined,
   }, null, 2);
 }
@@ -63,9 +74,9 @@ export function previewBackup(json: string, legacyCurrency: Currency): BackupPre
       if (row.accountId || row.smsFingerprint) throw new RecordError("relationship");
       return row;
     });
-    return { version, data: { transactions, holdings: [], accounts: [] } };
+    return { version, data: { transactions, holdings: [], accounts: [], budgets: [], goals: [], contributions: [], tags: [], adjustments: [], categoryMemory: [], accountMappings: [] } };
   }
-  if (version !== 2 || header?.app !== "dakhl") throw new BackupError("unsupported");
+  if ((version !== 2 && version !== 3) || header?.app !== "dakhl") throw new BackupError("unsupported");
   const exportedAt = header.exportedAt;
   if (typeof exportedAt !== "string" || !/^\d{4}-\d{2}-\d{2}T/.test(exportedAt) || !Number.isFinite(Date.parse(exportedAt))) {
     throw new BackupError("invalid", "exportedAt");
@@ -90,7 +101,14 @@ export function previewBackup(json: string, legacyCurrency: Currency): BackupPre
     if (fingerprints.has(row.smsFingerprint)) throw new BackupError("duplicates", `transactions #${index + 1}`);
     fingerprints.add(row.smsFingerprint);
   }
-  return { version, exportedAt, data: { settings, accounts, transactions, holdings } };
+  const budgets = version === 3 ? list(header.budgets ?? [], "budgets", validateBudget) : [];
+  const goals = version === 3 ? list(header.goals ?? [], "goals", validateGoal) : [];
+  const contributions = version === 3 ? list(header.contributions ?? [], "contributions", validateContribution) : [];
+  const tags = version === 3 ? list(header.tags ?? [], "tags", validateTag) : [];
+  const adjustments = version === 3 ? list(header.adjustments ?? [], "adjustments", validateAdjustment) : [];
+  const categoryMemory = version === 3 ? list(header.categoryMemory ?? [], "categoryMemory", validateCategoryMemory) : [];
+  const accountMappings = version === 3 ? list(header.accountMappings ?? [], "accountMappings", validateAccountMapping) : [];
+  return { version, exportedAt, data: { settings, accounts, transactions, holdings, budgets, goals, contributions, tags, adjustments, categoryMemory, accountMappings } };
 }
 
 function csvCell(value: string | number): string {

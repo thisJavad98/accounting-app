@@ -15,6 +15,7 @@ import {
 } from "@/lib/transaction-query";
 import type { Currency } from "@/lib/types";
 import { AppLink } from "./app-link";
+import { v2 } from "@/lib/v2-copy";
 import { FieldSelect } from "./field-select";
 import { Money } from "./money";
 import { useStore } from "./store";
@@ -37,11 +38,12 @@ type FilterDraft = {
   account: string;
   source: NonNullable<TransactionFilters["source"]> | "";
   classification: NonNullable<TransactionFilters["classification"]> | "";
+  tag: string;
 };
 
 const emptyDraft = (currency: Currency): FilterDraft => ({
   currency, from: "", through: "", minimum: "", maximum: "", kind: "",
-  category: "", bank: "", account: "", source: "", classification: "",
+  category: "", bank: "", account: "", source: "", classification: "", tag: "",
 });
 
 const copy = {
@@ -76,7 +78,13 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export function TransactionSearchView() {
-  const { settings, t, transactions, accounts, notify } = useStore();
+  const { settings, t, transactions, accounts, tags, notify, saveTransactions, deleteTransactions } = useStore();
+  const planner = v2[settings.locale];
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkCategory, setBulkCategory] = useState("");
+  const [bulkAccount, setBulkAccount] = useState("");
+  const [bulkTag, setBulkTag] = useState("");
   const { locale, currency } = settings;
   const words = copy[locale];
   const Back = locale === "fa" ? ArrowRight : ArrowLeft;
@@ -113,6 +121,7 @@ export function TransactionSearchView() {
     active.bank && (index.banks.find((option) => option.key === active.bank)?.label ?? active.bank),
     active.account && (index.accounts.find((option) => option.key === active.account)?.label ?? active.account.split(":").at(-1)),
     active.source && sources[active.source], active.classification && classifications[active.classification],
+    active.tag && (tags.find((tag) => tag.id === active.tag)?.name ?? active.tag),
   ].filter(Boolean);
 
   function change<K extends keyof FilterDraft>(key: K, value: FilterDraft[K]) {
@@ -146,6 +155,7 @@ export function TransactionSearchView() {
       minimum: minimum ?? undefined, maximum: maximum ?? undefined,
       kind: draft.kind || undefined, category: draft.category || undefined, bank: draft.bank || undefined,
       account: draft.account || undefined, source: draft.source || undefined, classification: draft.classification || undefined,
+      tag: draft.tag || undefined,
     });
     setPage(0);
     const details = form.closest("details");
@@ -242,6 +252,12 @@ export function TransactionSearchView() {
               {Object.entries(classifications).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </FieldSelect>
           </Field>
+          <Field label={planner.tags}>
+            <FieldSelect value={draft.tag} onChange={(event) => change("tag", event.target.value)}>
+              <option value="">{words.any}</option>
+              {tags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
+            </FieldSelect>
+          </Field>
           <div className="grid grid-cols-2 gap-3">
             <button type="submit" className={`${primaryButton} px-2 text-sm`}>{words.apply}</button>
             <button type="button" className={`${secondaryButton} px-2 text-sm`} onClick={clear}>{words.clear}</button>
@@ -258,6 +274,48 @@ export function TransactionSearchView() {
         </div>
       )}
 
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="min-h-11 rounded-full bg-sunken px-4 text-sm font-semibold" onClick={() => { setSelecting((value) => !value); setSelected([]); }}>
+          {planner.select}
+        </button>
+        {selecting && <span className="self-center text-sm text-muted">{selected.length} {planner.selected}</span>}
+        {selecting && (
+          <>
+            <button type="button" className="min-h-11 rounded-full bg-sunken px-4 text-sm font-semibold" onClick={() => setSelected(results.map((tx) => tx.id))}>{planner.selectAll}</button>
+            {selected.length > 0 && (
+              <>
+                <FieldSelect value={bulkCategory} onChange={(event) => setBulkCategory(event.target.value)} className="w-auto">
+                  <option value="">{planner.bulkCategory}</option>
+                  {allCategoryIds(settings.customCategories).filter((id) => id !== "transfer").map((id) => <option key={id} value={id}>{categoryName(id)}</option>)}
+                </FieldSelect>
+                <button type="button" className="min-h-11 rounded-full bg-sunken px-4 text-sm font-semibold" disabled={!bulkCategory} onClick={() => {
+                  void saveTransactions(results.filter((tx) => selected.includes(tx.id) && tx.kind !== "transfer").map((tx) => ({ ...tx, category: bulkCategory, splits: undefined })));
+                }}>{planner.bulkCategory}</button>
+                <FieldSelect value={bulkAccount} onChange={(event) => setBulkAccount(event.target.value)} className="w-auto">
+                  <option value="">{planner.bulkAccount}</option>
+                  {accounts.filter((account) => !account.archived).map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+                </FieldSelect>
+                <button type="button" className="min-h-11 rounded-full bg-sunken px-4 text-sm font-semibold" disabled={!bulkAccount} onClick={() => {
+                  void saveTransactions(results.filter((tx) => selected.includes(tx.id) && tx.kind !== "transfer").map((tx) => ({ ...tx, accountId: bulkAccount })));
+                }}>{planner.bulkAccount}</button>
+                <FieldSelect value={bulkTag} onChange={(event) => setBulkTag(event.target.value)} className="w-auto">
+                  <option value="">{planner.bulkTag}</option>
+                  {tags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
+                </FieldSelect>
+                <button type="button" className="min-h-11 rounded-full bg-sunken px-4 text-sm font-semibold" disabled={!bulkTag} onClick={() => {
+                  void saveTransactions(results.filter((tx) => selected.includes(tx.id)).map((tx) => ({ ...tx, tags: [...new Set([...(tx.tags ?? []), bulkTag])] })));
+                }}>{planner.bulkTag}</button>
+                <button type="button" className="min-h-11 rounded-full bg-sunken px-4 text-sm font-semibold" disabled={!bulkTag} onClick={() => {
+                  void saveTransactions(results.filter((tx) => selected.includes(tx.id)).map((tx) => ({ ...tx, tags: (tx.tags ?? []).filter((id) => id !== bulkTag) })));
+                }}>{planner.bulkRemoveTag}</button>
+                <button type="button" className="min-h-11 rounded-full bg-danger/10 px-4 text-sm font-semibold text-danger" onClick={() => {
+                  if (confirm(planner.confirmDelete)) void deleteTransactions(selected).then(() => setSelected([]));
+                }}>{planner.bulkDelete}</button>
+              </>
+            )}
+          </>
+        )}
+      </div>
       <Field label={words.sort}>
         <FieldSelect value={sort} onChange={(event) => { setSort(event.target.value as TransactionSort); setPage(0); }}>
           {sortValues.map((value) => <option key={value} value={value}>{words[value]}</option>)}
@@ -284,12 +342,29 @@ export function TransactionSearchView() {
 
       {visible.length > 0 ? (
         <ul className="divide-y divide-line">
-          {visible.map((tx) => (
-            <li key={tx.id}>
-              <p className="pt-3 text-xs text-muted">{formatDayLong(dayKey(new Date(tx.at)), locale)}</p>
-              <TransactionRow tx={tx} />
+          {visible.map((tx, index) => {
+            const day = dayKey(new Date(tx.at));
+            const previous = index > 0 ? dayKey(new Date(visible[index - 1].at)) : null;
+            const grouped = (sort === "newest" || sort === "oldest") && day !== previous;
+            return (
+            <li key={tx.id} className="flex items-start gap-2">
+              {selecting && (
+                <input
+                  type="checkbox"
+                  className="mt-5 size-5 accent-brand"
+                  checked={selected.includes(tx.id)}
+                  onChange={(event) => setSelected((current) => event.target.checked ? [...current, tx.id] : current.filter((id) => id !== tx.id))}
+                  aria-label={tx.title || tx.id}
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                {grouped || sort === "highest" || sort === "lowest" ? <p className="pt-3 text-xs text-muted">{formatDayLong(day, locale)}</p> : null}
+                <TransactionRow tx={tx} />
+                <AppLink href={`/app/transactions/${tx.id}`} className="text-xs font-semibold text-brand">{planner.details}</AppLink>
+              </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       ) : (
         <div className="rounded-2xl border border-dashed border-line p-5">

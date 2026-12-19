@@ -19,7 +19,7 @@ function formatter(locale: string, options: Intl.DateTimeFormatOptions) {
   return f;
 }
 
-const displayLocale = (locale: Locale) => (locale === "fa" ? "fa-IR-u-ca-persian" : "en-US");
+const displayLocale = (locale: Locale) => (locale === "fa" ? "fa-IR-u-ca-persian-nu-arabext" : "en-US");
 
 export function dayKey(date: Date): DayKey {
   const y = date.getFullYear();
@@ -84,6 +84,12 @@ export function monthStart(year: number, month: number, locale: Locale): DayKey 
     return dayKey(new Date(gy, gm - 1, gd, 12));
   }
   return dayKey(new Date(year, month - 1, 1, 12));
+}
+
+/** Seven day keys of the locale week that contains `key`. Saturday-start for fa. */
+export function weekDays(key: DayKey, locale: Locale): DayKey[] {
+  const start = addDays(key, -weekdayIndex(key, locale));
+  return Array.from({ length: 7 }, (_, index) => addDays(start, index));
 }
 
 /** Column of `key` in a week that starts on Saturday (fa) or Sunday (en). */

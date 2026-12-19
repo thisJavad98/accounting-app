@@ -1,5 +1,5 @@
-import { DayView } from "@/components/day-view";
+import { DashboardView } from "@/components/dashboard-view";
 
-export default function DayPage() {
-  return <DayView />;
+export default function HomePage() {
+  return <DashboardView />;
 }

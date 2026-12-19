@@ -5,11 +5,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { useId, useMemo, useState } from "react";
 import { formatDateInput, formatTimeInput, parseDateInput, parseLocalTimestamp } from "@/lib/date-input";
 import { dayKey, formatDayLong, formatTime, fromDayKey, todayKey } from "@/lib/dates";
+import { categoryLabel } from "@/lib/categories";
 import { moneyToMinor, transactionCurrency } from "@/lib/finance";
 import { formatMoney, newId, parseAmountInput } from "@/lib/format";
 import { navigateWithRouter } from "@/lib/offline";
+import { suggestCategory } from "@/lib/category-suggest";
 import { normalizeSearchText, TRANSACTION_CURRENCIES } from "@/lib/transaction-query";
-import type { Account, CategoryId, Currency, Transaction, TxKind } from "@/lib/types";
+import type { Account, CategoryId, Currency, Transaction, TransactionSplit, TxKind } from "@/lib/types";
+import { v2 } from "@/lib/v2-copy";
 import { CategoryPicker } from "./category-picker";
 import { FieldSelect } from "./field-select";
 import { Sheet } from "./sheet";
@@ -154,6 +157,8 @@ export function TransactionSheet({
     settings,
     transactions,
     accounts,
+    tags,
+    categoryMemory,
     selectedDay,
     closeSheet,
     saveTransaction,
@@ -161,6 +166,7 @@ export function TransactionSheet({
     notify,
     beginCategoryReturn,
   } = useStore();
+  const planner = v2[settings.locale];
   const router = useRouter();
   const pathname = usePathname();
   const locale = settings.locale;
@@ -187,6 +193,14 @@ export function TransactionSheet({
     draft?.unnecessary ?? !!existing?.unnecessary,
   );
   const [accountId, setAccountId] = useState(draft?.accountId ?? existing?.accountId ?? "");
+  const [selectedTags, setSelectedTags] = useState<string[]>(draft?.tags ?? existing?.tags ?? []);
+  const [splitOn, setSplitOn] = useState(!!existing?.splits?.length);
+  const [splits, setSplits] = useState<{ category: CategoryId; amountText: string; note: string }[]>(
+    () => existing?.splits?.map((split) => ({ category: split.category, amountText: String(split.amount), note: split.note ?? "" })) ?? [],
+  );
+  const existingFee = existing?.transferId ? transactions.find((row) => row.transferId === existing.transferId && row.transferFee) : undefined;
+  const [feeText, setFeeText] = useState(draft?.feeText ?? (existingFee ? formatMoney(existingFee.amount, locale, currency) : ""));
+  const [dismissedSuggestion, setDismissedSuggestion] = useState(false);
   const [accountName, setAccountName] = useState(draft?.accountName ?? "");
   const [bank, setBank] = useState(draft?.bank ?? existing?.bank ?? "");
   const [fromAccount, setFromAccount] = useState(
@@ -230,7 +244,7 @@ export function TransactionSheet({
         id,
         kind,
         category,
-        draft: { kind, amountText, title, note, unnecessary, fromAccount, toAccount, currency, dateText, timeText, accountId, accountName, bank },
+        draft: { kind, amountText, title, note, unnecessary, fromAccount, toAccount, currency, dateText, timeText, accountId, accountName, bank, tags: selectedTags, feeText },
       },
     });
     navigateWithRouter(router, "/app/settings/categories?new=1");
@@ -307,6 +321,30 @@ export function TransactionSheet({
     const label = (value: string) => accounts.find((account) => account.id === value)?.name ?? value;
     const linked = transfer ? (existing?.kind === "transfer" ? existing.accountId : undefined) : account?.id || accountId || undefined;
 
+    let splitRows: TransactionSplit[] | undefined;
+    if (splitOn && kind === "expense" && !balanceOnly) {
+      splitRows = [];
+      let sum = 0;
+      for (const row of splits) {
+        const splitAmount = parseAmountInput(row.amountText, currency);
+        const splitMinor = splitAmount === null ? null : moneyToMinor(splitAmount, currency);
+        if (splitAmount === null || splitMinor === null || splitMinor <= 0 || !row.category) {
+          setErrors((current) => ({ ...current, amount: true }));
+          return;
+        }
+        sum += splitMinor;
+        splitRows.push({ category: row.category, amount: splitAmount, amountMinor: splitMinor, note: row.note.trim() || undefined });
+      }
+      if (sum !== amountMinor) {
+        notify(planner.splitHint, "error");
+        return;
+      }
+    }
+    const fee = transfer && feeText.trim() ? parseAmountInput(feeText, currency) : null;
+    if (transfer && feeText.trim() && (fee === null || fee < 0)) {
+      setErrors((current) => ({ ...current, amount: true }));
+      return;
+    }
     const tx: Transaction = {
       ...existing,
       id: existing?.id ?? newId(),
@@ -325,10 +363,13 @@ export function TransactionSheet({
       unnecessary: kind === "expense" && !balanceOnly && unnecessary ? true : undefined,
       fromAccount: transfer ? from : undefined,
       toAccount: transfer ? to : undefined,
+      tags: selectedTags.length ? selectedTags : undefined,
+      splits: splitRows,
+      transferId: transfer ? existing?.transferId ?? undefined : existing?.transferId,
     };
     setSaving(true);
     try {
-      if (await saveTransaction(tx, account)) {
+      if (await saveTransaction(tx, account, transfer ? { fee: fee && fee > 0 ? fee : null } : undefined)) {
         notify(t.toast.saved);
         closeSheet();
       }
@@ -452,6 +493,10 @@ export function TransactionSheet({
               suggestions={knownAccounts}
               error={errors.to ? t.form.toError : errors.same ? t.form.sameAccountError : undefined}
             />
+            <label className="flex flex-col gap-2 text-sm font-semibold">
+              {planner.fee}
+              <input value={feeText} onChange={(event) => setFeeText(event.target.value)} inputMode="decimal" className={inputClass} />
+            </label>
           </>
         )}
         {!transfer && (
@@ -560,6 +605,63 @@ export function TransactionSheet({
 
         {!transfer && !balanceOnly && (
           <CategoryPicker value={category} onChange={setCategory} onCreateNew={openCreateCategory} />
+        )}
+        {!transfer && !balanceOnly && !dismissedSuggestion && (() => {
+          const suggestion = suggestCategory({
+            title, note, kind, history: transactions, memory: categoryMemory, customs: settings.customCategories,
+          });
+          if (!suggestion || suggestion.category === category) return null;
+          return (
+            <div className="rounded-2xl bg-brand-soft p-3 text-sm">
+              <p className="font-semibold">{planner.suggestion}: {categoryLabel(suggestion.category, t.categories, settings.customCategories)}</p>
+              <div className="mt-2 flex gap-2">
+                <button type="button" className="font-semibold text-brand-ink" onClick={() => setCategory(suggestion.category)}>{planner.accept}</button>
+                <button type="button" className="text-muted" onClick={() => setDismissedSuggestion(true)}>{planner.reject}</button>
+              </div>
+            </div>
+          );
+        })()}
+        {kind === "expense" && !balanceOnly && (
+          <fieldset className="flex flex-col gap-2">
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" checked={splitOn} onChange={(event) => {
+                setSplitOn(event.target.checked);
+                if (event.target.checked && !splits.length) setSplits([{ category, amountText, note: "" }]);
+              }} />
+              {planner.splitToggle}
+            </label>
+            {splitOn && (
+              <>
+                <p className="text-xs text-muted">{planner.splitHint}</p>
+                {splits.map((row, index) => (
+                  <div key={index} className="grid grid-cols-[1fr_7rem] gap-2">
+                    <FieldSelect value={row.category} onChange={(event) => setSplits((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, category: event.target.value } : item))}>
+                      {(["food", "grocery", "transport", "shopping", "bills", "health", "fun", "home", "other"] as const).map((id) => (
+                        <option key={id} value={id}>{categoryLabel(id, t.categories, settings.customCategories)}</option>
+                      ))}
+                    </FieldSelect>
+                    <input className={inputClass} value={row.amountText} onChange={(event) => setSplits((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, amountText: event.target.value } : item))} inputMode="decimal" />
+                  </div>
+                ))}
+                <button type="button" className="text-sm font-semibold text-brand" onClick={() => setSplits((current) => [...current, { category: "other", amountText: "", note: "" }])}>{planner.addSplit}</button>
+              </>
+            )}
+          </fieldset>
+        )}
+        {tags.length > 0 && (
+          <fieldset className="flex flex-wrap gap-2">
+            <legend className="mb-2 w-full text-sm font-semibold">{planner.tags}</legend>
+            {tags.map((tag) => (
+              <button
+                key={tag.id}
+                type="button"
+                className={`rounded-full px-3 py-2 text-sm ${selectedTags.includes(tag.id) ? "bg-brand text-on-brand" : "bg-sunken"}`}
+                onClick={() => setSelectedTags((current) => current.includes(tag.id) ? current.filter((id) => id !== tag.id) : [...current, tag.id])}
+              >
+                {tag.name}
+              </button>
+            ))}
+          </fieldset>
         )}
 
         {kind === "expense" && !balanceOnly && (

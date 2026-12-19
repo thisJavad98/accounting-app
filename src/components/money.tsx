@@ -20,11 +20,16 @@ export function Money({
 }) {
   const { settings, t } = useStore();
   const unit = currency ?? settings.currency;
+  const hidden = settings.hideAmounts === true;
   return (
     <span className={`inline-flex flex-wrap items-baseline gap-x-1 tabular-nums ${className}`}>
       <bdi>
-        {sign === "+" ? "+" : sign === "-" ? "\u2212" : ""}
-        {typeof value === "bigint" ? formatMinorMoney(value, settings.locale, unit) : formatMoney(value, settings.locale, unit)}
+        {hidden ? "••••" : (
+          <>
+            {sign === "+" ? "+" : sign === "-" ? "\u2212" : ""}
+            {typeof value === "bigint" ? formatMinorMoney(value, settings.locale, unit) : formatMoney(value, settings.locale, unit)}
+          </>
+        )}
       </bdi>
       <span className={unitClassName}>{t.currencies[unit]}</span>
     </span>

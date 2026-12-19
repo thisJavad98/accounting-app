@@ -1,6 +1,6 @@
 # Dakhl data model
 
-Dakhl stores financial records in the browser IndexedDB database `dakhl`, schema version `1`. There is no remote ledger.
+Dakhl stores financial records in the browser IndexedDB database `dakhl`, schema version `2`. There is no remote ledger. Schema 1 ledgers upgrade in place and keep existing IDs.
 
 ## Object stores
 
@@ -9,11 +9,18 @@ Dakhl stores financial records in the browser IndexedDB database `dakhl`, schema
 | `transactions` | `id` | Ledger rows |
 | `accounts` | `id` | Named accounts and wallets |
 | `holdings` | `id` | Cash, gold, USD, and USDT savings |
-| `metadata` | string keys | Settings, migration report, digests, recovery snapshots |
+| `budgets` | `id` | Overall and category budgets |
+| `goals` | `id` | Savings goals |
+| `contributions` | `id` | Goal allocations and withdrawals |
+| `tags` | `id` | Reusable transaction tags |
+| `adjustments` | `id` | Explicit account balance corrections |
+| `categoryMemory` | `id` | Local category suggestion history |
+| `accountMappings` | `id` | Confirmed SMS suffix to account mappings |
+| `metadata` | string keys | Settings, migration report, digests, recovery snapshots, budget alert receipts |
 
 ### Transaction indexes
 
-`at`, `kind`, `category`, `bank`, `accountId`, `source`, and unique `smsFingerprint`.
+`at`, `kind`, `category`, `bank`, `accountId`, `source`, `transferId`, and unique `smsFingerprint`.
 
 ## Transaction
 
@@ -35,6 +42,10 @@ Defined in `src/lib/types.ts` and validated in `src/lib/records.ts`.
 | `source` | `manual`, `sms`, or `legacy`. |
 | `unnecessary` | Expense classification only. Does not change `amount`. |
 | `fromAccount`, `toAccount` | Transfer endpoints. |
+| `tags` | Optional tag IDs. |
+| `splits` | Optional expense category allocations. The parent amount is counted once. |
+| `transferId`, `transferFee` | Links a transfer to its optional fee expense. |
+| `reference` | Optional transfer reference. |
 | `smsFingerprint` | SHA-256 of the normalized SMS. Unique when present. |
 | `smsAccountSuffix`, `smsAt`, `smsBalanceOnly`, `importedAt` | SMS import metadata. Edits keep these fields. |
 | `createdAt`, `updatedAt` | Record timestamps. `updatedAt` is the optimistic concurrency token. |
@@ -43,7 +54,9 @@ Balance-only SMS records use `kind: "transfer"`, `amount: 0`, and `smsBalanceOnl
 
 ## Account
 
-`id`, `name`, `bank`, `currency`, optional `identifier`.
+`id`, `name`, `bank`, `currency`, optional `identifier`, `type` (`bank` \| `cash` \| `digital` \| `other`), masked card/account digits, `openingBalance` (`null` means unknown), icon, color, archive flag, notes, and timestamps.
+
+Account balance is derived: opening balance (if known) + income − expenses + incoming transfers − outgoing transfers + adjustments. Unassigned V1.5 rows migrate onto `acct_legacy` without inventing an opening balance.
 
 A transaction currency must be compatible with its account. Iranian rial and toman are compatible with each other. USD and EUR are not interchangeable with Iranian money or with each other.
 
@@ -61,6 +74,7 @@ Stored under metadata key `settings`:
 - `currency`: display preference
 - `theme`: `system`, `light`, or `dark`
 - `customCategories`, `favoriteCategories`
+- `hideAmounts`, `budgetAlerts`, `browserNotifications`
 
 `dk_lang` and `dk_theme` cookies mirror locale and theme for first paint.
 
@@ -72,6 +86,8 @@ Stored under metadata key `settings`:
 | `legacy-migration` | Migration report with counts, totals, and issues |
 | `legacy-digests` | SHA-256 of migrated financial cookies |
 | `legacy-recovery` | Original cookie payloads kept when migration reports issues |
+| `schema-v2` | Idempotent schema 2 migration report |
+| `budget-alert-receipts` | Deduplicated in-app budget alert keys |
 | `ledger-recovery` | Last cleared transaction list, for undo of erase |
 
 ## Currency rules

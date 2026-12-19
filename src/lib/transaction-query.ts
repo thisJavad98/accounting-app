@@ -22,6 +22,7 @@ export type TransactionFilters = {
   account?: string;
   source?: NonNullable<Transaction["source"]>;
   classification?: "necessary" | "unnecessary";
+  tag?: string;
   sort?: TransactionSort;
 };
 
@@ -140,6 +141,7 @@ export function queryTransactions(entries: TransactionIndexEntry[], filters: Tra
       (!filters.account || entry.accountKeys.includes(filters.account)) &&
       (!filters.source || (tx.source ?? "legacy") === filters.source) &&
       (!filters.classification || (!tx.smsBalanceOnly && tx.kind === "expense" && !!tx.unnecessary === (filters.classification === "unnecessary"))) &&
+      (!filters.tag || !!tx.tags?.includes(filters.tag) || !!tx.splits?.some((split) => split.category === filters.tag)) &&
       (minimum === undefined || (entry.currencyGroup === group && entry.comparableAmount >= minimum)) &&
       (maximum === undefined || (entry.currencyGroup === group && entry.comparableAmount <= maximum)) &&
       (numeric ? entry.amountText.includes(amountQuery) || entry.text.split(/[^\d.]+/).includes(amountQuery) : tokens.every((token) => entry.text.includes(token)));

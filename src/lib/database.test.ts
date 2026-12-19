@@ -132,7 +132,7 @@ describe("IndexedDB ledger", () => {
     assert.equal(classified.unnecessary, true);
     assert.equal(classified.amount, 13000);
     const erased = await deleteRecord(db, "sms-1", classified.updatedAt);
-    assert.equal(erased?.id, "sms-1");
+    assert.equal(erased?.[0]?.id, "sms-1");
     assert.equal((await readDatabase(db)).transactions.length, 0);
     db.close();
   });

@@ -26,7 +26,15 @@
   --brand-ink: #9f350a;
   --danger: #b42318;
   --success: #079455;
+  --warning: #b54708;
+  --info: #175cd3;
+  --income: #079455;
+  --expense: #b42318;
   --shadow: 24 24 27;
+  --radius-card: 1rem;
+  --radius-sheet: 1.5rem;
+  --touch: 44px;
+  --motion: 200ms;
 }
 
 :root[data-theme="dark"] {
@@ -44,6 +52,10 @@
   --brand-ink: #f5a273;
   --danger: #f97066;
   --success: #47cd89;
+  --warning: #fdb022;
+  --info: #84caff;
+  --income: #47cd89;
+  --expense: #f97066;
   --shadow: 0 0 0;
   color-scheme: dark;
 }
@@ -64,6 +76,10 @@
     --brand-ink: #f5a273;
     --danger: #f97066;
     --success: #47cd89;
+    --warning: #fdb022;
+    --info: #84caff;
+    --income: #47cd89;
+    --expense: #f97066;
     --shadow: 0 0 0;
     color-scheme: dark;
   }
@@ -84,6 +100,10 @@
   --color-brand-ink: var(--brand-ink);
   --color-danger: var(--danger);
   --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-income: var(--income);
+  --color-expense: var(--expense);
   --font-sans: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
   --font-latin: var(--font-geist), var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
 }
@@ -178,7 +198,19 @@ html:has(body .marquee) {
   animation-play-state: paused;
 }
 
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
   html:has(body .marquee) {
     scroll-behavior: auto;
   }

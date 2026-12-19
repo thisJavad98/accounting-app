@@ -4,14 +4,14 @@ Backups are UTF-8 JSON files. They contain sensitive financial records. Keep the
 
 Maximum import size: 64 MB.
 
-## Version 2 (current)
+## Version 3 (current)
 
 Produced by Settings → Download backup.
 
 ```json
 {
   "app": "dakhl",
-  "version": 2,
+  "version": 3,
   "exportedAt": "2026-12-19T10:00:00.000Z",
   "transactions": [],
   "accounts": [],
@@ -21,15 +21,30 @@ Produced by Settings → Download backup.
     "currency": "IRT",
     "theme": "system",
     "favoriteCategories": [],
-    "customCategories": []
+    "customCategories": [],
+    "hideAmounts": false,
+    "budgetAlerts": true,
+    "browserNotifications": false
   },
+  "budgets": [],
+  "goals": [],
+  "contributions": [],
+  "tags": [],
+  "adjustments": [],
+  "categoryMemory": [],
+  "accountMappings": [],
   "migration": null
 }
 ```
 
 - `exportedAt` is an ISO-8601 timestamp.
-- Records use the V1.5 data model in [DATA_MODEL.md](DATA_MODEL.md).
+- Records use the V2 data model in [DATA_MODEL.md](DATA_MODEL.md).
 - `migration` is optional metadata from the cookie-to-IndexedDB upgrade.
+- Version 2 files still restore. Missing planner collections are treated as empty.
+
+## Version 2
+
+V1.5 backups remain valid. Restore accepts versions 1, 2, and 3.
 
 ## Version 1 (legacy)
 
@@ -42,7 +57,7 @@ Version 1 files do not include accounts, holdings, or settings.
 1. The file is parsed and validated before any write.
 2. Settings shows a preview of transaction, account, holding, and custom-category counts.
 3. Restore **merges**. New IDs are added. Existing IDs are kept. Differing copies of the same ID are counted as conflicts and left unchanged.
-4. Version 2 preferences are applied. Custom categories from the file are unioned with existing ones.
+4. Version 2 and 3 preferences are applied. Custom categories from the file are unioned with existing ones.
 5. Exact SMS fingerprints already in the ledger are skipped.
 6. The write runs in one IndexedDB transaction.
 

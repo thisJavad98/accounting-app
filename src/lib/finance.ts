@@ -1,3 +1,4 @@
+import { categoryAllocations } from "./splits";
 import type { CategoryId, Currency, Transaction } from "./types";
 
 export const currencies = ["IRT", "IRR", "USD", "EUR"] as const satisfies readonly Currency[];
@@ -111,7 +112,15 @@ export function summarizeTransactions(
       case "expense":
         group.expenses += minor;
         group.expenseCount++;
-        group.categoryExpenses.set(tx.category, (group.categoryExpenses.get(tx.category) ?? zero) + minor);
+        for (const allocation of categoryAllocations(tx)) {
+          let allocated = allocation.minor;
+          const original = transactionCurrency(tx, legacyCurrency);
+          if (original !== currency) {
+            if (original === "IRR" && currency === "IRT") allocated /= BigInt(10);
+            else if (original === "IRT" && currency === "IRR") allocated *= BigInt(10);
+          }
+          group.categoryExpenses.set(allocation.category, (group.categoryExpenses.get(allocation.category) ?? zero) + allocated);
+        }
         if (tx.unnecessary) {
           group.unnecessary += minor;
           group.unnecessaryCount++;

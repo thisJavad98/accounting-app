@@ -5,10 +5,15 @@ import { browser } from "react-dom";
 import { usePathname } from "next/navigation";
 import type { RestoreData } from "@/lib/database";
 import {
-  classifyExpenses, clearLedger, deleteRecord, getDatabase, isRecordError, mergeRestore,
-  readDatabase, saveAccount as writeAccount, saveRecords, updateHolding, updatePreferences,
+  classifyExpenses, clearLedger, deleteManyTransactions, deleteRecord, deleteTag as eraseTag,
+  getDatabase, isRecordError, mergeRestore, readDatabase, saveAccount as writeAccount,
+  saveAccountMapping, saveAdjustment, saveBudget, saveBudgetAlertReceipts, saveCategoryMemory, saveContribution, saveGoal,
+  saveManyTransactions, saveRecords, saveTag, updateHolding, updatePreferences, deleteBudget as eraseBudget,
+  deleteGoal as eraseGoal,
   type DatabaseSnapshot, type RestoreResult,
 } from "@/lib/database";
+import { rememberCategory } from "@/lib/category-suggest";
+import { findDuplicateTag } from "@/lib/tags";
 import { dayKey, todayKey, type DayKey } from "@/lib/dates";
 import { dictionaries, type Dictionary } from "@/lib/i18n";
 import { legacyCookies, readLegacySettings, writeAppearance } from "@/lib/legacy-data";
@@ -17,7 +22,10 @@ import { type PortfolioHolding } from "@/lib/portfolio";
 import { consumeSmsHandover, intakeSms, needsClipboardHandover, type PreparedSms } from "@/lib/sms-intake";
 import { isCustomCategoryId, newCustomCategoryId, parseFavoriteCategories } from "@/lib/categories";
 import { RecordError } from "@/lib/records";
-import type { Account, CategoryId, Currency, Locale, Settings, Theme, Transaction, TxKind } from "@/lib/types";
+import type {
+  Account, AccountMapping, BalanceAdjustment, Budget, CategoryId, CategoryMemory, Currency,
+  GoalContribution, Locale, SavingsGoal, Settings, Tag, Theme, Transaction, TxKind,
+} from "@/lib/types";
 import { AppSkeleton } from "./app-skeleton";
 
 export type TxSheetDraft = {
@@ -35,6 +43,8 @@ export type TxSheetDraft = {
   accountId?: string;
   accountName?: string;
   bank?: string;
+  tags?: string[];
+  feeText?: string;
 };
 
 export type Sheet =
@@ -71,6 +81,14 @@ type StoreValue = {
   transactions: Transaction[];
   accounts: Account[];
   holdings: PortfolioHolding[];
+  budgets: Budget[];
+  goals: SavingsGoal[];
+  contributions: GoalContribution[];
+  tags: Tag[];
+  adjustments: BalanceAdjustment[];
+  categoryMemory: CategoryMemory[];
+  accountMappings: AccountMapping[];
+  budgetAlertReceipts: string[];
   migration: DatabaseSnapshot["migration"];
   selectedDay: DayKey;
   sheet: Sheet;
@@ -92,12 +110,27 @@ type StoreValue = {
   closeSheet: () => void;
   notify: (message: string, tone?: Toast["tone"], href?: string) => void;
   dismissToast: () => void;
-  saveTransaction: (tx: Transaction, account?: Account) => Promise<boolean>;
+  saveTransaction: (tx: Transaction, account?: Account, extras?: { fee?: number | null }) => Promise<boolean>;
   deleteTransaction: (id: string, expectedVersion?: number | null) => Promise<boolean>;
   toggleUnnecessary: (ids: string[], unnecessary?: boolean) => Promise<boolean>;
   saveAccount: (account: Account) => Promise<boolean>;
   saveHolding: (holding: PortfolioHolding) => Promise<boolean>;
   deleteHolding: (id: string) => Promise<boolean>;
+  setHideAmounts: (hide: boolean) => void;
+  setBudgetAlerts: (enabled: boolean) => void;
+  setBrowserNotifications: (enabled: boolean) => void;
+  rememberBudgetAlerts: (keys: string[]) => Promise<boolean>;
+  saveBudget: (budget: Budget) => Promise<boolean>;
+  deleteBudget: (id: string) => Promise<boolean>;
+  saveGoal: (goal: SavingsGoal) => Promise<boolean>;
+  deleteGoal: (id: string) => Promise<boolean>;
+  saveContribution: (row: GoalContribution) => Promise<boolean>;
+  saveTag: (tag: Tag) => Promise<boolean>;
+  deleteTag: (id: string) => Promise<boolean>;
+  saveAdjustment: (row: BalanceAdjustment) => Promise<boolean>;
+  saveAccountMapping: (row: AccountMapping) => Promise<boolean>;
+  saveTransactions: (rows: Transaction[]) => Promise<boolean>;
+  deleteTransactions: (ids: string[]) => Promise<boolean>;
   restoreBackup: (data: RestoreData) => Promise<RestoreResult | null>;
   clearTransactions: () => Promise<boolean>;
   receiveSms: (raw: string) => Promise<boolean>;
@@ -212,21 +245,55 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [fa, notify, refresh, t.confirmSms.duplicate]);
 
-  const saveTransaction = useCallback(async (tx: Transaction, account?: Account) => (
-    !!await runMutation((db) => saveRecords(db, [tx], account))
-  ), [runMutation]);
+  const saveTransaction = useCallback(async (tx: Transaction, account?: Account, extras?: { fee?: number | null }) => {
+    const saved = !!await runMutation(async (db) => {
+      if (tx.kind !== "transfer") return saveRecords(db, [tx], account);
+      const transferId = tx.transferId ?? tx.id;
+      const transfer = { ...tx, transferId, accountId: tx.accountId ?? tx.fromAccount };
+      const existingFee = (snapshot?.transactions ?? []).find((row) => row.transferId === transferId && row.transferFee);
+      const records: Transaction[] = [transfer];
+      if (extras?.fee && extras.fee > 0) {
+        records.push({
+          id: existingFee?.id ?? `${transferId}_fee`,
+          kind: "expense",
+          amount: extras.fee,
+          originalCurrency: transfer.originalCurrency,
+          at: transfer.at,
+          title: transfer.title ? `${transfer.title} · ${fa ? "کارمزد" : "fee"}` : (fa ? "کارمزد انتقال" : "Transfer fee"),
+          note: transfer.note,
+          category: "bills",
+          bank: "",
+          balance: null,
+          source: existingFee?.source ?? "manual",
+          accountId: transfer.fromAccount,
+          transferId,
+          transferFee: true,
+          createdAt: existingFee?.createdAt,
+          updatedAt: existingFee?.updatedAt,
+        });
+      }
+      const savedRows = await saveRecords(db, records, account);
+      if (existingFee && !(extras?.fee && extras.fee > 0)) await deleteRecord(db, existingFee.id);
+      return savedRows;
+    });
+    if (saved && tx.title && tx.kind !== "transfer") {
+      const memory = rememberCategory(snapshot?.categoryMemory ?? [], tx.title, tx.category);
+      void runMutation((db) => saveCategoryMemory(db, memory));
+    }
+    return saved;
+  }, [fa, runMutation, snapshot?.categoryMemory, snapshot?.transactions]);
 
   const deleteTransaction = useCallback(async (id: string, expectedVersion?: number | null) => {
     const erased = await runMutation((db) => deleteRecord(db, id, expectedVersion));
-    if (!erased?.value) return false;
-    const record = erased.value;
+    if (!erased?.value?.length) return false;
+    const records = erased.value;
     setToast({
       id: ++toastId.current,
       message: t.toast.deleted,
       tone: "neutral",
       actionLabel: fa ? "بازگردانی" : "Undo",
       action: () => {
-        void runMutation((db) => saveRecords(db, [record], undefined, "undo"))
+        void runMutation((db) => saveRecords(db, records, undefined, "undo"))
           .then((saved) => { if (saved) notify(t.toast.saved); });
       },
     });
@@ -348,6 +415,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return {
       t, settings, transactions, selectedDay, sheet, toast, categoryReturn, setSelectedDay, notify, dismissToast,
       accounts: snapshot?.accounts ?? EMPTY, holdings: snapshot?.holdings ?? EMPTY,
+      budgets: snapshot?.budgets ?? EMPTY, goals: snapshot?.goals ?? EMPTY,
+      contributions: snapshot?.contributions ?? EMPTY, tags: snapshot?.tags ?? EMPTY,
+      adjustments: snapshot?.adjustments ?? EMPTY, categoryMemory: snapshot?.categoryMemory ?? EMPTY,
+      accountMappings: snapshot?.accountMappings ?? EMPTY, budgetAlertReceipts: snapshot?.budgetAlertReceipts ?? EMPTY,
       migration: snapshot?.migration ?? null,
       openSheet: setSheet, closeSheet, saveTransaction, deleteTransaction, receiveSms, confirmSms,
       rejectSms: () => {
@@ -420,12 +491,48 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       saveAccount: async (account) => !!await runMutation((db) => writeAccount(db, account)),
       saveHolding: async (holding) => !!await runMutation((db) => updateHolding(db, holding)),
       deleteHolding: async (id) => !!await runMutation((db) => updateHolding(db, id)),
+      setHideAmounts: (hide) => patchSettings({ hideAmounts: hide }),
+      setBudgetAlerts: (enabled) => patchSettings({ budgetAlerts: enabled }),
+      setBrowserNotifications: (enabled) => patchSettings({ browserNotifications: enabled }),
+      rememberBudgetAlerts: async (keys) => !!await runMutation((db) => saveBudgetAlertReceipts(db, keys)),
+      saveBudget: async (budget) => !!await runMutation((db) => saveBudget(db, budget)),
+      deleteBudget: async (id) => !!await runMutation((db) => eraseBudget(db, id)),
+      saveGoal: async (goal) => !!await runMutation((db) => saveGoal(db, goal)),
+      deleteGoal: async (id) => !!await runMutation((db) => eraseGoal(db, id)),
+      saveContribution: async (row) => !!await runMutation((db) => saveContribution(db, row)),
+      saveTag: async (tag) => {
+        if (findDuplicateTag(snapshot?.tags ?? [], tag.name, tag.id)) {
+          notify(fa ? "این برچسب از قبل وجود دارد." : "That tag already exists.", "error");
+          return false;
+        }
+        return !!await runMutation((db) => saveTag(db, tag));
+      },
+      deleteTag: async (id) => !!await runMutation((db) => eraseTag(db, id)),
+      saveAdjustment: async (row) => !!await runMutation((db) => saveAdjustment(db, row)),
+      saveAccountMapping: async (row) => !!await runMutation((db) => saveAccountMapping(db, row)),
+      saveTransactions: async (rows) => !!await runMutation((db) => saveManyTransactions(db, rows)),
+      deleteTransactions: async (ids) => {
+        const erased = await runMutation((db) => deleteManyTransactions(db, ids));
+        if (!erased?.value?.length) return false;
+        const records = erased.value;
+        setToast({
+          id: ++toastId.current,
+          message: t.toast.deleted,
+          tone: "neutral",
+          actionLabel: fa ? "بازگردانی" : "Undo",
+          action: () => {
+            void runMutation((db) => saveRecords(db, records, undefined, "undo"))
+              .then((saved) => { if (saved) notify(t.toast.saved); });
+          },
+        });
+        return true;
+      },
       restoreBackup: async (data) => (await runMutation((db) => mergeRestore(db, data)))?.value ?? null,
       clearTransactions: async () => !!await runMutation(clearLedger),
     };
   }, [
     t, settings, transactions, selectedDay, sheet, toast, categoryReturn, snapshot, notify, dismissToast,
-    closeSheet, saveTransaction, deleteTransaction, receiveSms, confirmSms, runMutation,
+    closeSheet, saveTransaction, deleteTransaction, receiveSms, confirmSms, runMutation, fa,
   ]);
 
   if (failure && !ready) {

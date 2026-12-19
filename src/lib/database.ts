@@ -1,18 +1,21 @@
 import { isKnownCategory, parseFavoriteCategories } from "./categories";
 import { clearMigratedCookies, legacyCookies, prepareLegacy, type MigrationIssue } from "./legacy-data";
-import { DEFAULT_SETTINGS, ledgerTotals, RecordError, validateAccount, validateHolding, validateRelationships, validateSettings, validateTransaction } from "./records";
+import {
+  DEFAULT_SETTINGS, ledgerTotals, RecordError, validateAccount, validateAccountMapping, validateAdjustment,
+  validateBudget, validateCategoryMemory, validateContribution, validateGoal, validateHolding,
+  validateRelationships, validateSettings, validateTag, validateTransaction,
+} from "./records";
+import { migratePlannerData, SCHEMA_MIGRATION_KEY, type PlannerData, type SchemaMigrationReport } from "./migrate-v2";
 import type { PortfolioHolding } from "./portfolio";
-import type { Account, CategoryId, Settings, Transaction } from "./types";
+import type {
+  Account, AccountMapping, BalanceAdjustment, Budget, CategoryId, CategoryMemory, GoalContribution,
+  SavingsGoal, Settings, Tag, Transaction,
+} from "./types";
 
 export const DB_NAME = "dakhl";
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
-export type FinancialData = {
-  transactions: Transaction[];
-  accounts: Account[];
-  holdings: PortfolioHolding[];
-  settings: Settings;
-};
+export type FinancialData = PlannerData;
 
 export type MigrationReport = {
   version: 1;
@@ -25,25 +28,58 @@ export type MigrationReport = {
 };
 
 export type RecoverySnapshot = { capturedAt: number; cookies: Record<string, string> };
-export type DatabaseSnapshot = FinancialData & { migration: MigrationReport | null };
-export type RestoreData = Omit<FinancialData, "settings"> & { settings?: Settings };
+export type DatabaseSnapshot = FinancialData & {
+  migration: MigrationReport | null;
+  schemaMigration: SchemaMigrationReport | null;
+  budgetAlertReceipts: string[];
+};
+export const BUDGET_ALERTS_KEY = "budget-alert-receipts";
+export type RestoreData = {
+  transactions: Transaction[];
+  accounts: Account[];
+  holdings: PortfolioHolding[];
+  settings?: Settings;
+  budgets?: Budget[];
+  goals?: SavingsGoal[];
+  contributions?: GoalContribution[];
+  tags?: Tag[];
+  adjustments?: BalanceAdjustment[];
+  categoryMemory?: CategoryMemory[];
+  accountMappings?: AccountMapping[];
+};
 export type RestoreResult = { added: number; skipped: number; conflicts: number };
 
-const STORES = ["transactions", "accounts", "holdings", "metadata"] as const;
+const STORES = [
+  "transactions", "accounts", "holdings", "metadata", "budgets", "goals", "contributions",
+  "tags", "adjustments", "categoryMemory", "accountMappings",
+] as const;
 type Store = typeof STORES[number];
+
+function ensureStore(db: IDBDatabase, name: string) {
+  if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: "id" });
+}
 
 export function openDatabase(factory: IDBFactory = indexedDB, name = DB_NAME): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const opening = factory.open(name, DB_VERSION);
     let blocked = false;
-    opening.onupgradeneeded = () => {
+    opening.onupgradeneeded = (event) => {
       const db = opening.result;
-      const records = db.createObjectStore("transactions", { keyPath: "id" });
-      for (const key of ["at", "kind", "category", "bank", "accountId", "source"]) records.createIndex(key, key);
-      records.createIndex("smsFingerprint", "smsFingerprint", { unique: true });
-      db.createObjectStore("accounts", { keyPath: "id" });
-      db.createObjectStore("holdings", { keyPath: "id" });
-      db.createObjectStore("metadata");
+      if (event.oldVersion < 1 || !db.objectStoreNames.contains("transactions")) {
+        const records = db.createObjectStore("transactions", { keyPath: "id" });
+        for (const key of ["at", "kind", "category", "bank", "accountId", "source"]) records.createIndex(key, key);
+        records.createIndex("smsFingerprint", "smsFingerprint", { unique: true });
+        db.createObjectStore("accounts", { keyPath: "id" });
+        db.createObjectStore("holdings", { keyPath: "id" });
+        db.createObjectStore("metadata");
+      }
+      if (event.oldVersion < 2) {
+        for (const name of ["budgets", "goals", "contributions", "tags", "adjustments", "categoryMemory", "accountMappings"]) {
+          ensureStore(db, name);
+        }
+        const records = opening.transaction?.objectStore("transactions");
+        if (records && !records.indexNames.contains("transferId")) records.createIndex("transferId", "transferId");
+      }
     };
     opening.onblocked = () => {
       blocked = true;
@@ -160,6 +196,7 @@ export function getDatabase(): Promise<IDBDatabase> {
     try {
       const header = document.cookie;
       const report = await migrateLegacy(db, header);
+      await migrateSchemaV2(db);
       // Keep the original cookies when any legacy row needed review so the payload stays recoverable.
       if (!report.issues.length) clearMigratedCookies(legacyCookies(header));
       db.addEventListener("close", () => { connection = undefined; });
@@ -178,11 +215,125 @@ export function getDatabase(): Promise<IDBDatabase> {
 
 export function readDatabase(db: IDBDatabase): Promise<DatabaseSnapshot> {
   return run(db, STORES, "readonly", async (tx) => {
-    const [transactions, accounts, holdings, settings, migration] = await Promise.all([
+    const [
+      transactions, accounts, holdings, settings, migration, schemaMigration,
+      budgets, goals, contributions, tags, adjustments, categoryMemory, accountMappings, budgetAlertReceipts,
+    ] = await Promise.all([
       all<Transaction>(tx, "transactions"), all<Account>(tx, "accounts"), all<PortfolioHolding>(tx, "holdings"),
       meta<Settings>(tx, "settings"), meta<MigrationReport>(tx, "legacy-migration"),
+      meta<SchemaMigrationReport>(tx, SCHEMA_MIGRATION_KEY),
+      all<Budget>(tx, "budgets"), all<SavingsGoal>(tx, "goals"), all<GoalContribution>(tx, "contributions"),
+      all<Tag>(tx, "tags"), all<BalanceAdjustment>(tx, "adjustments"), all<CategoryMemory>(tx, "categoryMemory"),
+      all<AccountMapping>(tx, "accountMappings"), meta<string[]>(tx, BUDGET_ALERTS_KEY),
     ]);
-    return { transactions, accounts, holdings, settings: settings ?? DEFAULT_SETTINGS, migration: migration ?? null };
+    return {
+      transactions, accounts, holdings, settings: settings ?? DEFAULT_SETTINGS,
+      migration: migration ?? null, schemaMigration: schemaMigration ?? null,
+      budgets, goals, contributions, tags, adjustments, categoryMemory, accountMappings,
+      budgetAlertReceipts: Array.isArray(budgetAlertReceipts) ? budgetAlertReceipts : [],
+    };
+  });
+}
+
+export async function migrateSchemaV2(db: IDBDatabase): Promise<SchemaMigrationReport> {
+  return run(db, STORES, "readwrite", async (tx) => {
+    const previous = await meta<SchemaMigrationReport>(tx, SCHEMA_MIGRATION_KEY);
+    const snapshot = {
+      transactions: await all<Transaction>(tx, "transactions"),
+      accounts: await all<Account>(tx, "accounts"),
+      holdings: await all<PortfolioHolding>(tx, "holdings"),
+      settings: await meta<Settings>(tx, "settings") ?? DEFAULT_SETTINGS,
+      budgets: await all<Budget>(tx, "budgets"),
+      goals: await all<SavingsGoal>(tx, "goals"),
+      contributions: await all<GoalContribution>(tx, "contributions"),
+      tags: await all<Tag>(tx, "tags"),
+      adjustments: await all<BalanceAdjustment>(tx, "adjustments"),
+      categoryMemory: await all<CategoryMemory>(tx, "categoryMemory"),
+      accountMappings: await all<AccountMapping>(tx, "accountMappings"),
+    };
+    if (previous) return previous;
+    const migrated = migratePlannerData(snapshot);
+    for (const account of migrated.data.accounts) tx.objectStore("accounts").put(validateAccount(account));
+    for (const row of migrated.data.transactions) tx.objectStore("transactions").put(validateTransaction(row));
+    for (const tag of migrated.data.tags) tx.objectStore("tags").put(validateTag(tag));
+    tx.objectStore("metadata").put(validateSettings(migrated.data.settings), "settings");
+    tx.objectStore("metadata").put(migrated.report, SCHEMA_MIGRATION_KEY);
+    return migrated.report;
+  });
+}
+
+async function putRecord<T extends { id: string }>(db: IDBDatabase, store: Store, record: T, validate: (input: unknown) => T) {
+  return run(db, [store], "readwrite", async (tx) => {
+    const valid = validate(record);
+    tx.objectStore(store).put(valid);
+    return valid;
+  });
+}
+
+async function deleteById(db: IDBDatabase, store: Store, id: string) {
+  return run(db, [store], "readwrite", async (tx) => {
+    tx.objectStore(store).delete(id);
+  });
+}
+
+export const saveBudget = (db: IDBDatabase, budget: Budget) => putRecord(db, "budgets", budget, validateBudget);
+export const deleteBudget = (db: IDBDatabase, id: string) => deleteById(db, "budgets", id);
+export const saveGoal = (db: IDBDatabase, goal: SavingsGoal) => putRecord(db, "goals", goal, validateGoal);
+export const deleteGoal = (db: IDBDatabase, id: string) => deleteById(db, "goals", id);
+export const saveContribution = (db: IDBDatabase, row: GoalContribution) => putRecord(db, "contributions", row, validateContribution);
+export const saveTag = (db: IDBDatabase, tag: Tag) => putRecord(db, "tags", tag, validateTag);
+export const saveAdjustment = (db: IDBDatabase, row: BalanceAdjustment) => putRecord(db, "adjustments", row, validateAdjustment);
+export const saveCategoryMemory = (db: IDBDatabase, row: CategoryMemory) => putRecord(db, "categoryMemory", row, validateCategoryMemory);
+export const saveAccountMapping = (db: IDBDatabase, row: AccountMapping) => putRecord(db, "accountMappings", row, validateAccountMapping);
+
+export function deleteTag(db: IDBDatabase, id: string) {
+  return run(db, ["tags", "transactions"], "readwrite", async (tx) => {
+    tx.objectStore("tags").delete(id);
+    const rows = await all<Transaction>(tx, "transactions");
+    for (const row of rows) {
+      if (!row.tags?.includes(id)) continue;
+      tx.objectStore("transactions").put({
+        ...row,
+        tags: row.tags.filter((tag) => tag !== id),
+        updatedAt: Math.max(Date.now(), (row.updatedAt ?? 0) + 1),
+      });
+    }
+  });
+}
+
+export function saveManyTransactions(db: IDBDatabase, records: Transaction[]) {
+  return saveRecords(db, records);
+}
+
+export function saveBudgetAlertReceipts(db: IDBDatabase, keys: string[]) {
+  return run(db, ["metadata"], "readwrite", async (tx) => {
+    tx.objectStore("metadata").put([...new Set(keys)].slice(-400), BUDGET_ALERTS_KEY);
+  });
+}
+
+export function saveTransferBundle(db: IDBDatabase, records: Transaction[], attachedAccount?: Account) {
+  return saveRecords(db, records, attachedAccount);
+}
+
+export function deleteManyTransactions(db: IDBDatabase, ids: string[]) {
+  return run(db, ["transactions"], "readwrite", async (tx) => {
+    const store = tx.objectStore("transactions");
+    const removed: Transaction[] = [];
+    for (const id of new Set(ids)) {
+      const previous: Transaction | undefined = await result(store.get(id));
+      if (!previous) continue;
+      store.delete(id);
+      removed.push(previous);
+      if (previous.kind === "transfer" && previous.transferId) {
+        const linked: Transaction[] = await result(store.index("transferId").getAll(previous.transferId));
+        for (const row of linked) {
+          if (removed.some((item) => item.id === row.id)) continue;
+          store.delete(row.id);
+          removed.push(row);
+        }
+      }
+    }
+    return removed;
   });
 }
 
@@ -248,15 +399,25 @@ export function saveRecords(db: IDBDatabase, records: Transaction[], attachedAcc
   });
 }
 
-export function deleteRecord(db: IDBDatabase, id: string, expectedVersion?: number | null): Promise<Transaction | undefined> {
+export function deleteRecord(db: IDBDatabase, id: string, expectedVersion?: number | null): Promise<Transaction[] | undefined> {
   return run(db, ["transactions"], "readwrite", async (tx) => {
     const store = tx.objectStore("transactions");
     const previous: Transaction | undefined = await result(store.get(id));
     if (expectedVersion !== undefined && (!previous || (previous.updatedAt ?? null) !== expectedVersion)) {
       throw new RecordError("conflict");
     }
+    if (!previous) return undefined;
+    const removed = [previous];
     store.delete(id);
-    return previous;
+    if (previous.kind === "transfer" && previous.transferId) {
+      const linked: Transaction[] = await result(store.index("transferId").getAll(previous.transferId));
+      for (const row of linked) {
+        if (row.id === id) continue;
+        store.delete(row.id);
+        removed.push(row);
+      }
+    }
+    return removed;
   });
 }
 
@@ -393,6 +554,28 @@ export function mergeRestore(db: IDBDatabase, backup: RestoreData): Promise<Rest
       else {
         assetStore.add(record);
         summary.added++;
+      }
+    }
+    const extra: [Store, unknown[] | undefined, (item: unknown) => { id: string }][] = [
+      ["budgets", backup.budgets, validateBudget],
+      ["goals", backup.goals, validateGoal],
+      ["contributions", backup.contributions, validateContribution],
+      ["tags", backup.tags, validateTag],
+      ["adjustments", backup.adjustments, validateAdjustment],
+      ["categoryMemory", backup.categoryMemory, validateCategoryMemory],
+      ["accountMappings", backup.accountMappings, validateAccountMapping],
+    ];
+    for (const [name, rows, validate] of extra) {
+      if (!rows) continue;
+      const store = tx.objectStore(name);
+      for (const input of rows) {
+        const record = validate(input);
+        const existing = await result(store.get(record.id));
+        if (existing) skip(existing, record);
+        else {
+          store.add(record);
+          summary.added++;
+        }
       }
     }
     tx.objectStore("metadata").put(settings, "settings");

@@ -1,7 +1,11 @@
 import { DEFAULT_FAVORITE_CATEGORIES, isBuiltinCategory, isCustomCategoryId, isKnownCategory } from "./categories";
 import { minorToMoney, moneyToMinor } from "./finance";
 import type { PortfolioHolding } from "./portfolio";
-import type { Account, Currency, Settings, Transaction } from "./types";
+import { validateSplits } from "./splits";
+import type {
+  Account, AccountMapping, AccountType, BalanceAdjustment, Budget, CategoryMemory, Currency,
+  GoalContribution, SavingsGoal, Settings, Tag, Transaction,
+} from "./types";
 
 export const CURRENCIES = ["IRT", "IRR", "USD", "EUR"] as const;
 
@@ -11,6 +15,9 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: "system",
   customCategories: [],
   favoriteCategories: [...DEFAULT_FAVORITE_CATEGORIES],
+  hideAmounts: false,
+  budgetAlerts: true,
+  browserNotifications: false,
 };
 
 export class RecordError extends Error {
@@ -95,7 +102,7 @@ export function validateTransaction(input: unknown, fallbackCurrency?: Currency)
     throw new RecordError("invalid");
   }
 
-  return {
+  const tx: Transaction = {
     id: text(raw.id, 256, true),
     kind,
     amount,
@@ -121,18 +128,66 @@ export function validateTransaction(input: unknown, fallbackCurrency?: Currency)
     accountId: optionalText(raw.accountId, 256) || undefined,
     fromAccount: kind === "transfer" ? optionalText(raw.fromAccount, 256) : undefined,
     toAccount: kind === "transfer" ? optionalText(raw.toAccount, 256) : undefined,
+    tags: Array.isArray(raw.tags) ? [...new Set(raw.tags.map((id) => text(id, 256, true)))] : undefined,
+    splits: Array.isArray(raw.splits) ? raw.splits.map((item) => {
+      const split = asObject(item);
+      const [splitAmount, splitMinor] = money(split.amount, originalCurrency, split.amountMinor);
+      if (splitMinor <= 0) throw new RecordError("invalid");
+      return { category: text(split.category, 256, true), amount: splitAmount, amountMinor: splitMinor, note: optionalText(split.note, 1024) };
+    }) : undefined,
+    transferId: optionalText(raw.transferId, 256) || undefined,
+    transferFee: raw.transferFee === true ? true : undefined,
+    reference: optionalText(raw.reference, 256) || undefined,
   };
+  if (tx.splits?.length) {
+    try {
+      tx.splits = validateSplits(tx);
+    } catch {
+      throw new RecordError("invalid");
+    }
+  }
+  return tx;
+}
+
+const ACCOUNT_TYPES: AccountType[] = ["bank", "cash", "digital", "other"];
+
+function optionalMask(input: unknown): string | undefined {
+  const value = optionalText(input, 32);
+  if (!value) return undefined;
+  if (!/^[\d*•xX-]{2,32}$/.test(value)) throw new RecordError("invalid");
+  return value;
 }
 
 export function validateAccount(input: unknown): Account {
   const raw = asObject(input);
   if (!isCurrency(raw.currency)) throw new RecordError("invalid");
+  const type = raw.type === undefined ? undefined : raw.type;
+  if (type !== undefined && !ACCOUNT_TYPES.includes(type as AccountType)) throw new RecordError("invalid");
+  let openingBalance: number | null | undefined;
+  let openingBalanceMinor: number | null | undefined;
+  if (raw.openingBalance === null) {
+    openingBalance = null;
+    openingBalanceMinor = null;
+  } else if (raw.openingBalance !== undefined) {
+    [openingBalance, openingBalanceMinor] = money(raw.openingBalance, raw.currency, raw.openingBalanceMinor);
+  }
   return {
     id: text(raw.id, 256, true),
     name: text(raw.name, 256, true),
     bank: text(raw.bank, 256),
     currency: raw.currency,
     identifier: optionalText(raw.identifier, 160) || undefined,
+    type: type as AccountType | undefined,
+    maskedCard: optionalMask(raw.maskedCard),
+    maskedAccount: optionalMask(raw.maskedAccount),
+    openingBalance,
+    openingBalanceMinor,
+    icon: optionalText(raw.icon, 64) || undefined,
+    color: optionalText(raw.color, 32) || undefined,
+    createdAt: optionalTimestamp(raw.createdAt),
+    updatedAt: optionalTimestamp(raw.updatedAt),
+    archived: raw.archived === true ? true : undefined,
+    notes: optionalText(raw.notes, 16384),
   };
 }
 
@@ -186,7 +241,15 @@ export function validateSettings(input: unknown): Settings {
       !favoriteCategories.every((id) => isKnownCategory(id, customCategories))) {
     throw new RecordError("relationship");
   }
-  return { locale, currency, theme, customCategories, favoriteCategories };
+  if (raw.hideAmounts !== undefined && typeof raw.hideAmounts !== "boolean") throw new RecordError("invalid");
+  if (raw.budgetAlerts !== undefined && typeof raw.budgetAlerts !== "boolean") throw new RecordError("invalid");
+  if (raw.browserNotifications !== undefined && typeof raw.browserNotifications !== "boolean") throw new RecordError("invalid");
+  return {
+    locale, currency, theme, customCategories, favoriteCategories,
+    hideAmounts: raw.hideAmounts === true,
+    budgetAlerts: raw.budgetAlerts !== false,
+    browserNotifications: raw.browserNotifications === true,
+  };
 }
 
 export function validateRelationships(tx: Transaction, settings: Settings, accounts: ReadonlyMap<string, Account>) {
@@ -194,9 +257,142 @@ export function validateRelationships(tx: Transaction, settings: Settings, accou
       (tx.accountId && !accounts.has(tx.accountId))) {
     throw new RecordError("relationship");
   }
+  if (tx.splits?.some((split) => !isKnownCategory(split.category, settings.customCategories))) {
+    throw new RecordError("relationship");
+  }
   if (tx.kind === "transfer" && !tx.smsBalanceOnly) {
     if (tx.fromAccount && tx.fromAccount === tx.toAccount) throw new RecordError("relationship");
   }
+}
+
+export function validateBudget(input: unknown): Budget {
+  const raw = asObject(input);
+  if (!isCurrency(raw.currency) || (raw.period !== "monthly" && raw.period !== "weekly")) throw new RecordError("invalid");
+  const [amount, amountMinor] = money(raw.amount, raw.currency, raw.amountMinor);
+  if (amountMinor <= 0) throw new RecordError("invalid");
+  const thresholds = Array.isArray(raw.thresholds) ? raw.thresholds.map((value) => {
+    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) throw new RecordError("invalid");
+    return value;
+  }) : [50, 80, 100];
+  return {
+    id: text(raw.id, 256, true),
+    name: text(raw.name, 256, true),
+    amount,
+    amountMinor,
+    currency: raw.currency,
+    period: raw.period,
+    start: text(raw.start, 32, true),
+    end: optionalText(raw.end, 32),
+    category: optionalText(raw.category, 256) || undefined,
+    accountId: optionalText(raw.accountId, 256) || undefined,
+    recurring: raw.recurring !== false,
+    thresholds,
+    archived: raw.archived === true ? true : undefined,
+    createdAt: timestamp(raw.createdAt),
+    updatedAt: timestamp(raw.updatedAt),
+  };
+}
+
+export function validateGoal(input: unknown): SavingsGoal {
+  const raw = asObject(input);
+  if (!isCurrency(raw.currency)) throw new RecordError("invalid");
+  const kinds = ["emergency", "travel", "vehicle", "home", "education", "investment", "custom"];
+  const statuses = ["active", "paused", "completed", "archived"];
+  if (!kinds.includes(String(raw.kind)) || !statuses.includes(String(raw.status))) throw new RecordError("invalid");
+  const [targetAmount, targetAmountMinor] = money(raw.targetAmount, raw.currency, raw.targetAmountMinor);
+  const [startingAmount, startingAmountMinor] = money(raw.startingAmount ?? 0, raw.currency, raw.startingAmountMinor);
+  if (targetAmountMinor <= 0 || startingAmountMinor < 0) throw new RecordError("invalid");
+  return {
+    id: text(raw.id, 256, true),
+    name: text(raw.name, 256, true),
+    kind: raw.kind as SavingsGoal["kind"],
+    targetAmount,
+    targetAmountMinor,
+    startingAmount,
+    startingAmountMinor,
+    currency: raw.currency,
+    targetDate: optionalText(raw.targetDate, 32),
+    accountId: optionalText(raw.accountId, 256) || undefined,
+    icon: optionalText(raw.icon, 64) || undefined,
+    color: optionalText(raw.color, 32) || undefined,
+    notes: optionalText(raw.notes, 16384),
+    status: raw.status as SavingsGoal["status"],
+    createdAt: timestamp(raw.createdAt),
+    updatedAt: timestamp(raw.updatedAt),
+  };
+}
+
+export function validateContribution(input: unknown): GoalContribution {
+  const raw = asObject(input);
+  if (!isCurrency(raw.currency) || (raw.mode !== "allocate" && raw.mode !== "transfer")) throw new RecordError("invalid");
+  const [amount, amountMinor] = money(raw.amount, raw.currency, raw.amountMinor);
+  if (amountMinor === 0) throw new RecordError("invalid");
+  return {
+    id: text(raw.id, 256, true),
+    goalId: text(raw.goalId, 256, true),
+    amount,
+    amountMinor,
+    currency: raw.currency,
+    at: timestamp(raw.at),
+    note: optionalText(raw.note, 16384),
+    mode: raw.mode,
+    transferTxId: optionalText(raw.transferTxId, 256) || undefined,
+    createdAt: timestamp(raw.createdAt),
+  };
+}
+
+export function validateTag(input: unknown): Tag {
+  const raw = asObject(input);
+  return {
+    id: text(raw.id, 256, true),
+    name: text(raw.name, 80, true),
+    color: optionalText(raw.color, 32) || undefined,
+    createdAt: timestamp(raw.createdAt),
+    updatedAt: timestamp(raw.updatedAt),
+  };
+}
+
+export function validateAdjustment(input: unknown): BalanceAdjustment {
+  const raw = asObject(input);
+  if (!isCurrency(raw.currency)) throw new RecordError("invalid");
+  const [amount, amountMinor] = money(raw.amount, raw.currency, raw.amountMinor);
+  if (amountMinor === 0) throw new RecordError("invalid");
+  return {
+    id: text(raw.id, 256, true),
+    accountId: text(raw.accountId, 256, true),
+    amount,
+    amountMinor,
+    currency: raw.currency,
+    at: timestamp(raw.at),
+    note: text(raw.note, 16384),
+    createdAt: timestamp(raw.createdAt),
+    updatedAt: timestamp(raw.updatedAt),
+  };
+}
+
+export function validateCategoryMemory(input: unknown): CategoryMemory {
+  const raw = asObject(input);
+  if (typeof raw.count !== "number" || !Number.isSafeInteger(raw.count) || raw.count < 1) throw new RecordError("invalid");
+  return {
+    id: text(raw.id, 256, true),
+    key: text(raw.key, 160, true),
+    category: text(raw.category, 256, true),
+    count: raw.count,
+    updatedAt: timestamp(raw.updatedAt),
+  };
+}
+
+export function validateAccountMapping(input: unknown): AccountMapping {
+  const raw = asObject(input);
+  const suffix = text(raw.suffix, 4, true);
+  if (!/^\d{4}$/.test(suffix)) throw new RecordError("invalid");
+  return {
+    id: text(raw.id, 256, true),
+    suffix,
+    bank: text(raw.bank, 256),
+    accountId: text(raw.accountId, 256, true),
+    updatedAt: timestamp(raw.updatedAt),
+  };
 }
 
 /** Comparisons use exact integer totals grouped by currency and financial role. */

@@ -95,7 +95,8 @@ function InstallCard() {
 
 export function SettingsView() {
   const {
-    t, settings, transactions, accounts, migration, setLocale, setCurrency, setTheme,
+    t, settings, transactions, accounts, migration, setLocale, setCurrency, setTheme, setHideAmounts,
+    setBudgetAlerts, setBrowserNotifications,
     clearTransactions, restoreBackup, notify, openSheet,
   } = useStore();
   const [confirmClear, setConfirmClear] = useState(false);
@@ -263,6 +264,26 @@ export function SettingsView() {
           ))}
         </div>
         <p className="text-sm leading-relaxed text-muted">{t.settings.currencyHelper}</p>
+      </Section>
+
+      <Section title={settings.locale === "fa" ? "حریم مبالغ" : "Amount privacy"}>
+        <button type="button" className={chipClass(settings.hideAmounts === true)} aria-pressed={settings.hideAmounts === true} onClick={() => setHideAmounts(!settings.hideAmounts)}>
+          {settings.hideAmounts ? (settings.locale === "fa" ? "نمایش مبالغ" : "Show amounts") : (settings.locale === "fa" ? "پنهان کردن مبالغ" : "Hide amounts")}
+        </button>
+      </Section>
+
+      <Section title={settings.locale === "fa" ? "هشدار بودجه" : "Budget alerts"}>
+        <button type="button" className={chipClass(settings.budgetAlerts !== false)} aria-pressed={settings.budgetAlerts !== false} onClick={() => setBudgetAlerts(settings.budgetAlerts === false)}>
+          {settings.locale === "fa" ? "هشدار بودجه در برنامه" : "In-app budget alerts"}
+        </button>
+        <button type="button" className={chipClass(settings.browserNotifications === true)} aria-pressed={settings.browserNotifications === true} onClick={() => {
+          const next = !settings.browserNotifications;
+          if (next && typeof Notification !== "undefined") void Notification.requestPermission();
+          setBrowserNotifications(next);
+        }}>
+          {settings.locale === "fa" ? "اعلان مرورگر برای بودجه" : "Browser budget notifications"}
+        </button>
+        <p className="text-sm text-muted">{settings.locale === "fa" ? "اعلان پس‌زمینه روی همه دستگاه‌ها تضمین نمی‌شود. هشدار اصلی داخل برنامه کار می‌کند." : "Background notifications are not guaranteed on every device. In-app alerts still work."}</p>
       </Section>
 
       <Section title={t.settings.categoriesTitle}>

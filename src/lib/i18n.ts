@@ -43,6 +43,11 @@ const fa = {
     reports: "گزارش‌ها",
     settings: "تنظیمات",
     add: "افزودن",
+    home: "خانه",
+    transactions: "تراکنش‌ها",
+    create: "ثبت جدید",
+    plan: "برنامه مالی",
+    more: "بیشتر",
   },
   day: {
     today: "امروز",
@@ -589,6 +594,11 @@ const en: Dictionary = {
     reports: "Reports",
     settings: "Settings",
     add: "Add",
+    home: "Home",
+    transactions: "Transactions",
+    create: "New",
+    plan: "Plan",
+    more: "More",
   },
   day: {
     today: "Today",

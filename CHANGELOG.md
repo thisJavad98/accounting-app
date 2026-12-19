@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.0.0 — Redesign & Financial Planner
+
+### Planner
+- Added accounts, budgets, savings goals, tags, balance adjustments, and local category suggestions.
+- Derived account balances from a ledger: opening amount, income, expenses, transfers, and explicit adjustments.
+- Migrated unassigned historical rows onto a default account without inventing opening balances.
+- Recorded transfer fees as separate expenses linked to the transfer, and kept transfers out of income and spending totals.
+
+### Interface
+- Rebuilt the home screen as a financial overview with privacy hide, cash-flow chart, budgets, goals, and recent activity.
+- Showed recorded account assets when no market holdings exist, and kept Persian digits on planner dates, times, and percents.
+- Replaced the old bottom bar with خانه، تراکنش‌ها، ثبت جدید، برنامه مالی، بیشتر, plus a desktop sidebar.
+- Added transaction details, splits, tags, bulk edit, and SMS account/category suggestions.
+
+### Compatibility
+- Raised IndexedDB to schema 2 and kept V1.0 cookie migration plus V1.5 backup restore.
+- Backup export is version 3 and still accepts versions 1 and 2.
+- Existing routes for day, month, reports, savings, prices, settings, and SMS import remain available.
+
 ## 1.5.0 — Foundation & Stability Update
 
 ### Storage

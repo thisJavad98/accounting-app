@@ -8,6 +8,9 @@ import { currencies } from "@/lib/finance";
 import { parseAmountInput } from "@/lib/format";
 import type { SmsReview } from "@/lib/sms-intake";
 import type { CategoryId, Currency, Transaction, TxKind } from "@/lib/types";
+import { categoryLabel } from "@/lib/categories";
+import { suggestCategory } from "@/lib/category-suggest";
+import { v2 } from "@/lib/v2-copy";
 import { CategoryPicker } from "./category-picker";
 import { FieldSelect } from "./field-select";
 import { Sheet } from "./sheet";
@@ -26,7 +29,8 @@ function parseValue(text: string, currency: Currency | "", signed: boolean): num
 }
 
 export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: SmsReview; old?: boolean }) {
-  const { t, settings, transactions, accounts, confirmSms, rejectSms } = useStore();
+  const { t, settings, transactions, accounts, categoryMemory, accountMappings, confirmSms, rejectSms, saveAccountMapping } = useStore();
+  const words = v2[settings.locale];
   const ids = useId();
   const locale = settings.locale;
   const copy = t.confirmSms;
@@ -39,10 +43,18 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
   const [balanceCurrency, setBalanceCurrency] = useState<Currency | "">(review.missingBalanceCurrency ? "" : tx.balanceCurrency ?? "");
   const [kind, setKind] = useState<TxKind | "">(review.missingKind ? "" : tx.kind);
   const [bank, setBank] = useState(tx.bank);
-  const [accountId, setAccountId] = useState(tx.accountId ?? "");
+  const mappedAccount = tx.smsAccountSuffix
+    ? accountMappings.find((row) => row.suffix === tx.smsAccountSuffix)?.accountId
+      ?? accounts.find((account) => account.identifier?.endsWith(tx.smsAccountSuffix!) || account.maskedAccount?.endsWith(tx.smsAccountSuffix!) || account.maskedCard?.endsWith(tx.smsAccountSuffix!))?.id
+    : undefined;
+  const [accountId, setAccountId] = useState(tx.accountId ?? mappedAccount ?? "");
   const [title, setTitle] = useState(tx.title || (review.balanceOnly ? copy.balanceOnly : ""));
   const [note, setNote] = useState(tx.note);
+  const suggestion = suggestCategory({
+    title: tx.title, note: tx.note, kind: tx.kind, history: transactions, memory: categoryMemory, customs: settings.customCategories,
+  });
   const [category, setCategory] = useState<CategoryId>(tx.category);
+  const [suggested, setSuggested] = useState(suggestion?.category ?? null);
   const [separate, setSeparate] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -76,6 +88,15 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
     setError(null);
     setSaving(true);
     try {
+      if (tx.smsAccountSuffix && accountId) {
+        await saveAccountMapping({
+          id: `map_${tx.smsAccountSuffix}_${bank.trim() || "bank"}`,
+          suffix: tx.smsAccountSuffix,
+          bank: bank.trim(),
+          accountId,
+          updatedAt: Date.now(),
+        });
+      }
       await confirmSms({
         ...tx,
         at: date === statedDay && time === review.clock && tx.smsAt !== undefined ? tx.smsAt : at,
@@ -163,6 +184,20 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
           <input value={bank} onChange={(event) => setBank(event.target.value)} maxLength={60} placeholder={copy.bankUnknown} className={inputClass} />
         </label>
         {tx.smsAccountSuffix && <p className="text-sm text-muted">{copy.accountEnding} <bdi>{tx.smsAccountSuffix}</bdi></p>}
+        {mappedAccount && !accountId && (
+          <button type="button" className="text-sm font-semibold text-brand" onClick={() => setAccountId(mappedAccount)}>
+            {words.useSuggestion}
+          </button>
+        )}
+        {suggested && suggested !== category && (
+          <div className="rounded-2xl bg-brand-soft p-3 text-sm">
+            <p className="font-semibold">{words.suggestion}: {categoryLabel(suggested, t.categories, settings.customCategories)}</p>
+            <div className="mt-2 flex gap-2">
+              <button type="button" className="font-semibold text-brand-ink" onClick={() => setCategory(suggested)}>{words.accept}</button>
+              <button type="button" className="text-muted" onClick={() => setSuggested(null)}>{words.reject}</button>
+            </div>
+          </div>
+        )}
         {accounts.length > 0 && (
           <label className="grid gap-1.5 text-sm font-semibold">
             {t.form.account}

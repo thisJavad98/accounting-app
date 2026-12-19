@@ -1,7 +1,14 @@
-const CACHE = "dakhl-shell-1.5.0";
+const CACHE = "dakhl-shell-2.0.0";
 const SHELL = [
   "/app",
+  "/app/day",
   "/app/transactions",
+  "/app/plan",
+  "/app/accounts",
+  "/app/budgets",
+  "/app/goals",
+  "/app/more",
+  "/app/tags",
   "/app/month",
   "/app/reports",
   "/app/reports/offline-shell",

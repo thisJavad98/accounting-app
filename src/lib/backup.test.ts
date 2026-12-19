@@ -35,7 +35,7 @@ describe("backup, restore preview and CSV", () => {
       transactions: [{ ...expense, accountId: "acct-1" }],
     }, new Date("2026-09-17T00:00:00Z"));
     const preview = previewBackup(json, "IRT");
-    assert.equal(preview.version, 2);
+    assert.equal(preview.version, 3);
     assert.equal(preview.data.transactions[0].id, "tx-1");
     assert.deepEqual(
       ledgerTotals(preview.data.transactions, preview.data.holdings),
