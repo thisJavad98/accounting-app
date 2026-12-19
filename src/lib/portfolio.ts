@@ -2,7 +2,10 @@ import { isIranianCurrency, minorToMoney, moneyToMinor, reportCurrency } from ".
 import type { LivePrices } from "./tgju";
 import type { Currency } from "./types";
 
-export type PortfolioKind = "cash" | "gold" | "usd" | "usdt";
+export type PortfolioKind = "cash" | "gold" | "usd" | "usdt" | "eur" | "coin" | "custom";
+
+export const FREE_PORTFOLIO_KINDS: readonly PortfolioKind[] = ["cash", "gold", "usd", "usdt"];
+export const PLUS_PORTFOLIO_KINDS: readonly PortfolioKind[] = ["eur", "coin", "custom"];
 
 /**
  * User baseline: 1000 soot of 18k gold = 1 gram = live 18k gold price (Bitaarts).
@@ -13,8 +16,10 @@ export const GOLD_SOOT_PER_GRAM = 1000;
 export type PortfolioHolding = {
   id: string;
   kind: PortfolioKind;
-  /** cash: amount in app currency | usd/usdt: unit count | gold: grams */
+  /** cash: amount in app currency | usd/usdt/eur/coin/custom: unit count | gold: grams */
   quantity: number;
+  /** Display name for custom assets. */
+  label?: string;
   /** Gold quantity in soot (1000 soot = 1g). Display / input unit. */
   soot?: number;
   /** Purchase cost in the currency recorded when this holding was entered. */
@@ -103,10 +108,23 @@ export function valueHolding(
   const minor = holding.costBasisMinor ?? moneyToMinor(holding.costBasis, original);
   if (minor === null) throw new RangeError("Invalid asset cost");
   const costMinor = BigInt(minor);
-  const rate = holding.kind === "gold" ? prices?.gold18 : holding.kind === "usd" ? prices?.usd : prices?.usdt;
+  const coin = prices?.ticker.find((entry) => entry.id === "coin")?.item.value;
+  const rate = holding.kind === "gold" ? prices?.gold18
+    : holding.kind === "usd" ? prices?.usd
+    : holding.kind === "usdt" ? prices?.usdt
+    : holding.kind === "eur" ? prices?.eur
+    : holding.kind === "coin" ? coin
+    : holding.kind === "custom" ? holding.buyUnitPrice
+    : undefined;
   const compatible = priceCurrency === currency || (isIranianCurrency(priceCurrency) && isIranianCurrency(currency));
   const rateMinor = compatible && rate && rate > 0 ? moneyToMinor(rate, priceCurrency) : null;
-  const valueMinor = holding.kind === "cash" ? costMinor : rateMinor === null ? null : multiplyMinor(holding.quantity, rateMinor);
+  const customMinor = holding.kind === "custom" && holding.buyUnitPrice
+    ? moneyToMinor(holding.buyUnitPrice, original)
+    : null;
+  const valueMinor = holding.kind === "cash" ? costMinor
+    : holding.kind === "custom"
+      ? (customMinor === null ? null : multiplyMinor(holding.quantity, customMinor))
+      : rateMinor === null ? null : multiplyMinor(holding.quantity, rateMinor);
   const profitMinor = valueMinor === null ? null : valueMinor - costMinor;
   const profitPct = costMinor > 0 && profitMinor !== null ? (Number(profitMinor) / Number(costMinor)) * 100 : null;
   return { holding, currency, costMinor, valueMinor, profitMinor, profitPct };

@@ -10,6 +10,8 @@ import { formatMoney, newId, parseAmountInput } from "@/lib/format";
 import { navigateWithRouter } from "@/lib/offline";
 import { normalizeSearchText, TRANSACTION_CURRENCIES } from "@/lib/transaction-query";
 import type { Account, CategoryId, Currency, Transaction, TxKind } from "@/lib/types";
+import { categoryLabel } from "@/lib/categories";
+import { suggestCategory } from "@/lib/category-suggest";
 import { CategoryPicker } from "./category-picker";
 import { FieldSelect } from "./field-select";
 import { Sheet } from "./sheet";
@@ -160,6 +162,7 @@ export function TransactionSheet({
     deleteTransaction,
     notify,
     beginCategoryReturn,
+    categoryRules,
   } = useStore();
   const router = useRouter();
   const pathname = usePathname();
@@ -252,6 +255,11 @@ export function TransactionSheet({
 
   const fromBank = !!existing && !existing.title && (existing.source === "sms" || !!existing.bank);
   const heading = fromBank ? t.form.newSms : existing ? t.form.editTx : t.form.newTx;
+
+  const suggestion = useMemo(
+    () => (!existing && title.trim() ? suggestCategory(title, transactions, categoryRules, bank) : null),
+    [existing, title, transactions, categoryRules, bank],
+  );
 
   const recentTitles = useMemo(() => {
     const seen = new Set<string>();
@@ -518,6 +526,15 @@ export function TransactionSheet({
             <p id={`${ids}-title-help`} className="text-sm text-muted">
               {transfer ? t.form.titleOptional : t.form.titleHelper}
             </p>
+          )}
+          {suggestion && suggestion.category !== category && (
+            <button
+              type="button"
+              className="text-start text-sm font-semibold text-brand-ink"
+              onClick={() => setCategory(suggestion.category)}
+            >
+              {t.v2.applySuggestion}: {categoryLabel(suggestion.category, t.categories, settings.customCategories)}
+            </button>
           )}
           {!transfer && recentTitles.length > 0 && (
             <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 pt-1" aria-label={t.form.recent}>

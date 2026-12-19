@@ -34,6 +34,38 @@ export function ReportsView() {
         <p className="text-sm leading-relaxed text-muted">{fa ? "درآمد، هزینه و جریان نقدی ثبت‌شده را به تفکیک ماه و ارز بررسی کنید." : "Review recorded income, expenses, and cash flow by month and currency."}</p>
       </header>
 
+      <AppLink href="/app/reports/budget" className="flex items-center justify-between gap-3 rounded-2xl bg-sunken p-4">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="font-bold">{t.v2.budget}</span>
+          <span className="text-xs leading-relaxed text-muted">{t.v2.budgetHint}</span>
+        </div>
+        <Chevron size={18} className="shrink-0 text-faint" aria-hidden />
+      </AppLink>
+
+      <AppLink href="/app/reports/insights" className="flex items-center justify-between gap-3 rounded-2xl bg-sunken p-4">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="font-bold">{t.v2.insightsPlus}</span>
+          <span className="text-xs leading-relaxed text-muted">{t.v2.planInsightsBody}</span>
+        </div>
+        <Chevron size={18} className="shrink-0 text-faint" aria-hidden />
+      </AppLink>
+
+      <AppLink href="/app/reports/recurring" className="flex items-center justify-between gap-3 rounded-2xl bg-sunken p-4">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="font-bold">{t.v2.planning}</span>
+          <span className="text-xs leading-relaxed text-muted">{t.v2.planningHint}</span>
+        </div>
+        <Chevron size={18} className="shrink-0 text-faint" aria-hidden />
+      </AppLink>
+
+      <AppLink href="/app/reports/advanced" className="flex items-center justify-between gap-3 rounded-2xl bg-sunken p-4">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="font-bold">{t.v2.advancedReports}</span>
+          <span className="text-xs leading-relaxed text-muted">{t.v2.plusHint}</span>
+        </div>
+        <Chevron size={18} className="shrink-0 text-faint" aria-hidden />
+      </AppLink>
+
       <AppLink href="/app/month" className="flex items-center justify-between gap-3 rounded-2xl bg-sunken p-4">
         <div className="flex min-w-0 items-start gap-3">
           <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand-ink">
@@ -72,6 +104,18 @@ export function ReportsView() {
         {active.totals.length
           ? active.totals.map((summary) => <MonthTotals key={summary.currency} summary={summary} />)
           : <p className="rounded-2xl bg-surface p-3 text-sm text-muted">{fa ? "برای این ماه درآمد یا هزینه‌ای ثبت نشده است." : "No income or expenses are recorded for this month."}</p>}
+        {(() => {
+          const previous = months.find((month) => month.start < active.start && month.totals.length > 0);
+          const currentExpenses = active.totals[0]?.minor.expenses;
+          const previousExpenses = previous?.totals[0]?.minor.expenses;
+          if (currentExpenses === undefined || previousExpenses === undefined) return null;
+          return (
+            <div className="flex items-center justify-between text-sm text-muted">
+              <span>{t.v2.vsPrevious}</span>
+              <Money value={previousExpenses} currency={active.totals[0].currency} className="font-semibold text-ink" />
+            </div>
+          );
+        })()}
         <AppLink href={`/app/reports/${active.start}`} onClick={() => setSelectedDay(active.start)}
           className={`${primaryButton} h-12 text-sm`}>
           {t.reports.openDetail}

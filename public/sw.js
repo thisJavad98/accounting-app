@@ -1,4 +1,4 @@
-const CACHE = "dakhl-shell-1.5.0";
+const CACHE = "dakhl-shell-2.0.2";
 const SHELL = [
   "/app",
   "/app/transactions",
@@ -6,10 +6,18 @@ const SHELL = [
   "/app/reports",
   "/app/reports/offline-shell",
   "/app/reports/savings",
+  "/app/reports/savings/goals",
   "/app/reports/prices",
+  "/app/reports/budget",
+  "/app/reports/insights",
+  "/app/reports/recurring",
+  "/app/reports/calendar",
+  "/app/reports/advanced",
   "/app/settings",
   "/app/settings/categories",
   "/app/settings/sms-ios",
+  "/app/settings/plus",
+  "/app/settings/rules",
 ];
 const ASSETS = ["/icon.svg", "/icons/192", "/icons/512", "/manifest.webmanifest"];
 

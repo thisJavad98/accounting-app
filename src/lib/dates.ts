@@ -92,6 +92,11 @@ export function weekdayIndex(key: DayKey, locale: Locale) {
   return locale === "fa" ? (day + 1) % 7 : day;
 }
 
+/** First day of the locale week containing `key` (Saturday for fa, Sunday for en). */
+export function weekStart(key: DayKey, locale: Locale): DayKey {
+  return addDays(key, -weekdayIndex(key, locale));
+}
+
 export function formatMonthName(key: DayKey, locale: Locale) {
   return formatter(displayLocale(locale), { month: "long" }).format(fromDayKey(key));
 }

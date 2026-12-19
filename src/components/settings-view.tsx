@@ -19,6 +19,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { BackupError, downloadExport, exportBackup, MAX_BACKUP_BYTES, previewBackup, transactionCsv, type BackupPreview } from "@/lib/backup";
 import { getDatabase, readClearedLedger, readDatabase, readMigrationRecovery } from "@/lib/database";
 import { todayKey } from "@/lib/dates";
+import { entitlementLabel } from "./plus-gate";
 import { formatNumber } from "@/lib/format";
 import {
   getOnline,
@@ -95,7 +96,7 @@ function InstallCard() {
 
 export function SettingsView() {
   const {
-    t, settings, transactions, accounts, migration, setLocale, setCurrency, setTheme,
+    t, settings, transactions, accounts, migration, entitlement, setLocale, setCurrency, setTheme,
     clearTransactions, restoreBackup, notify, openSheet,
   } = useStore();
   const [confirmClear, setConfirmClear] = useState(false);
@@ -194,6 +195,17 @@ export function SettingsView() {
   return (
     <div className="flex flex-col gap-9 px-5 pt-[max(env(safe-area-inset-top),1.5rem)]">
       <h1 className="text-2xl font-black tracking-tight">{t.settings.title}</h1>
+
+      <AppLink
+        href="/app/settings/plus"
+        className="flex min-h-14 items-center gap-3 rounded-2xl bg-sunken p-3 text-start"
+      >
+        <span className="flex-1">
+          <span className="block font-bold">{t.v2.plus}</span>
+          <span className="text-xs text-muted">{entitlementLabel(entitlement.status, t)}</span>
+        </span>
+        <CaretRight size={18} weight="bold" className="shrink-0 text-faint rtl:rotate-180" aria-hidden />
+      </AppLink>
 
       <button
         type="button"

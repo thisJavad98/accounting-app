@@ -1,6 +1,6 @@
 # Dakhl data model
 
-Dakhl stores financial records in the browser IndexedDB database `dakhl`, schema version `1`. There is no remote ledger.
+Dakhl stores financial records in the browser IndexedDB database `dakhl`, schema version `3`. There is no remote ledger. Schema version 2 adds planning stores and preserves every version 1 record. Schema version 3 adds the `commitments` store without rewriting earlier records.
 
 ## Object stores
 
@@ -8,8 +8,18 @@ Dakhl stores financial records in the browser IndexedDB database `dakhl`, schema
 | --- | --- | --- |
 | `transactions` | `id` | Ledger rows |
 | `accounts` | `id` | Named accounts and wallets |
-| `holdings` | `id` | Cash, gold, USD, and USDT savings |
+| `holdings` | `id` | Cash, gold, USD, USDT, and Plus EUR, coin, or custom savings |
 | `metadata` | string keys | Settings, migration report, digests, recovery snapshots |
+| `budgets` | `id` | Monthly, weekly, and category spending limits |
+| `goals` | `id` | Saving goals |
+| `goalEvents` | `id` | Goal allocations and withdrawals |
+| `recurringRules` | `id` | Recurring income, expenses, and installments |
+| `scheduledPayments` | `id` | Due instances; paid only after confirmation |
+| `debts` | `id` | Debts and receivables |
+| `assetLots` | `id` | Purchase and sale lots |
+| `valuations` | `id` | Historical portfolio snapshots |
+| `categoryRules` | `id` | Optional Plus categorization rules |
+| `commitments` | `id` | Unified cheques, rent, installments, bills, subscriptions, debts, and custom payments |
 
 ### Transaction indexes
 

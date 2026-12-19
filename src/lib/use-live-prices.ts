@@ -94,6 +94,7 @@ function toToman(prices: LivePrices): LivePrices {
   return {
     ...prices,
     usd: prices.usd / 10, usdt: prices.usdt / 10, gold18: prices.gold18 / 10,
+    eur: prices.eur === undefined ? undefined : prices.eur / 10,
     usdItem: convert(prices.usdItem), usdtItem: convert(prices.usdtItem), gold18Item: convert(prices.gold18Item),
     ticker: prices.ticker.map((entry) => entry.format === "app" ? { ...entry, item: convert(entry.item) } : entry),
   };

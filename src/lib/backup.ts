@@ -4,6 +4,11 @@ import { dictionaries } from "./i18n";
 import { legacyTransaction } from "./legacy-data";
 import { asObject, RecordError, validateAccount, validateHolding, validateRelationships, validateSettings, validateTransaction } from "./records";
 import type { Account, Currency, Settings, Transaction } from "./types";
+import {
+  validateAssetLot, validateBudget, validateCategoryRule, validateCommitment, validateDebt, validateGoal, validateGoalEvent,
+  validateRecurringRule, validateScheduledPayment, validateValuation,
+} from "./v2-records";
+import { EMPTY_V2 } from "./v2-types";
 
 export const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
 
@@ -13,17 +18,27 @@ export class BackupError extends Error {
   }
 }
 
-export type BackupPreview = { version: 1 | 2; exportedAt?: string; data: RestoreData };
+export type BackupPreview = { version: 1 | 2 | 3; exportedAt?: string; data: RestoreData };
 
-export function exportBackup(snapshot: FinancialData & Partial<Pick<DatabaseSnapshot, "migration">>, now = new Date()): string {
+export function exportBackup(snapshot: Omit<FinancialData, keyof import("./v2-types").V2Collections> & Partial<FinancialData> & Partial<Pick<DatabaseSnapshot, "migration">>, now = new Date()): string {
   return JSON.stringify({
     app: "dakhl",
-    version: 2,
+    version: 3,
     exportedAt: now.toISOString(),
     transactions: snapshot.transactions,
     accounts: snapshot.accounts,
     holdings: snapshot.holdings,
     settings: snapshot.settings,
+    budgets: snapshot.budgets ?? [],
+    goals: snapshot.goals ?? [],
+    goalEvents: snapshot.goalEvents ?? [],
+    recurringRules: snapshot.recurringRules ?? [],
+    scheduledPayments: snapshot.scheduledPayments ?? [],
+    debts: snapshot.debts ?? [],
+    assetLots: snapshot.assetLots ?? [],
+    valuations: snapshot.valuations ?? [],
+    categoryRules: snapshot.categoryRules ?? [],
+    commitments: snapshot.commitments ?? [],
     migration: snapshot.migration ?? undefined,
   }, null, 2);
 }
@@ -63,9 +78,9 @@ export function previewBackup(json: string, legacyCurrency: Currency): BackupPre
       if (row.accountId || row.smsFingerprint) throw new RecordError("relationship");
       return row;
     });
-    return { version, data: { transactions, holdings: [], accounts: [] } };
+    return { version, data: { transactions, holdings: [], accounts: [], ...EMPTY_V2 } };
   }
-  if (version !== 2 || header?.app !== "dakhl") throw new BackupError("unsupported");
+  if ((version !== 2 && version !== 3) || header?.app !== "dakhl") throw new BackupError("unsupported");
   const exportedAt = header.exportedAt;
   if (typeof exportedAt !== "string" || !/^\d{4}-\d{2}-\d{2}T/.test(exportedAt) || !Number.isFinite(Date.parse(exportedAt))) {
     throw new BackupError("invalid", "exportedAt");
@@ -90,7 +105,19 @@ export function previewBackup(json: string, legacyCurrency: Currency): BackupPre
     if (fingerprints.has(row.smsFingerprint)) throw new BackupError("duplicates", `transactions #${index + 1}`);
     fingerprints.add(row.smsFingerprint);
   }
-  return { version, exportedAt, data: { settings, accounts, transactions, holdings } };
+  const v2 = version === 3 ? {
+    budgets: list(header.budgets ?? [], "budgets", validateBudget),
+    goals: list(header.goals ?? [], "goals", validateGoal),
+    goalEvents: list(header.goalEvents ?? [], "goalEvents", validateGoalEvent),
+    recurringRules: list(header.recurringRules ?? [], "recurringRules", validateRecurringRule),
+    scheduledPayments: list(header.scheduledPayments ?? [], "scheduledPayments", validateScheduledPayment),
+    debts: list(header.debts ?? [], "debts", validateDebt),
+    assetLots: list(header.assetLots ?? [], "assetLots", validateAssetLot),
+    valuations: list(header.valuations ?? [], "valuations", validateValuation),
+    categoryRules: list(header.categoryRules ?? [], "categoryRules", (item) => validateCategoryRule(item, settings.customCategories)),
+    commitments: list(header.commitments ?? [], "commitments", validateCommitment),
+  } : EMPTY_V2;
+  return { version, exportedAt, data: { settings, accounts, transactions, holdings, ...v2 } };
 }
 
 function csvCell(value: string | number): string {

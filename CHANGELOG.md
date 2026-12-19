@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.0.0 — Simple, Smart & Plus
+
+### Plus expansion
+- Added unified financial commitments, cheque tracking, chronological funding checks, a monthly financial calendar, and in-app reminders.
+- Made smart insights, available-to-spend estimates, and purchase simulation Plus features.
+- Added advanced portfolio overview, EUR/coin/custom assets, and monthly valuation history.
+- Rebuilt the Plus page with monthly billing selected by default and updated the landing page Plus section.
+- Kept overdue, paid, and unpaid commitments on the monthly calendar, and allowed existing commitments to be edited or deleted after Plus expires.
+
+## 2.0.0 — Simple, Smart & Plus
+
+### Free planning tools
+- Added one monthly spending budget, local category suggestions, saving goals, insights, and a monthly recap.
+- Kept transaction search, SMS import, reports, savings, backup, and export free.
+
+### Plus
+- Added a centralized entitlement registry, Plus settings page, advanced budgets, multiple goals, recurring payments, debts, categorization rules, and advanced insights.
+- Live checkout stays disabled until a payment provider is configured. Sandbox mode is available for tests.
+
+### Storage
+- Raised IndexedDB schema to version 2 and backup format to version 3.
+- Existing V1.5 records are preserved. Plus records remain available after expiration.
+
 ## 1.5.0 — Foundation & Stability Update
 
 ### Storage

@@ -140,7 +140,7 @@ export function validateHolding(input: unknown, fallbackCurrency?: Currency): Po
   const raw = asObject(input);
   const { kind, quantity, buyUnitPrice, soot } = raw;
   const currency = raw.currency ?? fallbackCurrency;
-  if (!isCurrency(currency) || (kind !== "cash" && kind !== "gold" && kind !== "usd" && kind !== "usdt")) {
+  if (!isCurrency(currency) || (kind !== "cash" && kind !== "gold" && kind !== "usd" && kind !== "usdt" && kind !== "eur" && kind !== "coin" && kind !== "custom")) {
     throw new RecordError("invalid");
   }
   if (typeof quantity !== "number" || !Number.isFinite(quantity) || quantity < 0) throw new RecordError("invalid");
@@ -162,6 +162,7 @@ export function validateHolding(input: unknown, fallbackCurrency?: Currency): Po
     at: timestamp(raw.at),
     buyUnitPrice,
     soot,
+    label: optionalText(raw.label, 256),
     note: optionalText(raw.note, 16384),
   };
 }

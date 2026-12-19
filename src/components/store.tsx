@@ -6,9 +6,12 @@ import { usePathname } from "next/navigation";
 import type { RestoreData } from "@/lib/database";
 import {
   classifyExpenses, clearLedger, deleteRecord, getDatabase, isRecordError, mergeRestore,
-  readDatabase, saveAccount as writeAccount, saveRecords, updateHolding, updatePreferences,
+  readDatabase, saveAccount as writeAccount, saveRecords, saveV2Record, deleteV2Record, updateHolding, updatePreferences,
   type DatabaseSnapshot, type RestoreResult,
 } from "@/lib/database";
+import { FREE_ENTITLEMENT, type Entitlement } from "@/lib/entitlements";
+import { refreshEntitlement } from "@/lib/subscription";
+import { EMPTY_V2, type V2Collections } from "@/lib/v2-types";
 import { dayKey, todayKey, type DayKey } from "@/lib/dates";
 import { dictionaries, type Dictionary } from "@/lib/i18n";
 import { legacyCookies, readLegacySettings, writeAppearance } from "@/lib/legacy-data";
@@ -71,6 +74,17 @@ type StoreValue = {
   transactions: Transaction[];
   accounts: Account[];
   holdings: PortfolioHolding[];
+  budgets: V2Collections["budgets"];
+  goals: V2Collections["goals"];
+  goalEvents: V2Collections["goalEvents"];
+  recurringRules: V2Collections["recurringRules"];
+  scheduledPayments: V2Collections["scheduledPayments"];
+  debts: V2Collections["debts"];
+  assetLots: V2Collections["assetLots"];
+  valuations: V2Collections["valuations"];
+  categoryRules: V2Collections["categoryRules"];
+  commitments: V2Collections["commitments"];
+  entitlement: Entitlement;
   migration: DatabaseSnapshot["migration"];
   selectedDay: DayKey;
   sheet: Sheet;
@@ -99,6 +113,23 @@ type StoreValue = {
   saveHolding: (holding: PortfolioHolding) => Promise<boolean>;
   deleteHolding: (id: string) => Promise<boolean>;
   restoreBackup: (data: RestoreData) => Promise<RestoreResult | null>;
+  saveBudget: (record: V2Collections["budgets"][number]) => Promise<boolean>;
+  saveGoal: (record: V2Collections["goals"][number]) => Promise<boolean>;
+  saveGoalEvent: (record: V2Collections["goalEvents"][number]) => Promise<boolean>;
+  saveRecurringRule: (record: V2Collections["recurringRules"][number]) => Promise<boolean>;
+  saveScheduledPayment: (record: V2Collections["scheduledPayments"][number]) => Promise<boolean>;
+  saveDebt: (record: V2Collections["debts"][number]) => Promise<boolean>;
+  saveAssetLot: (record: V2Collections["assetLots"][number]) => Promise<boolean>;
+  saveValuation: (record: V2Collections["valuations"][number]) => Promise<boolean>;
+  saveCategoryRule: (record: V2Collections["categoryRules"][number]) => Promise<boolean>;
+  saveCommitment: (record: V2Collections["commitments"][number]) => Promise<boolean>;
+  deleteCommitment: (id: string) => Promise<boolean>;
+  deleteBudget: (id: string) => Promise<boolean>;
+  deleteGoal: (id: string) => Promise<boolean>;
+  deleteRecurringRule: (id: string) => Promise<boolean>;
+  deleteDebt: (id: string) => Promise<boolean>;
+  deleteCategoryRule: (id: string) => Promise<boolean>;
+  refreshPlus: () => Promise<void>;
   clearTransactions: () => Promise<boolean>;
   receiveSms: (raw: string) => Promise<boolean>;
   confirmSms: (tx: Transaction) => Promise<boolean>;
@@ -125,6 +156,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [appearance] = useState(() => readLegacySettings(legacyCookies(document.cookie)));
   const [snapshot, setSnapshot] = useState<DatabaseSnapshot | null>(null);
+  const [entitlement, setEntitlement] = useState<Entitlement>(FREE_ENTITLEMENT);
   const [failure, setFailure] = useState(false);
   const [selectedDay, setSelectedDay] = useState<DayKey>(todayKey);
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -161,6 +193,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } catch {
       if (id === refreshId.current) setFailure(true);
     }
+  }, []);
+
+  useEffect(() => {
+    void refreshEntitlement().then(setEntitlement);
   }, []);
 
   useEffect(() => {
@@ -348,6 +384,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return {
       t, settings, transactions, selectedDay, sheet, toast, categoryReturn, setSelectedDay, notify, dismissToast,
       accounts: snapshot?.accounts ?? EMPTY, holdings: snapshot?.holdings ?? EMPTY,
+      budgets: snapshot?.budgets ?? EMPTY_V2.budgets,
+      goals: snapshot?.goals ?? EMPTY_V2.goals,
+      goalEvents: snapshot?.goalEvents ?? EMPTY_V2.goalEvents,
+      recurringRules: snapshot?.recurringRules ?? EMPTY_V2.recurringRules,
+      scheduledPayments: snapshot?.scheduledPayments ?? EMPTY_V2.scheduledPayments,
+      debts: snapshot?.debts ?? EMPTY_V2.debts,
+      assetLots: snapshot?.assetLots ?? EMPTY_V2.assetLots,
+      valuations: snapshot?.valuations ?? EMPTY_V2.valuations,
+      categoryRules: snapshot?.categoryRules ?? EMPTY_V2.categoryRules,
+      commitments: snapshot?.commitments ?? EMPTY_V2.commitments,
+      entitlement,
       migration: snapshot?.migration ?? null,
       openSheet: setSheet, closeSheet, saveTransaction, deleteTransaction, receiveSms, confirmSms,
       rejectSms: () => {
@@ -421,11 +468,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       saveHolding: async (holding) => !!await runMutation((db) => updateHolding(db, holding)),
       deleteHolding: async (id) => !!await runMutation((db) => updateHolding(db, id)),
       restoreBackup: async (data) => (await runMutation((db) => mergeRestore(db, data)))?.value ?? null,
+      saveBudget: async (record) => !!await runMutation((db) => saveV2Record(db, "budgets", record)),
+      saveGoal: async (record) => !!await runMutation((db) => saveV2Record(db, "goals", record)),
+      saveGoalEvent: async (record) => !!await runMutation((db) => saveV2Record(db, "goalEvents", record)),
+      saveRecurringRule: async (record) => !!await runMutation((db) => saveV2Record(db, "recurringRules", record)),
+      saveScheduledPayment: async (record) => !!await runMutation((db) => saveV2Record(db, "scheduledPayments", record)),
+      saveDebt: async (record) => !!await runMutation((db) => saveV2Record(db, "debts", record)),
+      saveAssetLot: async (record) => !!await runMutation((db) => saveV2Record(db, "assetLots", record)),
+      saveValuation: async (record) => !!await runMutation((db) => saveV2Record(db, "valuations", record)),
+      saveCategoryRule: async (record) => !!await runMutation((db) => saveV2Record(db, "categoryRules", record)),
+      saveCommitment: async (record) => !!await runMutation((db) => saveV2Record(db, "commitments", record)),
+      deleteCommitment: async (id) => !!await runMutation((db) => deleteV2Record(db, "commitments", id)),
+      deleteBudget: async (id) => !!await runMutation((db) => deleteV2Record(db, "budgets", id)),
+      deleteGoal: async (id) => !!await runMutation((db) => deleteV2Record(db, "goals", id)),
+      deleteRecurringRule: async (id) => !!await runMutation((db) => deleteV2Record(db, "recurringRules", id)),
+      deleteDebt: async (id) => !!await runMutation((db) => deleteV2Record(db, "debts", id)),
+      deleteCategoryRule: async (id) => !!await runMutation((db) => deleteV2Record(db, "categoryRules", id)),
+      refreshPlus: async () => { setEntitlement(await refreshEntitlement()); },
       clearTransactions: async () => !!await runMutation(clearLedger),
     };
   }, [
     t, settings, transactions, selectedDay, sheet, toast, categoryReturn, snapshot, notify, dismissToast,
-    closeSheet, saveTransaction, deleteTransaction, receiveSms, confirmSms, runMutation,
+    closeSheet, saveTransaction, deleteTransaction, receiveSms, confirmSms, runMutation, entitlement,
   ]);
 
   if (failure && !ready) {

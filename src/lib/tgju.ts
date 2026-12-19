@@ -37,6 +37,8 @@ export type LivePrices = {
   usd: number;
   /** Tether (USDT) IRR market rate in the app currency unit. Source: crypto-tether-irr. */
   usdt: number;
+  /** EUR free-market rate in the app currency unit, when the feed provides it. */
+  eur?: number;
   /** 18k gold price per gram (= 1000 soot) in the app currency unit. */
   gold18: number;
   usdItem: LivePriceItem;
@@ -123,6 +125,7 @@ export function extractTgjuPrices(
 
   const usdItem = toItem(current.price_dollar_rl, currency, "app");
   const usdtItem = toItem(current["crypto-tether-irr"], currency, "app");
+  const eurItem = toItem(current.price_eur, currency, "app");
   // Gold is preferably overridden by Bitaarts; TGJU geram18 is only a fallback.
   const gold18Item = toItem(current.geram18, currency, "app");
   if (!usdItem || !usdtItem) return null;
@@ -138,6 +141,7 @@ export function extractTgjuPrices(
   return {
     usd: usdItem.value,
     usdt: usdtItem.value,
+    eur: eurItem?.value,
     usdItem,
     usdtItem,
     gold18Item,

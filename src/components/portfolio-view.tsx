@@ -7,7 +7,10 @@ import {
   Coins,
   CurrencyCircleDollar,
   CurrencyDollar,
+  CurrencyEur,
   Plus,
+  Stamp,
+  Tag,
   Trash,
   Wallet,
 } from "@phosphor-icons/react";
@@ -16,6 +19,8 @@ import { useMemo, useState } from "react";
 import { AppLink } from "./app-link";
 import { LiveMarketTicker } from "./live-market-ticker";
 import { Money } from "./money";
+import { PortfolioLots } from "./portfolio-lots";
+import { PortfolioOverview } from "./portfolio-overview";
 import { PortfolioProfit, PortfolioRateStatus, PortfolioTotals } from "./portfolio-summary";
 import { Sheet } from "./sheet";
 import { useStore } from "./store";
@@ -30,6 +35,7 @@ import {
   newId,
   parseAmount,
   parseMoney,
+  timestampNow,
 } from "@/lib/format";
 import type { Currency } from "@/lib/types";
 import {
@@ -39,6 +45,7 @@ import {
   buildGoldFromGrams,
   buildUsdHolding,
   buildUsdtHolding,
+  FREE_PORTFOLIO_KINDS,
   gramsToSoot,
   sootToGrams,
   summarizePortfolio,
@@ -46,6 +53,7 @@ import {
   type PortfolioKind,
 } from "@/lib/portfolio";
 import { convertMoney, moneyToMinor } from "@/lib/finance";
+import { canUsePlusFeature } from "@/lib/entitlements";
 import { useLivePrices } from "@/lib/use-live-prices";
 import type { LivePrices } from "@/lib/tgju";
 import type { Locale } from "@/lib/types";
@@ -57,6 +65,9 @@ const kindIcons = {
   gold: Coins,
   usd: CurrencyDollar,
   usdt: CurrencyCircleDollar,
+  eur: CurrencyEur,
+  coin: Stamp,
+  custom: Tag,
 } as const;
 
 function formatGoldNumber(
@@ -89,9 +100,14 @@ function AddPortfolioSheet({
   onClose: () => void;
   onSave: (holding: PortfolioHolding) => Promise<boolean>;
 }) {
-  const { t, notify, settings } = useStore();
+  const { t, notify, settings, entitlement } = useStore();
   const currency = settings.currency;
+  const plus = canUsePlusFeature("advancedPortfolio", entitlement);
+  const kinds = (plus ? (Object.keys(kindIcons) as PortfolioKind[]) : [...FREE_PORTFOLIO_KINDS]);
   const [kind, setKind] = useState<PortfolioKind>("cash");
+  const [extraQty, setExtraQty] = useState("");
+  const [extraRate, setExtraRate] = useState("");
+  const [customLabel, setCustomLabel] = useState("");
   const [goldMode, setGoldMode] = useState<GoldMode>("grams");
   const [cashText, setCashText] = useState("");
   const [usdText, setUsdText] = useState("");
@@ -235,6 +251,23 @@ function AddPortfolioSheet({
         currency,
         note: noteValue,
       });
+    } else if (kind === "eur" || kind === "coin" || kind === "custom") {
+      if (!plus) {
+        notify(t.v2.plusNeeded, "error");
+        return;
+      }
+      const quantity = parseAmount(extraQty);
+      const buyRate = parseMoney(extraRate, currency);
+      if (quantity <= 0 || buyRate <= 0) {
+        notify(t.portfolio.invalidAmount, "error");
+        return;
+      }
+      const cost = quantity * buyRate;
+      holding = {
+        id, kind, quantity, costBasis: cost, currency, buyUnitPrice: buyRate, at: timestampNow(),
+        label: kind === "custom" ? customLabel.trim() || undefined : undefined,
+        note: noteValue,
+      };
     } else {
       // 1000 soot = 1g of 18k = TGJU geram18.
       const livePerGram = liveGoldPerGram();
@@ -290,7 +323,7 @@ function AddPortfolioSheet({
     <Sheet title={t.portfolio.addTitle} onClose={onClose}>
       <div className="flex flex-col gap-4 pb-2">
         <div className="flex flex-wrap gap-2">
-          {(Object.keys(kindIcons) as PortfolioKind[]).map((k) => {
+          {kinds.map((k) => {
             const Icon = kindIcons[k];
             return (
               <button
@@ -464,6 +497,25 @@ function AddPortfolioSheet({
           </>
         )}
 
+        {(kind === "eur" || kind === "coin" || kind === "custom") && (
+          <>
+            {kind === "custom" && (
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-muted">{t.v2.customAsset}</span>
+                <input className={inputClass} value={customLabel} onChange={(e) => setCustomLabel(e.target.value)} />
+              </label>
+            )}
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-semibold text-muted">{t.portfolio.quantity}</span>
+              <input inputMode="decimal" className={inputClass} value={extraQty} onChange={(e) => setExtraQty(formatAmountInput(e.target.value, locale))} />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-semibold text-muted">{t.v2.unitPrice}</span>
+              <input inputMode="decimal" className={inputClass} value={extraRate} onChange={(e) => setExtraRate(formatMoneyInput(e.target.value, locale, currency))} />
+            </label>
+          </>
+        )}
+
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-semibold text-muted">{t.portfolio.note}</span>
           <input className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -510,6 +562,15 @@ export function PortfolioView() {
           <h1 className="text-2xl font-black tracking-tight">{t.portfolio.title}</h1>
           <p className="text-sm leading-relaxed text-muted">{t.portfolio.subtitle}</p>
         </div>
+        <AppLink
+          href="/app/reports/savings/goals"
+          className="flex items-center justify-between gap-3 rounded-2xl bg-sunken p-4"
+        >
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="font-bold">{t.v2.goals}</span>
+            <span className="text-xs leading-relaxed text-muted">{t.v2.goalsHint}</span>
+          </div>
+        </AppLink>
         <AppLink
           href="/app/reports/prices"
           className="flex items-center justify-between gap-3 rounded-2xl bg-sunken p-4 transition-transform active:scale-[0.99]"
@@ -590,6 +651,8 @@ export function PortfolioView() {
                             t.portfolio.usdLabel(formatNumber(holding.quantity, locale))}
                           {holding.kind === "usdt" &&
                             t.portfolio.usdtLabel(formatNumber(holding.quantity, locale))}
+                          {(holding.kind === "eur" || holding.kind === "coin" || holding.kind === "custom") &&
+                            `${holding.label ?? t.portfolio.kinds[holding.kind]} · ${formatNumber(holding.quantity, locale)}`}
                           {holding.kind === "gold" && (
                             <>
                               {t.portfolio.sootLabel(
@@ -657,6 +720,9 @@ export function PortfolioView() {
           </ul>
         )}
       </section>
+
+      <PortfolioOverview />
+      <PortfolioLots />
 
       <AnimatePresence>
         {addOpen && (

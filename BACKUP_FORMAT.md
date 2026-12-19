@@ -4,7 +4,11 @@ Backups are UTF-8 JSON files. They contain sensitive financial records. Keep the
 
 Maximum import size: 64 MB.
 
-## Version 2 (current)
+## Version 3 (current)
+
+Version 3 includes every version 2 field plus `budgets`, `goals`, `goalEvents`, `recurringRules`, `scheduledPayments`, `debts`, `assetLots`, `valuations`, `categoryRules`, and `commitments`. Restore still merges by ID. Older version 3 files without `commitments` restore as an empty list.
+
+## Version 2
 
 Produced by Settings → Download backup.
 

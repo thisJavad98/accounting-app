@@ -101,6 +101,7 @@ export async function GET(request: Request) {
     const body: LivePrices = {
       usd: extracted.usd,
       usdt: extracted.usdt,
+      eur: extracted.eur,
       gold18: gold18Item.value,
       usdItem: extracted.usdItem,
       usdtItem: extracted.usdtItem,
@@ -128,6 +129,7 @@ export async function GET(request: Request) {
         const body: LivePrices = {
           usd: extracted.usd,
           usdt: extracted.usdt,
+          eur: extracted.eur,
           gold18: gold18Item.value,
           usdItem: extracted.usdItem,
           usdtItem: extracted.usdtItem,

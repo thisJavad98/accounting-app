@@ -138,7 +138,7 @@ const fa = {
   banks: ["ملت", "ملی", "بلو", "صادرات", "تجارت", "سامان", "پاسارگاد", "پارسیان", "سپه", "رسالت", "آینده", "شهر", "مسکن", "کشاورزی", "رفاه", "اقتصاد نوین", "ویپاد", "سینا"],
   manifesto: {
     eyebrow: "حریم خصوصی",
-    text: "ثبت‌نام لازم نیست. دخل تراکنش‌ها را در همین مرورگر ذخیره می‌کند و متن پیامک را روی دستگاه پردازش می‌کند.",
+    text: "ثبت‌نام لازم نیست. دخل تراکنش‌ها را در همین مرورگر ذخیره می‌کند و متن پیامک را روی دستگاه پردازش می‌کند. بودجه ماهانه، هدف پس‌انداز و بینش‌ها هم روی همین دستگاه محاسبه می‌شوند.",
   },
   steps: {
     title: "سه حرکت، یک ماه مرتب",
@@ -148,8 +148,31 @@ const fa = {
       { title: "پس‌انداز کنید", body: "خرج‌های غیرضروری را کم کنید، نقد و طلا و دلار و تتر را ثبت کنید و با قیمت زنده بازار سود و زیان‌تان را ببینید." },
     ],
   },
+  plus: {
+    eyebrow: "دخل پلاس",
+    title: "ساده بمانید. هر وقت لازم شد، ابزار بیشتری بردارید.",
+    body: "هستهٔ دخل رایگان است: ثبت تراکنش، پیامک بانک، گزارش، یک بودجه ماهانه و یک هدف پس‌انداز. پلاس برنامه‌ریزی، تحلیل و دارایی پیشرفته را اضافه می‌کند.",
+    planning: "قبل از سررسید بدانید پول کافی برای پرداخت دارید یا نه.",
+    insights: "رفتار مالی‌تان را بهتر بشناسید و برای هزینه‌های آینده برنامه‌ریزی کنید.",
+    assets: "ارزش دارایی‌ها، تغییرات و سود و زیان خود را دقیق‌تر دنبال کنید.",
+    free: "رایگان",
+    paid: "پلاس",
+    monthly: "ماهانه",
+    yearly: "سالانه",
+    monthlyPrice: "۹۹٬۰۰۰ تومان",
+    yearlyPrice: "۷۹۹٬۰۰۰ تومان",
+    coreFree: "کارهای اصلی دخل رایگان می‌ماند.",
+    openApp: "باز کردن دخل",
+    discover: "آشنایی با دخل پلاس",
+    illustrative: "دادهٔ نمایشی",
+    freeItems: ["ثبت نامحدود تراکنش و پیامک", "گزارش پایه، بودجه ماهانه و هدف پس‌انداز", "پشتیبان‌گیری و خروجی CSV"],
+    plusItems: ["برنامه‌ریزی مالی و چک", "تحلیل هوشمند و مبلغ قابل خرج", "مدیریت پیشرفته دارایی"],
+    previewPlanning: ["چک پرداختی · ۳ روز دیگر", "اجاره · ۱۲ روز دیگر", "قسط · ۱۸ روز دیگر", "کسری احتمالی ۴٬۵۰۰٬۰۰۰ تومان"],
+    previewInsights: ["خرج ماه نسبت به قبل", "برآورد باقی ماه", "مبلغ قابل خرج"],
+    previewAssets: ["ارزش کل", "سود و زیان", "طلا · دلار · نقد"],
+  },
   final: { title: "از همین پیامک بعدی شروع کنید.", body: "رایگان، بدون ثبت‌نام؛ خرج‌ها و پس‌انداز روی همین گوشی." },
-  footer: "داده‌های شما فقط در همین مرورگر ذخیره می‌شود.",
+  footer: "سوابق مالی در همین مرورگر می‌ماند. قیمت بازار و بررسی اشتراک پلاس در صورت نیاز به شبکه وصل می‌شوند.",
 };
 
 export type LandingCopy = typeof fa;
@@ -290,7 +313,7 @@ const en: LandingCopy = {
   banks: ["Mellat", "Melli", "Blu", "Saderat", "Tejarat", "Saman", "Pasargad", "Parsian", "Sepah", "Resalat", "Ayandeh", "Shahr", "Maskan", "Keshavarzi", "Refah", "EN Bank", "Wepod", "Sina"],
   manifesto: {
     eyebrow: "Privacy",
-    text: "Dakhl stores financial records in this browser and processes pasted bank messages on the device. You can use it without an account.",
+    text: "Dakhl stores financial records in this browser and processes pasted bank messages on the device. You can use it without an account. Monthly budgets, saving goals, and insights are also calculated on this device.",
   },
   steps: {
     title: "Three moves, one tidy month",
@@ -300,8 +323,31 @@ const en: LandingCopy = {
       { title: "Save", body: "Cut unnecessary buys, log cash, gold, dollars, and Tether, and track P/L against live market prices." },
     ],
   },
+  plus: {
+    eyebrow: "Dakhl Plus",
+    title: "Stay simple. Add more tools only when you need them.",
+    body: "Core Dakhl stays free: transactions, bank SMS, reports, one monthly budget, and one saving goal. Plus adds planning, insights, and advanced assets.",
+    planning: "Know before the due date whether you have enough money to pay.",
+    insights: "Understand your money habits and plan upcoming spending.",
+    assets: "Follow asset value, changes, and profit or loss more closely.",
+    free: "Free",
+    paid: "Plus",
+    monthly: "Monthly",
+    yearly: "Yearly",
+    monthlyPrice: "99,000 toman",
+    yearlyPrice: "799,000 toman",
+    coreFree: "Core Dakhl stays free.",
+    openApp: "Open Dakhl",
+    discover: "Discover Dakhl Plus",
+    illustrative: "Illustrative data",
+    freeItems: ["Unlimited transactions and SMS import", "Basic reports, one monthly budget, and one saving goal", "Backup and CSV export"],
+    plusItems: ["Financial planning and cheques", "Smart insights and available-to-spend", "Advanced asset management"],
+    previewPlanning: ["Outgoing cheque · in 3 days", "Rent · in 12 days", "Installment · in 18 days", "Possible shortfall 4,500,000 toman"],
+    previewInsights: ["Spending vs last month", "Rest-of-month estimate", "Available to spend"],
+    previewAssets: ["Total value", "Profit and loss", "Gold · USD · cash"],
+  },
   final: { title: "Start with your next bank SMS.", body: "Free, no sign-up — spending and savings on this phone." },
-  footer: "Your data is stored only in this browser.",
+  footer: "Financial records stay in this browser. Market prices and optional Plus verification use the network when needed.",
 };
 
 export const landingCopy: Record<Locale, LandingCopy> = { fa, en };

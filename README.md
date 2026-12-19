@@ -4,7 +4,7 @@ Mobile-first personal accounting in Persian and English. Paste a bank SMS, revie
 
 Live: [accounting-app-lemon-nine.vercel.app](https://accounting-app-lemon-nine.vercel.app) (landing page), with the app itself at [`/app`](https://accounting-app-lemon-nine.vercel.app/app).
 
-V1.5 is the Foundation & Stability Update. See [CHANGELOG.md](CHANGELOG.md), [V1.5_RELEASE_NOTES.md](V1.5_RELEASE_NOTES.md), and [V1.5_QA_REPORT.md](V1.5_QA_REPORT.md).
+V2.0 is Simple, Smart & Plus, including financial planning, smart insights, and advanced assets for Plus. See [CHANGELOG.md](CHANGELOG.md), [V2.0_RELEASE_NOTES.md](V2.0_RELEASE_NOTES.md), [V2.0_QA_REPORT.md](V2.0_QA_REPORT.md), and [PLUS_INTEGRATION.md](PLUS_INTEGRATION.md).
 
 Settings has install guidance, light, dark and system themes, language, currency, JSON backup, CSV export, transaction search, and SMS import instructions.
 

@@ -1,6 +1,10 @@
 import type { Currency, Locale } from "./types";
 import { currencyFractionDigits, moneyToMinor } from "./finance";
 
+export function timestampNow(): number {
+  return Date.now();
+}
+
 export function toLatinDigits(text: string): string {
   return text
     .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))

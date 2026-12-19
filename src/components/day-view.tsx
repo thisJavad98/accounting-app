@@ -23,6 +23,7 @@ import { Money } from "./money";
 import { useStore } from "./store";
 import { TransactionRow } from "./transaction-row";
 import { TransactionSearchLink } from "./transaction-search-link";
+import { DailyBudgetHint } from "./budget-view";
 import { primaryButton, secondaryButton } from "./ui";
 
 /** A drag is a day change once it passes either of these. */
@@ -223,6 +224,8 @@ export function DayView() {
               ))}
               {dayTxs.length > 0 && <span className="text-sm text-muted">{t.day.entries(formatNumber(dayTxs.length, locale))}</span>}
             </section>
+
+            <DailyBudgetHint />
 
             {untitled.length > 0 && (
               <button

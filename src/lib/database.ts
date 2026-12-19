@@ -3,16 +3,21 @@ import { clearMigratedCookies, legacyCookies, prepareLegacy, type MigrationIssue
 import { DEFAULT_SETTINGS, ledgerTotals, RecordError, validateAccount, validateHolding, validateRelationships, validateSettings, validateTransaction } from "./records";
 import type { PortfolioHolding } from "./portfolio";
 import type { Account, CategoryId, Settings, Transaction } from "./types";
+import {
+  validateAssetLot, validateBudget, validateCategoryRule, validateCommitment, validateDebt, validateGoal, validateGoalEvent,
+  validateRecurringRule, validateScheduledPayment, validateValuation,
+} from "./v2-records";
+import { EMPTY_V2, type V2Collections } from "./v2-types";
 
 export const DB_NAME = "dakhl";
-export const DB_VERSION = 1;
+export const DB_VERSION = 3;
 
 export type FinancialData = {
   transactions: Transaction[];
   accounts: Account[];
   holdings: PortfolioHolding[];
   settings: Settings;
-};
+} & V2Collections;
 
 export type MigrationReport = {
   version: 1;
@@ -26,24 +31,36 @@ export type MigrationReport = {
 
 export type RecoverySnapshot = { capturedAt: number; cookies: Record<string, string> };
 export type DatabaseSnapshot = FinancialData & { migration: MigrationReport | null };
-export type RestoreData = Omit<FinancialData, "settings"> & { settings?: Settings };
+export type RestoreData = Omit<FinancialData, "settings" | keyof V2Collections> & Partial<V2Collections> & { settings?: Settings };
 export type RestoreResult = { added: number; skipped: number; conflicts: number };
 
-const STORES = ["transactions", "accounts", "holdings", "metadata"] as const;
+const V2_STORES = [
+  "budgets", "goals", "goalEvents", "recurringRules", "scheduledPayments", "debts", "assetLots", "valuations", "categoryRules", "commitments",
+] as const;
+const STORES = ["transactions", "accounts", "holdings", "metadata", ...V2_STORES] as const;
 type Store = typeof STORES[number];
+type V2Store = typeof V2_STORES[number];
+
+function ensureSchema(db: IDBDatabase) {
+  if (!db.objectStoreNames.contains("transactions")) {
+    const records = db.createObjectStore("transactions", { keyPath: "id" });
+    for (const key of ["at", "kind", "category", "bank", "accountId", "source"]) records.createIndex(key, key);
+    records.createIndex("smsFingerprint", "smsFingerprint", { unique: true });
+  }
+  if (!db.objectStoreNames.contains("accounts")) db.createObjectStore("accounts", { keyPath: "id" });
+  if (!db.objectStoreNames.contains("holdings")) db.createObjectStore("holdings", { keyPath: "id" });
+  if (!db.objectStoreNames.contains("metadata")) db.createObjectStore("metadata");
+  for (const name of V2_STORES) {
+    if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: "id" });
+  }
+}
 
 export function openDatabase(factory: IDBFactory = indexedDB, name = DB_NAME): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const opening = factory.open(name, DB_VERSION);
     let blocked = false;
     opening.onupgradeneeded = () => {
-      const db = opening.result;
-      const records = db.createObjectStore("transactions", { keyPath: "id" });
-      for (const key of ["at", "kind", "category", "bank", "accountId", "source"]) records.createIndex(key, key);
-      records.createIndex("smsFingerprint", "smsFingerprint", { unique: true });
-      db.createObjectStore("accounts", { keyPath: "id" });
-      db.createObjectStore("holdings", { keyPath: "id" });
-      db.createObjectStore("metadata");
+      ensureSchema(opening.result);
     };
     opening.onblocked = () => {
       blocked = true;
@@ -178,11 +195,24 @@ export function getDatabase(): Promise<IDBDatabase> {
 
 export function readDatabase(db: IDBDatabase): Promise<DatabaseSnapshot> {
   return run(db, STORES, "readonly", async (tx) => {
-    const [transactions, accounts, holdings, settings, migration] = await Promise.all([
+    const [transactions, accounts, holdings, settings, migration, budgets, goals, goalEvents, recurringRules, scheduledPayments, debts, assetLots, valuations, categoryRules, commitments] = await Promise.all([
       all<Transaction>(tx, "transactions"), all<Account>(tx, "accounts"), all<PortfolioHolding>(tx, "holdings"),
       meta<Settings>(tx, "settings"), meta<MigrationReport>(tx, "legacy-migration"),
+      all<V2Collections["budgets"][number]>(tx, "budgets"),
+      all<V2Collections["goals"][number]>(tx, "goals"),
+      all<V2Collections["goalEvents"][number]>(tx, "goalEvents"),
+      all<V2Collections["recurringRules"][number]>(tx, "recurringRules"),
+      all<V2Collections["scheduledPayments"][number]>(tx, "scheduledPayments"),
+      all<V2Collections["debts"][number]>(tx, "debts"),
+      all<V2Collections["assetLots"][number]>(tx, "assetLots"),
+      all<V2Collections["valuations"][number]>(tx, "valuations"),
+      all<V2Collections["categoryRules"][number]>(tx, "categoryRules"),
+      all<V2Collections["commitments"][number]>(tx, "commitments"),
     ]);
-    return { transactions, accounts, holdings, settings: settings ?? DEFAULT_SETTINGS, migration: migration ?? null };
+    return {
+      transactions, accounts, holdings, settings: settings ?? DEFAULT_SETTINGS, migration: migration ?? null,
+      budgets, goals, goalEvents, recurringRules, scheduledPayments, debts, assetLots, valuations, categoryRules, commitments,
+    };
   });
 }
 
@@ -395,12 +425,66 @@ export function mergeRestore(db: IDBDatabase, backup: RestoreData): Promise<Rest
         summary.added++;
       }
     }
+    const incomingV2: [V2Store, unknown[] | undefined][] = [
+      ["budgets", backup.budgets],
+      ["goals", backup.goals],
+      ["goalEvents", backup.goalEvents],
+      ["recurringRules", backup.recurringRules],
+      ["scheduledPayments", backup.scheduledPayments],
+      ["debts", backup.debts],
+      ["assetLots", backup.assetLots],
+      ["valuations", backup.valuations],
+      ["categoryRules", backup.categoryRules],
+      ["commitments", backup.commitments],
+    ];
+    for (const [name, rows] of incomingV2) {
+      if (!rows) continue;
+      const store = tx.objectStore(name);
+      for (const input of rows) {
+        const record = V2_VALIDATORS[name](input) as { id: string };
+        const existing = await result(store.get(record.id));
+        if (existing) skip(existing, record);
+        else {
+          store.add(record);
+          summary.added++;
+        }
+      }
+    }
     tx.objectStore("metadata").put(settings, "settings");
     return summary;
+  });
+}
+
+const V2_VALIDATORS = {
+  budgets: validateBudget,
+  goals: validateGoal,
+  goalEvents: validateGoalEvent,
+  recurringRules: validateRecurringRule,
+  scheduledPayments: validateScheduledPayment,
+  debts: validateDebt,
+  assetLots: validateAssetLot,
+  valuations: validateValuation,
+  categoryRules: validateCategoryRule,
+  commitments: validateCommitment,
+} as const;
+
+export function saveV2Record<S extends V2Store>(db: IDBDatabase, store: S, record: V2Collections[S][number]) {
+  return run(db, [store], "readwrite", async (tx) => {
+    const validated = V2_VALIDATORS[store](record);
+    tx.objectStore(store).put(validated);
+    return validated;
+  });
+}
+
+export function deleteV2Record(db: IDBDatabase, store: V2Store, id: string) {
+  return run(db, [store], "readwrite", async (tx) => {
+    tx.objectStore(store).delete(id);
   });
 }
 
 export function isRecordError(error: unknown, code: RecordError["code"]) {
   return error instanceof RecordError && error.code === code;
 }
+
+export { EMPTY_V2 };
 
