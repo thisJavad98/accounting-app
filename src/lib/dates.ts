@@ -125,8 +125,9 @@ export function formatDayNumber(key: DayKey, locale: Locale) {
 }
 
 export function formatTime(at: number, locale: Locale) {
-  return formatter(locale === "fa" ? "fa-IR" : "en-US", {
+  return formatter(locale === "fa" ? "fa-IR-u-nu-arabext" : "en-US", {
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
   }).format(new Date(at));
 }

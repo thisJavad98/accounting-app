@@ -1,15 +1,3 @@
-/** Shared list of routes kept warm for offline use (mirrors public/sw.js SHELL app paths). */
-export const OFFLINE_SHELL = [
-  "/app",
-  "/app/month",
-  "/app/reports",
-  "/app/reports/savings",
-  "/app/reports/prices",
-  "/app/settings",
-  "/app/settings/categories",
-  "/app/settings/sms-ios",
-] as const;
-
 const onlineListeners = new Set<() => void>();
 const swListeners = new Set<() => void>();
 
@@ -57,13 +45,6 @@ export function subscribeServiceWorkerReady(listener: () => void) {
 export function getServiceWorkerReady(): boolean {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return false;
   return !!navigator.serviceWorker.controller;
-}
-
-/** Best-effort warm of app HTML shells so offline nav works after first online visit. */
-export function warmOfflineShell() {
-  for (const path of OFFLINE_SHELL) {
-    void fetch(path, { credentials: "same-origin", cache: "reload" }).catch(() => {});
-  }
 }
 
 /**

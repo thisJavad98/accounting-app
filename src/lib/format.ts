@@ -1,4 +1,5 @@
 import type { Currency, Locale } from "./types";
+import { currencyFractionDigits, moneyToMinor } from "./finance";
 
 export function toLatinDigits(text: string): string {
   return text
@@ -6,18 +7,12 @@ export function toLatinDigits(text: string): string {
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
 }
 
-/** Toman and rial never use fractional amounts in this app. */
 export function isIntegerCurrency(currency: Currency): boolean {
-  return currency === "IRT" || currency === "IRR";
+  return currency === "IRR";
 }
 
 export function moneyFractionDigits(currency: Currency): number {
-  return isIntegerCurrency(currency) ? 0 : 2;
-}
-
-export function roundMoney(value: number, currency: Currency): number {
-  if (!Number.isFinite(value)) return 0;
-  return isIntegerCurrency(currency) ? Math.round(value) : Math.round(value * 100) / 100;
+  return currencyFractionDigits(currency);
 }
 
 /** Converts a Jalali (Persian) date to Gregorian [year, month, day]. */
@@ -56,13 +51,15 @@ export function toPersianDigits(text: string): string {
   return text.replace(/\d/g, (d) => String.fromCharCode(0x06f0 + Number(d)));
 }
 
-/** Live-formats an amount field: keeps one decimal point and groups thousands. */
+/** Groups digits while preserving malformed or too-precise input for validation. */
 export function formatAmountInput(text: string, locale: Locale, maxFractionDigits = 2): string {
-  const latin = toLatinDigits(text).replace(/٫/g, ".").replace(/[^\d.]/g, "");
-  const [whole, ...rest] = latin.split(".");
+  const latin = toLatinDigits(text).replace(/٫/g, ".").replace(/[,٬ \u00a0\u202f]/g, "");
+  if (!/^\d*(?:\.\d*)?$/.test(latin)) return text;
+  const [whole, fraction] = latin.split(".");
+  if (fraction?.replace(/0+$/, "").length > maxFractionDigits) return text;
   const grouped = whole.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const out = rest.length
-    ? `${grouped}.${rest.join("").slice(0, maxFractionDigits)}`
+  const out = fraction !== undefined && maxFractionDigits > 0
+    ? `${grouped}.${fraction.slice(0, maxFractionDigits)}`
     : grouped;
   return locale === "fa" ? toPersianDigits(out) : out;
 }
@@ -76,46 +73,75 @@ export function formatGramsValue(value: number, locale: Locale): string {
 
 const numberFormats = new Map<string, Intl.NumberFormat>();
 
-export function formatNumber(
-  value: number,
-  locale: Locale,
-  maxFractionDigits = 2,
-): string {
+function numberFormatter(locale: Locale, maxFractionDigits: number): Intl.NumberFormat {
   const key = `${locale}:${maxFractionDigits}`;
-  let f = numberFormats.get(key);
-  if (!f) {
-    f = new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
+  let formatter = numberFormats.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", {
       maximumFractionDigits: maxFractionDigits,
       minimumFractionDigits: 0,
     });
-    numberFormats.set(key, f);
+    numberFormats.set(key, formatter);
   }
-  return f.format(value);
+  return formatter;
 }
 
-/** Formats a money amount; IRT/IRR are always whole numbers. */
+export function formatNumber(value: number, locale: Locale, maxFractionDigits = 2): string {
+  return numberFormatter(locale, maxFractionDigits).format(value);
+}
+
 export function formatMoney(value: number, locale: Locale, currency: Currency): string {
-  const rounded = roundMoney(value, currency);
-  return formatNumber(rounded, locale, moneyFractionDigits(currency));
+  return formatNumber(value, locale, moneyFractionDigits(currency));
 }
 
-/** Live-formats a money field; blocks decimals for toman/rial. */
+export function formatMinorMoney(value: bigint, locale: Locale, currency: Currency): string {
+  const digits = currencyFractionDigits(currency);
+  const wholeFormat = numberFormatter(locale, 0);
+  if (digits === 0) return wholeFormat.format(value);
+  const scale = BigInt(10 ** digits);
+  const absolute = value < 0 ? -value : value;
+  const whole = absolute / scale;
+  const prefix = wholeFormat.format(value < 0 ? (whole === BigInt(0) ? -0 : -whole) : whole);
+  const fraction = String(absolute % scale).padStart(digits, "0").replace(/0+$/, "");
+  const suffix = locale === "fa" ? `٫${toPersianDigits(fraction)}` : `.${fraction}`;
+  return fraction ? prefix + suffix : prefix;
+}
+
 export function formatMoneyInput(text: string, locale: Locale, currency: Currency): string {
   return formatAmountInput(text, locale, moneyFractionDigits(currency));
 }
 
-/** Parses user-typed amounts in Latin, Persian or Arabic digits, with any grouping separators. */
-export function parseAmount(text: string): number {
-  const clean = toLatinDigits(text).replace(/[٫]/g, ".").replace(/[^\d.]/g, "");
-  const value = Number.parseFloat(clean);
-  return Number.isFinite(value) ? value : 0;
+/** Parses a typed nonnegative decimal with valid digit grouping. */
+function decimalInput(text: string): string | null {
+  const value = toLatinDigits(text.trim()).replace(/٫/g, ".");
+  if (!/^(?:\d+|\d{1,3}(?:[,٬ \u00a0\u202f]\d{3})+)(?:\.\d*)?$/.test(value)) return null;
+  return value.replace(/[,٬ \u00a0\u202f]/g, "");
 }
 
-/** Parses and rounds a money amount for the active currency. */
+export function parseAmount(text: string): number {
+  const clean = decimalInput(text);
+  const parsed = Number(clean);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+/** Parses nonnegative decimal input with exact currency precision and valid digit grouping. */
+export function parseAmountInput(text: string, currency: Currency): number | null {
+  const clean = decimalInput(text);
+  if (clean === null) return null;
+  const [whole, fraction = ""] = clean.split(".");
+  const digits = currencyFractionDigits(currency);
+  if (fraction.replace(/0+$/, "").length > digits) return null;
+  const minor = Number(`${whole}${fraction.slice(0, digits).padEnd(digits, "0")}`);
+  const parsed = Number(clean);
+  return Number.isSafeInteger(minor) && moneyToMinor(parsed, currency) === minor ? parsed : null;
+}
+
 export function parseMoney(text: string, currency: Currency): number {
-  return roundMoney(parseAmount(text), currency);
+  return parseAmountInput(text, currency) ?? 0;
 }
 
 export function newId(): string {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  if (globalThis.crypto.randomUUID) return globalThis.crypto.randomUUID();
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }

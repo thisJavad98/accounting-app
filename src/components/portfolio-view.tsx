@@ -7,18 +7,16 @@ import {
   Coins,
   CurrencyCircleDollar,
   CurrencyDollar,
-  PiggyBank,
   Plus,
   Trash,
-  TrendDown,
-  TrendUp,
   Wallet,
 } from "@phosphor-icons/react";
 import { AnimatePresence } from "motion/react";
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 import { AppLink } from "./app-link";
 import { LiveMarketTicker } from "./live-market-ticker";
 import { Money } from "./money";
+import { PortfolioProfit, PortfolioRateStatus, PortfolioTotals } from "./portfolio-summary";
 import { Sheet } from "./sheet";
 import { useStore } from "./store";
 import { chipClass, inputClass, primaryButton } from "./ui";
@@ -32,12 +30,12 @@ import {
   newId,
   parseAmount,
   parseMoney,
-  roundMoney,
 } from "@/lib/format";
 import type { Currency } from "@/lib/types";
 import {
   GOLD_SOOT_PER_GRAM,
   buildCashHolding,
+  buildGoldFromAmount,
   buildGoldFromGrams,
   buildUsdHolding,
   buildUsdtHolding,
@@ -47,12 +45,7 @@ import {
   type PortfolioHolding,
   type PortfolioKind,
 } from "@/lib/portfolio";
-import {
-  getPortfolioServerSnapshot,
-  getPortfolioSnapshot,
-  savePortfolio,
-  subscribePortfolio,
-} from "@/lib/portfolio-store";
+import { convertMoney, moneyToMinor } from "@/lib/finance";
 import { useLivePrices } from "@/lib/use-live-prices";
 import type { LivePrices } from "@/lib/tgju";
 import type { Locale } from "@/lib/types";
@@ -86,13 +79,15 @@ function formatAppMoney(value: number, locale: Locale, currency: Currency): stri
 function AddPortfolioSheet({
   locale,
   prices,
+  priceCurrency,
   onClose,
   onSave,
 }: {
   locale: Locale;
   prices: LivePrices | null;
+  priceCurrency: Currency;
   onClose: () => void;
-  onSave: (holding: PortfolioHolding) => boolean;
+  onSave: (holding: PortfolioHolding) => Promise<boolean>;
 }) {
   const { t, notify, settings } = useStore();
   const currency = settings.currency;
@@ -109,9 +104,10 @@ function AddPortfolioSheet({
   const [goldRateDirty, setGoldRateDirty] = useState(false);
   const [goldAmountText, setGoldAmountText] = useState("");
   const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
 
   function liveGoldPerGram(): number {
-    return roundMoney(prices?.gold18 ?? 0, currency);
+    return convertMoney(prices?.gold18 ?? 0, priceCurrency, currency) ?? 0;
   }
 
   function applyLiveBuyPrice() {
@@ -177,7 +173,7 @@ function AddPortfolioSheet({
     const formatted = formatMoneyInput(raw, locale, currency);
     setGoldAmountText(formatted);
     const amount = parseMoney(formatted, currency);
-    const buyPerGram = parseMoney(goldRateText, currency) || liveGoldPerGram();
+    const buyPerGram = goldRateText.trim() ? parseMoney(goldRateText, currency) : liveGoldPerGram();
     if (amount > 0 && buyPerGram > 0) {
       const grams = amount / buyPerGram;
       setGramsText(formatGoldNumber(grams, locale, 3));
@@ -188,7 +184,8 @@ function AddPortfolioSheet({
     }
   }
 
-  function handleSave() {
+  async function handleSave() {
+    if (saving) return;
     const id = newId();
     const noteValue = note.trim() || undefined;
     let holding: PortfolioHolding | null = null;
@@ -199,15 +196,15 @@ function AddPortfolioSheet({
         notify(t.portfolio.invalidAmount, "error");
         return;
       }
-      holding = buildCashHolding({ id, amount, note: noteValue });
+      holding = buildCashHolding({ id, amount, currency, note: noteValue });
     } else if (kind === "usd") {
       const usdAmount = parseAmount(usdText);
       if (usdAmount <= 0) {
         notify(t.portfolio.invalidAmount, "error");
         return;
       }
-      const liveRate = roundMoney(prices?.usd ?? 0, currency);
-      const buyRate = parseMoney(usdRateText, currency) || liveRate;
+      const liveRate = (convertMoney(prices?.usd ?? 0, priceCurrency, currency) ?? 0);
+      const buyRate = usdRateText.trim() ? parseMoney(usdRateText, currency) : liveRate;
       if (buyRate <= 0) {
         notify(t.portfolio.invalidAmount, "error");
         return;
@@ -216,17 +213,17 @@ function AddPortfolioSheet({
         id,
         usdAmount,
         buyRate,
+        currency,
         note: noteValue,
       });
-      holding.costBasis = roundMoney(holding.costBasis, currency);
     } else if (kind === "usdt") {
       const usdtAmount = parseAmount(usdtText);
       if (usdtAmount <= 0) {
         notify(t.portfolio.invalidAmount, "error");
         return;
       }
-      const liveRate = roundMoney(prices?.usdt ?? 0, currency);
-      const buyRate = parseMoney(usdtRateText, currency) || liveRate;
+      const liveRate = (convertMoney(prices?.usdt ?? 0, priceCurrency, currency) ?? 0);
+      const buyRate = usdtRateText.trim() ? parseMoney(usdtRateText, currency) : liveRate;
       if (buyRate <= 0) {
         notify(t.portfolio.invalidAmount, "error");
         return;
@@ -235,13 +232,13 @@ function AddPortfolioSheet({
         id,
         usdtAmount,
         buyRate,
+        currency,
         note: noteValue,
       });
-      holding.costBasis = roundMoney(holding.costBasis, currency);
     } else {
       // 1000 soot = 1g of 18k = TGJU geram18.
       const livePerGram = liveGoldPerGram();
-      const buyPerGram = parseMoney(goldRateText, currency) || livePerGram;
+      const buyPerGram = goldRateText.trim() ? parseMoney(goldRateText, currency) : livePerGram;
       if (buyPerGram <= 0) {
         notify(t.portfolio.invalidAmount, "error");
         return;
@@ -262,26 +259,30 @@ function AddPortfolioSheet({
           notify(t.portfolio.invalidAmount, "error");
           return;
         }
-        holding = buildGoldFromGrams({ id, grams, soot, buyPerGram, note: noteValue });
-        holding.costBasis = roundMoney(holding.costBasis, currency);
-        holding.buyUnitPrice = roundMoney(buyPerGram, currency);
-      } else {
+        holding = buildGoldFromGrams({ id, grams, soot, buyPerGram, currency, note: noteValue });
+        } else {
         const amount = parseMoney(goldAmountText, currency);
         if (amount <= 0) {
           notify(t.portfolio.invalidAmount, "error");
           return;
         }
-        const grams = amount / buyPerGram;
-        const soot = gramsToSoot(grams);
-        holding = buildGoldFromGrams({ id, grams, soot, buyPerGram, note: noteValue });
-        holding.costBasis = roundMoney(amount, currency);
-        holding.buyUnitPrice = roundMoney(buyPerGram, currency);
+        holding = buildGoldFromAmount({ id, amount, soot: gramsToSoot(amount / buyPerGram), buyPerGram, currency, note: noteValue });
       }
     }
 
-    if (onSave(holding)) {
-      notify(t.portfolio.savedToast);
-      onClose();
+    const costBasisMinor = holding && moneyToMinor(holding.costBasis, currency);
+    if (!holding || costBasisMinor === null || costBasisMinor <= 0) {
+      notify(t.portfolio.invalidAmount, "error");
+      return;
+    }
+    setSaving(true);
+    try {
+      if (await onSave({ ...holding, costBasisMinor })) {
+        notify(t.portfolio.savedToast);
+        onClose();
+      }
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -468,7 +469,7 @@ function AddPortfolioSheet({
           <input className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
 
-        <button type="button" onClick={handleSave} className={`${primaryButton} h-12 text-sm`}>
+        <button type="button" onClick={handleSave} disabled={saving} className={`${primaryButton} h-12 text-sm`}>
           {t.portfolio.save}
         </button>
       </div>
@@ -477,46 +478,20 @@ function AddPortfolioSheet({
 }
 
 export function PortfolioView() {
-  const { t, settings, notify } = useStore();
+  const { t, settings, notify, holdings, saveHolding, deleteHolding } = useStore();
   const locale = settings.locale;
   const BackChevron = locale === "fa" ? CaretRight : CaretLeft;
   const ForwardChevron = locale === "fa" ? CaretLeft : CaretRight;
 
-  const holdings = useSyncExternalStore(
-    subscribePortfolio,
-    getPortfolioSnapshot,
-    getPortfolioServerSnapshot,
-  );
-  const hydrated = useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false,
-  );
   const [addOpen, setAddOpen] = useState(false);
-  const { prices } = useLivePrices(settings.currency);
+  const priceCurrency = settings.currency === "IRR" ? "IRR" : "IRT";
+  const { prices, stale } = useLivePrices(priceCurrency);
+  const summary = useMemo(() => summarizePortfolio(holdings, prices, settings.currency, priceCurrency),
+    [holdings, prices, settings.currency, priceCurrency]);
 
-  const persist = useCallback(
-    (next: PortfolioHolding[]) => {
-      const result = savePortfolio(next);
-      if (!result.ok) {
-        notify(t.portfolio.fullToast, "error");
-        return false;
-      }
-      return true;
-    },
-    [notify, t.portfolio.fullToast],
-  );
-
-  const summary = useMemo(() => summarizePortfolio(holdings, prices), [holdings, prices]);
-
-  function handleAdd(holding: PortfolioHolding) {
-    return persist([holding, ...holdings]);
-  }
-
-  function handleDelete(id: string) {
-    if (persist(holdings.filter((h) => h.id !== id))) {
-      notify(t.portfolio.deletedToast);
-    }
+  async function handleDelete(id: string) {
+    const confirmed = window.confirm(locale === "fa" ? "این دارایی حذف شود؟" : "Delete this holding?");
+    if (confirmed && await deleteHolding(id)) notify(t.portfolio.deletedToast);
   }
 
   return (
@@ -552,53 +527,18 @@ export function PortfolioView() {
         </AppLink>
       </header>
 
-      {hydrated && holdings.length > 0 && (
+      {holdings.length > 0 && (
         <section className="flex flex-col gap-3 rounded-2xl bg-sunken p-4">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand text-on-brand">
-              <PiggyBank size={24} weight="duotone" aria-hidden />
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-xs font-semibold text-muted">{t.portfolio.totalValue}</span>
-              <Money
-                value={summary.totalValue}
-                className="text-2xl font-black tracking-tight"
-                unitClassName="text-sm font-semibold text-muted"
-              />
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-3 rounded-xl bg-surface px-3 py-2.5">
-            <span className="text-xs font-medium text-muted">{t.portfolio.totalProfit}</span>
-            <div className="flex items-center gap-2">
-              {summary.totalProfit >= 0 ? (
-                <TrendUp size={16} weight="bold" className="text-success" aria-hidden />
-              ) : (
-                <TrendDown size={16} weight="bold" className="text-danger" aria-hidden />
-              )}
-              <Money
-                value={Math.abs(summary.totalProfit)}
-                sign={summary.totalProfit >= 0 ? "+" : "-"}
-                className={`text-sm font-bold ${summary.totalProfit >= 0 ? "text-success" : "text-danger"}`}
-                unitClassName="text-[10px] text-muted"
-              />
-              {summary.totalProfitPct != null && (
-                <span
-                  className={`text-xs font-bold tabular-nums ${
-                    summary.totalProfit >= 0 ? "text-success" : "text-danger"
-                  }`}
-                >
-                  {t.portfolio.profitPct(
-                    formatNumber(Math.abs(Math.round(summary.totalProfitPct * 10) / 10), locale),
-                  )}
-                </span>
-              )}
-            </div>
-          </div>
+          {summary.groups.map((group) => <PortfolioTotals key={group.currency} group={group} />)}
+          {holdings.some((holding) => holding.kind !== "cash") && <PortfolioRateStatus fetchedAt={prices?.fetchedAt} stale={stale} />}
+          <p className="text-xs leading-relaxed text-muted">
+            {locale === "fa" ? "ارزش دارایی‌ها و موجودی اعلام‌شدهٔ بانک جداگانه نمایش داده می‌شوند." : "Portfolio values and reported bank balances are displayed separately."}
+          </p>
         </section>
       )}
 
       <section className="flex flex-col gap-3">
-        {hydrated && holdings.length > 0 && (
+        {holdings.length > 0 && (
           <button
             type="button"
             onClick={() => setAddOpen(true)}
@@ -609,7 +549,7 @@ export function PortfolioView() {
           </button>
         )}
 
-        {!hydrated ? null : holdings.length === 0 ? (
+        {holdings.length === 0 ? (
           <div className="flex flex-col items-start gap-4 rounded-2xl border border-dashed border-line px-5 py-7">
             <div className="flex flex-col gap-2">
               <h2 className="font-bold">{t.portfolio.emptyTitle}</h2>
@@ -626,7 +566,7 @@ export function PortfolioView() {
           </div>
         ) : (
           <ul className="flex flex-col gap-2.5">
-            {summary.holdings.map(({ holding, value, profit, profitPct }) => {
+            {summary.holdings.map(({ holding, currency, costMinor, valueMinor, profitMinor, profitPct }) => {
               const MetaIcon = kindIcons[holding.kind];
               return (
                 <li key={holding.id} className="flex flex-col gap-3 rounded-2xl bg-sunken p-4">
@@ -641,6 +581,7 @@ export function PortfolioView() {
                           {holding.kind === "cash" && (
                             <Money
                               value={holding.quantity}
+                              currency={holding.currency ?? currency}
                               className="text-xs font-semibold text-muted"
                               unitClassName="text-[10px] text-faint"
                             />
@@ -685,7 +626,8 @@ export function PortfolioView() {
                       <dt className="text-[11px] font-medium text-muted">{t.portfolio.initial}</dt>
                       <dd>
                         <Money
-                          value={holding.costBasis}
+                          value={costMinor}
+                          currency={currency}
                           className="text-xs font-bold"
                           unitClassName="text-[10px] text-muted"
                         />
@@ -694,37 +636,21 @@ export function PortfolioView() {
                     <div className="flex flex-col gap-0.5 rounded-xl bg-surface px-3 py-2">
                       <dt className="text-[11px] font-medium text-muted">{t.portfolio.valueToday}</dt>
                       <dd>
-                        <Money
-                          value={value}
-                          className="text-xs font-bold"
-                          unitClassName="text-[10px] text-muted"
-                        />
+                        {valueMinor === null ? (
+                          <span className="text-xs text-muted">{locale === "fa" ? "قیمت در دسترس نیست" : "Price unavailable"}</span>
+                        ) : (
+                          <Money value={valueMinor} currency={currency} className="text-xs font-bold" />
+                        )}
                       </dd>
                     </div>
                   </dl>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-muted">{t.portfolio.profitLoss}</span>
-                    <div className="flex items-center gap-2">
-                      <Money
-                        value={Math.abs(profit)}
-                        sign={profit >= 0 ? "+" : "-"}
-                        className={`text-sm font-bold ${profit >= 0 ? "text-success" : "text-danger"}`}
-                        unitClassName="text-[10px] text-muted"
-                      />
-                      {profitPct != null && (
-                        <span
-                          className={`text-xs font-bold tabular-nums ${
-                            profit >= 0 ? "text-success" : "text-danger"
-                          }`}
-                        >
-                          {t.portfolio.profitPct(
-                            formatNumber(Math.abs(Math.round(profitPct * 10) / 10), locale),
-                          )}
-                        </span>
-                      )}
+                  {profitMinor !== null && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-muted">{t.portfolio.profitLoss}</span>
+                      <PortfolioProfit value={profitMinor} percent={profitPct} currency={currency} />
                     </div>
-                  </div>
+                  )}
                 </li>
               );
             })}
@@ -737,9 +663,10 @@ export function PortfolioView() {
           <AddPortfolioSheet
             key="add-portfolio"
             locale={locale}
-            prices={prices}
+            prices={stale ? null : prices}
+            priceCurrency={priceCurrency}
             onClose={() => setAddOpen(false)}
-            onSave={handleAdd}
+            onSave={saveHolding}
           />
         )}
       </AnimatePresence>

@@ -2,6 +2,7 @@
 
 import { ClipboardText } from "@phosphor-icons/react";
 import { useId, useState } from "react";
+import { looksLikeBankSms, MAX_SMS_LENGTH } from "@/lib/sms-parser";
 import { Sheet } from "./sheet";
 import { useStore } from "./store";
 import { inputClass, primaryButton, secondaryButton } from "./ui";
@@ -11,21 +12,33 @@ export function SmsSheet({ text: initial = "" }: { text?: string }) {
   const { t, closeSheet, receiveSms } = useStore();
   const [text, setText] = useState(initial);
   const [error, setError] = useState<string | null>(initial ? t.sms.notFound : null);
+  const [reading, setReading] = useState(false);
   const fieldId = useId();
 
-  function submit(raw: string) {
-    if (!receiveSms(raw)) setError(t.sms.notFound);
+  async function submit(raw: string, fromClipboard = false) {
+    setReading(true);
+    try {
+      if (await receiveSms(raw)) {
+        setText("");
+      } else {
+        if (fromClipboard && looksLikeBankSms(raw)) setText(raw);
+        setError(t.sms.notFound);
+      }
+    } finally {
+      setReading(false);
+    }
   }
 
   async function pasteFromClipboard() {
+    let clip: string;
     try {
-      const clip = await navigator.clipboard.readText();
-      setText(clip);
-      setError(null);
-      if (clip.trim()) submit(clip);
+      clip = await navigator.clipboard.readText();
     } catch {
       setError(t.sms.clipboardDenied);
+      return;
     }
+    if (clip.trim()) await submit(clip, true);
+    else setError(t.sms.clipboardNotSms);
   }
 
   return (
@@ -34,7 +47,7 @@ export function SmsSheet({ text: initial = "" }: { text?: string }) {
         className="flex flex-col gap-5"
         onSubmit={(event) => {
           event.preventDefault();
-          submit(text);
+          void submit(text);
         }}
       >
         <div className="flex flex-col gap-2">
@@ -49,6 +62,9 @@ export function SmsSheet({ text: initial = "" }: { text?: string }) {
               setError(null);
             }}
             rows={5}
+            maxLength={MAX_SMS_LENGTH}
+            autoComplete="off"
+            spellCheck={false}
             dir="auto"
             placeholder={t.sms.placeholder}
             aria-invalid={!!error}
@@ -66,11 +82,11 @@ export function SmsSheet({ text: initial = "" }: { text?: string }) {
           )}
         </div>
         <div className="flex flex-col gap-3">
-          <button type="button" onClick={pasteFromClipboard} className={primaryButton}>
+          <button type="button" disabled={reading} onClick={pasteFromClipboard} className={primaryButton}>
             <ClipboardText size={20} aria-hidden />
             {t.sms.paste}
           </button>
-          <button type="submit" disabled={!text.trim()} className={secondaryButton}>
+          <button type="submit" disabled={reading || !text.trim()} className={secondaryButton}>
             {t.sms.read}
           </button>
         </div>

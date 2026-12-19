@@ -16,7 +16,6 @@ import {
   EnvelopeSimple,
   FolderSimple,
   Globe,
-  Link,
   MagnifyingGlass,
   Microphone,
   Plus,
@@ -419,16 +418,7 @@ function CopyCard() {
   );
 }
 
-function EncodeCard() {
-  return (
-    <ActionCard icon={Link} color="#8e8e93">
-      <span className="font-medium">URL Encode</span>
-      <Token>Shortcut Input</Token>
-    </ActionCard>
-  );
-}
-
-export function UrlEncodeScreen({ label, keyword }: { label: string; keyword: string }) {
+export function CopyToClipboardScreen({ label, keyword }: { label: string; keyword: string }) {
   return (
     <Phone label={label}>
       <StatusBar />
@@ -439,21 +429,8 @@ export function UrlEncodeScreen({ label, keyword }: { label: string; keyword: st
         <Spot className="rounded-2xl">
           <CopyCard />
         </Spot>
-        <Spot className="rounded-2xl">
-          <EncodeCard />
-        </Spot>
-      </div>
-      <div className={`mt-auto rounded-t-[1.75rem] px-3 pt-3 pb-5 ${SHEET}`}>
-        <div className="flex h-7 items-center gap-1.5 rounded-full bg-[#767680]/12 px-2.5 text-[11px]">
-          <MagnifyingGlass size={12} weight="bold" className="text-[#8e8e93]" />
-          URL Encode
-          <span className="h-3.5 w-px animate-pulse" style={{ background: BLUE }} />
-        </div>
-        <div className="mt-2 flex items-center gap-2.5 py-1.5 text-[12px]">
-          <span className="flex size-6 items-center justify-center rounded-md bg-[#8e8e93] text-white">
-            <Link size={14} weight="bold" />
-          </span>
-          URL Encode
+        <div className="rounded-2xl bg-white px-3 py-2 text-[12px]">
+          <span className="font-medium">Local Only</span>
         </div>
       </div>
     </Phone>
@@ -475,26 +452,14 @@ export function OpenUrlsScreen({ label, url }: { label: string; url: string }) {
       />
       <div className="flex flex-col gap-2 px-3 pt-1">
         <CopyCard />
-        <EncodeCard />
         <Spot className="rounded-2xl">
           <ActionCard icon={Globe} color={BLUE}>
             <span className="font-medium">Open</span>
-            <span className="min-w-0 break-all">
-              {url}
-              <Token>URL Encoded Text</Token>
-            </span>
+            <span className="min-w-0 break-all">{url}</span>
           </ActionCard>
         </Spot>
       </div>
       <div className="mt-auto bg-[#d1d3d9]/90 pb-4 backdrop-blur-xl">
-        <div className="flex items-center gap-1.5 overflow-hidden px-2 py-1.5 text-[10px]">
-          <span className={SECONDARY}>Select Variable</span>
-          <Spot className="rounded-full">
-            <span className="block rounded-full bg-white px-2 py-0.5 font-semibold" style={{ color: BLUE }}>
-              URL Encoded Text
-            </span>
-          </Spot>
-        </div>
         <div className="grid grid-cols-10 gap-1 px-1.5" aria-hidden>
           {"qwertyuiopasdfghjkl".split("").map((key) => (
             <span key={key} className="flex h-6 items-center justify-center rounded-md bg-white text-[10px] shadow-[0_1px_0_rgb(0_0_0/0.25)]">

@@ -12,7 +12,6 @@ import {
   NotePencil,
   PiggyBank,
   Prohibit,
-  Trash,
   TrendDown,
   TrendUp,
   Vault,
@@ -64,20 +63,15 @@ export function SavingsShowcase({ copy, locale }: { copy: LandingCopy; locale: L
   const [unnecessaryMap, setUnnecessaryMap] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(c.items.map((item) => [item.id, item.defaultUnnecessary])),
   );
-  const [deletedIds, setDeletedIds] = useState<Record<string, boolean>>({});
 
-  const visibleItems = c.items.filter((item) => !deletedIds[item.id]);
-  const totalBuys = visibleItems.reduce((sum, item) => sum + item.amount, 0);
-  const unnecessaryTotal = visibleItems
+  const totalBuys = c.items.reduce((sum, item) => sum + item.amount, 0);
+  const unnecessaryTotal = c.items
     .filter((item) => unnecessaryMap[item.id])
     .reduce((sum, item) => sum + item.amount, 0);
-  const deletedSavings = c.items
-    .filter((item) => deletedIds[item.id])
-    .reduce((sum, item) => sum + item.amount, 0);
   const necessaryTotal = Math.max(0, totalBuys - unnecessaryTotal);
-  const canSave = Math.max(unnecessaryTotal + deletedSavings, c.incomeAmount - necessaryTotal);
+  const canSave = Math.max(unnecessaryTotal, c.incomeAmount - necessaryTotal);
   const savingsPct = Math.min(100, Math.max(0, Math.round((canSave / c.incomeAmount) * 100)));
-  const totalCutSavings = unnecessaryTotal + deletedSavings;
+  const totalCutSavings = unnecessaryTotal;
 
   const necessaryShare = Math.min(100, (necessaryTotal / c.incomeAmount) * 100);
   const cutShare = Math.min(100 - necessaryShare, (totalCutSavings / c.incomeAmount) * 100);
@@ -86,25 +80,11 @@ export function SavingsShowcase({ copy, locale }: { copy: LandingCopy; locale: L
     setUnnecessaryMap((prev) => ({ ...prev, [id]: !prev[id] }));
   }
 
-  function deleteUnnecessaryItems() {
-    const nextDeleted = { ...deletedIds };
-    let count = 0;
-    for (const item of visibleItems) {
-      if (unnecessaryMap[item.id]) {
-        nextDeleted[item.id] = true;
-        count += 1;
-      }
-    }
-    if (count > 0) {
-      setDeletedIds(nextDeleted);
-    } else {
-      // Reset demo if all were deleted
-      setDeletedIds({});
-      setUnnecessaryMap(Object.fromEntries(c.items.map((item) => [item.id, item.defaultUnnecessary])));
-    }
+  function resetSample() {
+    setUnnecessaryMap(Object.fromEntries(c.items.map((item) => [item.id, item.defaultUnnecessary])));
   }
 
-  const hasMarkedVisible = visibleItems.some((item) => unnecessaryMap[item.id]);
+  const hasMarked = c.items.some((item) => unnecessaryMap[item.id]);
 
   return (
     <section className="mx-auto max-w-7xl px-5 py-24 md:px-8 md:py-32">
@@ -234,7 +214,7 @@ export function SavingsShowcase({ copy, locale }: { copy: LandingCopy; locale: L
           <div className="flex flex-col gap-2">
             <p className="text-xs font-semibold text-muted">{c.hint}</p>
             <ul className="flex flex-col gap-1.5">
-              {visibleItems.map((item) => {
+              {c.items.map((item) => {
                 const isUnnecessary = !!unnecessaryMap[item.id];
                 return (
                   <li key={item.id}>
@@ -281,13 +261,12 @@ export function SavingsShowcase({ copy, locale }: { copy: LandingCopy; locale: L
             </ul>
           </div>
 
-          {hasMarkedVisible && (
+          {hasMarked && (
             <button
               type="button"
-              onClick={deleteUnnecessaryItems}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-danger/12 px-5 text-xs font-bold text-danger transition-transform active:scale-[0.98]"
+              onClick={resetSample}
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-sunken px-5 text-xs font-bold text-ink transition-transform active:scale-[0.98]"
             >
-              <Trash size={16} weight="bold" aria-hidden />
               {c.deleteAction}
             </button>
           )}

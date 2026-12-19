@@ -1,37 +1,40 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import type { LivePrices } from "./tgju";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import type { LivePriceItem, LivePrices } from "./tgju";
 import type { Currency } from "./types";
 
-const SESSION_KEY = "dk_prices_v4";
+const CACHE_KEY = "dk_market_prices_v1";
+const FRESH_FOR = 60_000;
+const STALE_AFTER = 5 * FRESH_FOR;
 
-type PricesState = {
-  prices: LivePrices | null;
-  loading: boolean;
-  error: boolean;
-};
+type PricesState = { prices: LivePrices | null; loading: boolean; error: boolean; stale: boolean };
+const INITIAL: PricesState = { prices: null, loading: true, error: false, stale: false };
+let state = INITIAL;
+let pending: Promise<void> | null = null;
+let lastCheck = 0;
+const listeners = new Set<() => void>();
+
+function item(value: unknown): value is LivePriceItem {
+  if (!value || typeof value !== "object") return false;
+  const quote = value as LivePriceItem;
+  return Number.isFinite(quote.value) && quote.value > 0 && Number.isFinite(quote.change) &&
+    Number.isFinite(quote.changePct) && ["up", "down", "flat"].includes(quote.direction) &&
+    (quote.updatedAt === null || typeof quote.updatedAt === "string");
+}
 
 function isLivePrices(value: unknown): value is LivePrices {
   if (!value || typeof value !== "object") return false;
   const p = value as LivePrices;
-  return (
-    typeof p.usd === "number" &&
-    typeof p.usdt === "number" &&
-    typeof p.gold18 === "number" &&
-    !!p.usdItem &&
-    typeof p.usdItem.value === "number" &&
-    !!p.usdtItem &&
-    typeof p.usdtItem.value === "number" &&
-    !!p.gold18Item &&
-    typeof p.gold18Item.value === "number" &&
-    Array.isArray(p.ticker)
-  );
+  return item(p.usdItem) && p.usd === p.usdItem.value && item(p.usdtItem) && p.usdt === p.usdtItem.value &&
+    item(p.gold18Item) && p.gold18 === p.gold18Item.value && Number.isSafeInteger(p.fetchedAt) && p.fetchedAt > 0 &&
+    Array.isArray(p.ticker) && p.ticker.every((entry) => entry && item(entry.item) &&
+      ["app", "usd"].includes(entry.format) && ["gold18", "usd", "usdt", "coin", "mesghal", "ounce"].includes(entry.id));
 }
 
-function readSession(currency: Currency): LivePrices | null {
+function readPrices(): LivePrices | null {
   try {
-    const raw = sessionStorage.getItem(`${SESSION_KEY}:${currency}`);
+    const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     return isLivePrices(parsed) ? parsed : null;
@@ -40,73 +43,81 @@ function readSession(currency: Currency): LivePrices | null {
   }
 }
 
-function writeSession(currency: Currency, prices: LivePrices) {
-  try {
-    sessionStorage.setItem(`${SESSION_KEY}:${currency}`, JSON.stringify(prices));
-  } catch {
-    // ignore quota / private mode
-  }
+function publish(prices: LivePrices | null, loading: boolean, error: boolean) {
+  state = {
+    prices, loading, error,
+    stale: !!prices && (!!prices.stale || error || !navigator.onLine || Date.now() - prices.fetchedAt > STALE_AFTER),
+  };
+  listeners.forEach((listener) => listener());
 }
 
-function initialState(currency: Currency): PricesState {
-  if (typeof window === "undefined") {
-    return { prices: null, loading: true, error: false };
+function load(force = false) {
+  if (pending) return pending;
+  if (!force && Date.now() - lastCheck < FRESH_FOR) return;
+  lastCheck = Date.now();
+  const cached = state.prices ?? readPrices();
+  if (!navigator.onLine) {
+    publish(cached, false, true);
+    return;
   }
-  const cached = readSession(currency);
-  return { prices: cached, loading: !cached, error: false };
+  publish(cached, true, false);
+  pending = (async () => {
+    try {
+      const response = await fetch("/api/prices?currency=IRR", {
+        credentials: "omit", signal: AbortSignal.timeout(12_000),
+      });
+      if (!response.ok) throw new Error("Market unavailable");
+      const data: unknown = await response.json();
+      if (!isLivePrices(data)) throw new Error("Invalid market response");
+      const latest = cached && data.fetchedAt < cached.fetchedAt ? { ...cached, stale: true } : data;
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(latest)); } catch { /* Quota is shared with this origin. */ }
+      publish(latest, false, false);
+    } catch {
+      publish(cached, false, true);
+    } finally {
+      pending = null;
+    }
+  })();
+  return pending;
 }
 
-export function useLivePrices(currency: Currency): PricesState & { refresh: () => void } {
-  const [tick, setTick] = useState(0);
-  const [{ prices, loading, error }, setState] = useState<PricesState>(() => initialState(currency));
+function refresh() { void load(true); }
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+const getSnapshot = () => state;
+const getServerSnapshot = () => INITIAL;
 
-  const refresh = useCallback(() => setTick((n) => n + 1), []);
+function toToman(prices: LivePrices): LivePrices {
+  const convert = (quote: LivePriceItem) => ({ ...quote, value: quote.value / 10, change: quote.change / 10 });
+  return {
+    ...prices,
+    usd: prices.usd / 10, usdt: prices.usdt / 10, gold18: prices.gold18 / 10,
+    usdItem: convert(prices.usdItem), usdtItem: convert(prices.usdtItem), gold18Item: convert(prices.gold18Item),
+    ticker: prices.ticker.map((entry) => entry.format === "app" ? { ...entry, item: convert(entry.item) } : entry),
+  };
+}
+
+export function useLivePrices(currency: Currency): PricesState & { currency: "IRR" | "IRT"; refresh: () => void } {
+  const shared = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const localCurrency = currency === "IRR" ? "IRR" : "IRT";
+  const prices = useMemo(() => shared.prices && localCurrency === "IRT" ? toToman(shared.prices) : shared.prices, [localCurrency, shared.prices]);
 
   useEffect(() => {
-    let cancelled = false;
-    const ac = new AbortController();
-
-    async function load() {
-      // Yield so cache/loading updates are not synchronous setState inside the effect body.
-      await Promise.resolve();
-      if (cancelled) return;
-
-      const cached = readSession(currency);
-      setState({
-        prices: cached,
-        loading: true,
-        error: false,
-      });
-
-      try {
-        const res = await fetch(`/api/prices?currency=${currency}`, {
-          credentials: "same-origin",
-          signal: ac.signal,
-        });
-        if (!res.ok) throw new Error("bad status");
-        const data: unknown = await res.json();
-        if (cancelled) return;
-        if (!isLivePrices(data)) {
-          throw new Error("bad payload");
-        }
-        writeSession(currency, data);
-        setState({ prices: data, loading: false, error: false });
-      } catch {
-        if (cancelled || ac.signal.aborted) return;
-        setState((prev) => ({
-          prices: prev.prices ?? readSession(currency),
-          loading: false,
-          error: !(prev.prices || readSession(currency)),
-        }));
-      }
-    }
-
-    void load();
+    const check = () => { if (document.visibilityState === "visible") void load(); };
+    const offline = () => publish(state.prices ?? readPrices(), false, true);
+    const timer = window.setInterval(check, FRESH_FOR);
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("online", refresh);
+    window.addEventListener("offline", offline);
+    check();
     return () => {
-      cancelled = true;
-      ac.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("offline", offline);
     };
-  }, [currency, tick]);
-
-  return { prices, loading, error, refresh };
+  }, []);
+  return { ...shared, prices, currency: localCurrency, refresh };
 }

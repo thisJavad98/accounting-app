@@ -1,15 +1,20 @@
 {
   "name": "dakhl",
-  "version": "0.1.0",
+  "version": "1.5.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test src/lib/*.test.ts"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/lib/*.test.ts",
+    "test:e2e": "playwright test",
+    "benchmark": "tsx scripts/benchmark-transactions.ts && tsx scripts/benchmark-reports.ts"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/vazirmatn": "^5.3.1",
     "@phosphor-icons/react": "^2.1.10",
     "fflate": "^0.8.3",
     "motion": "14.1.0",
@@ -18,12 +23,15 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "fake-indexeddb": "^6.2.9",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"

@@ -133,3 +133,29 @@ describe("portfolio valuation", () => {
     assert.equal(holding!.costBasis, 25_000_000);
   });
 });
+
+describe("portfolio currencies and missing prices", () => {
+  it("preserves cash and asset costs when the display currency changes", () => {
+    const cash = buildCashHolding({ id: "cash", amount: 111.1, currency: "IRT" });
+    const asset = buildUsdHolding({ id: "asset", usdAmount: 1.25, buyRate: 999.1, currency: "IRT" });
+    assert.equal(asset.costBasis, 1248.9);
+    const summary = summarizePortfolio([cash, asset], null, "IRR");
+    assert.equal(summary.groups[0].currency, "IRR");
+    assert.equal(summary.holdings[0].valueMinor, BigInt(1111));
+    assert.equal(summary.holdings[1].costMinor, BigInt(12489));
+    assert.equal(summary.holdings[1].valueMinor, null);
+    assert.equal(summary.totalValue, null);
+    assert.equal(summary.totalProfit, null);
+  });
+
+  it("does not apply an Iranian market quote to a foreign-denominated holding", () => {
+    const euroGold = buildGoldFromGrams({ id: "gold", grams: 1, soot: 1000, buyPerGram: 61.29, currency: "EUR" });
+    const cash = buildCashHolding({ id: "cash", amount: 1.1, currency: "IRT" });
+    const summary = summarizePortfolio([euroGold, cash], prices, "EUR", "IRT");
+    assert.equal(summary.groups.length, 2);
+    assert.equal(summary.holdings[0].currency, "EUR");
+    assert.equal(summary.holdings[0].valueMinor, null);
+    assert.equal(summary.holdings[0].profitPct, null);
+    assert.equal(summary.totalCost, null);
+  });
+});

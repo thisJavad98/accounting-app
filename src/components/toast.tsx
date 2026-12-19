@@ -14,7 +14,7 @@ export function ToastViewport() {
 
   useEffect(() => {
     if (!toast) return;
-    const hold = toast.tone === "error" ? 6000 : toast.tone === "announce" ? 7000 : 2400;
+    const hold = toast.action ? 10000 : toast.tone === "error" ? 6000 : toast.tone === "announce" ? 7000 : 2400;
     const timer = setTimeout(dismissToast, hold);
     return () => clearTimeout(timer);
   }, [toast, dismissToast]);
@@ -58,6 +58,14 @@ export function ToastViewport() {
               <Check size={18} weight="bold" className="mt-0.5 shrink-0 text-brand" aria-hidden />
             )}
             <span>{toast.message}</span>
+            {toast.action && (
+              <button type="button" className="shrink-0 rounded px-2 font-bold underline" onClick={() => {
+                dismissToast();
+                toast.action?.();
+              }}>
+                {toast.actionLabel}
+              </button>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

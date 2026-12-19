@@ -13,13 +13,12 @@ import {
   Sun,
   Trash,
   UploadSimple,
-  Warning,
   type Icon,
 } from "@phosphor-icons/react";
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { categoryLabel } from "@/lib/categories";
-import { exportJson, parseBackup, STORAGE_CAPACITY, storageUsed } from "@/lib/cookie-store";
-import { dayKey, fromDayKey, todayKey } from "@/lib/dates";
+import { useRef, useState, useSyncExternalStore } from "react";
+import { BackupError, downloadExport, exportBackup, MAX_BACKUP_BYTES, previewBackup, transactionCsv, type BackupPreview } from "@/lib/backup";
+import { getDatabase, readClearedLedger, readDatabase, readMigrationRecovery } from "@/lib/database";
+import { todayKey } from "@/lib/dates";
 import { formatNumber } from "@/lib/format";
 import {
   getOnline,
@@ -27,8 +26,9 @@ import {
   subscribeOnline,
   subscribeServiceWorkerReady,
 } from "@/lib/offline";
-import type { CustomCategory, Currency, Locale, Theme, Transaction } from "@/lib/types";
-import type { Dictionary } from "@/lib/i18n";
+import type { Currency, Locale, Theme } from "@/lib/types";
+import { FieldSelect } from "./field-select";
+import { Sheet } from "./sheet";
 import { AppLink } from "./app-link";
 import { LogoMark } from "./logo";
 import { installPrompt } from "./service-worker";
@@ -42,49 +42,6 @@ const THEMES: { value: Theme; icon: Icon }[] = [
   { value: "light", icon: Sun },
   { value: "dark", icon: Moon },
 ];
-
-function toCsv(
-  txs: Transaction[],
-  t: Dictionary,
-  locale: Locale,
-  currency: Currency,
-  customs: CustomCategory[],
-) {
-  const date = new Intl.DateTimeFormat(locale === "fa" ? "fa-IR-u-ca-persian-nu-latn" : "en-CA", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
-  const cell = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
-  const rows = [...txs]
-    .sort((a, b) => a.at - b.at)
-    .map((tx) =>
-      [
-        date.format(fromDayKey(dayKey(new Date(tx.at)))),
-        new Date(tx.at).toTimeString().slice(0, 5),
-        t.form[tx.kind],
-        tx.amount,
-        t.currencies[currency],
-        tx.title,
-        tx.note,
-        categoryLabel(tx.category, t.categories, customs),
-        tx.kind === "transfer" ? `${tx.fromAccount} > ${tx.toAccount}` : tx.bank,
-        tx.balance ?? "",
-      ]
-        .map(cell)
-        .join(","),
-    );
-  return "\uFEFF" + [t.settings.csvHeaders.map(cell).join(","), ...rows].join("\r\n");
-}
-
-function download(name: string, content: string, type: string) {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -137,38 +94,100 @@ function InstallCard() {
 }
 
 export function SettingsView() {
-  const { t, settings, transactions, setLocale, setCurrency, setTheme, replaceAll, notify, openSheet } = useStore();
+  const {
+    t, settings, transactions, accounts, migration, setLocale, setCurrency, setTheme,
+    clearTransactions, restoreBackup, notify, openSheet,
+  } = useStore();
   const [confirmClear, setConfirmClear] = useState(false);
+  const [backup, setBackup] = useState<{ json: string; preview: BackupPreview } | null>(null);
+  const [legacyCurrency, setLegacyCurrency] = useState(settings.currency);
+  const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const locale = settings.locale;
+  const fa = locale === "fa";
+  const backupFailure = fa ? "فایل پشتیبان معتبر نیست یا خوانده نشد." : "The backup is invalid or could not be read.";
 
-  // Recomputed whenever transactions change, since every change rewrites the cookies.
-  const used = useMemo(() => (transactions ? storageUsed() : 0), [transactions]);
-  const ratio = used / STORAGE_CAPACITY;
-  const kb = (bytes: number) => formatNumber(Math.round((bytes / 1024) * 10) / 10, locale);
-
-  function downloadBackup() {
-    download(`dakhl-backup-${todayKey()}.json`, exportJson(transactions), "application/json");
+  async function downloadBackup() {
+    try {
+      const current = await readDatabase(await getDatabase());
+      downloadExport(`dakhl-backup-${todayKey()}.json`, exportBackup(current), "application/json");
+    } catch {
+      notify(backupFailure, "error");
+    }
   }
 
   function downloadCsv() {
-    download(
-      `dakhl-${todayKey()}.csv`,
-      toCsv(transactions, t, locale, settings.currency, settings.customCategories),
-      "text/csv;charset=utf-8",
-    );
+    downloadExport(`dakhl-${todayKey()}.csv`, transactionCsv(transactions, settings, accounts), "text/csv;charset=utf-8");
   }
 
-  async function restoreBackup(file: File) {
+  async function readBackupFile(file: File) {
+    setBusy(true);
     try {
-      const restored = parseBackup(await file.text());
-      const merged = new Map(transactions.map((tx) => [tx.id, tx]));
-      for (const tx of restored) merged.set(tx.id, tx);
-      if (replaceAll([...merged.values()])) {
-        notify(t.settings.importDone(formatNumber(restored.length, locale)));
+      if (file.size > MAX_BACKUP_BYTES) throw new BackupError("large");
+      const json = await file.text();
+      setLegacyCurrency(settings.currency);
+      setBackup({ json, preview: previewBackup(json, settings.currency) });
+    } catch (error) {
+      if (error instanceof BackupError && error.code === "large") {
+        notify(fa ? "حجم فایل باید کمتر از ۶۴ مگابایت باشد." : "Choose a backup smaller than 64 MB.", "error");
+      } else if (error instanceof BackupError && error.code === "unsupported") {
+        notify(fa ? "نسخهٔ این فایل پشتیبانی نمی‌شود. یک پشتیبان سازگار از دخل انتخاب کنید." : "This backup version is unsupported. Choose a compatible Dakhl export.", "error");
+      } else {
+        const detail = error instanceof BackupError && error.detail ? ` (${error.detail})` : "";
+        notify(backupFailure + detail, "error");
       }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function applyBackup() {
+    if (!backup || busy) return;
+    setBusy(true);
+    try {
+      const summary = await restoreBackup(backup.preview.data);
+      if (!summary) return;
+      setBackup(null);
+      const added = formatNumber(summary.added, locale);
+      const skipped = formatNumber(summary.skipped, locale);
+      const conflicts = formatNumber(summary.conflicts, locale);
+      notify(fa
+        ? `${added} رکورد اضافه شد. ${skipped} رکورد موجود حفظ شد (${conflicts} مورد متفاوت).`
+        : `Added ${added} records. Kept ${skipped} existing records (${conflicts} with differences).`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function downloadRecovery() {
+    try {
+      const recovery = await readMigrationRecovery(await getDatabase());
+      downloadExport(`dakhl-migration-recovery-${todayKey()}.json`, JSON.stringify({
+        app: "dakhl", type: "legacy-recovery", version: 1, migration, recovery,
+      }, null, 2), "application/json");
     } catch {
-      notify(t.settings.importError, "error");
+      notify(backupFailure, "error");
+    }
+  }
+
+  async function recoverCleared() {
+    const db = await getDatabase();
+    const records = await readClearedLedger(db);
+    if (!records.length) {
+      notify(fa ? "نسخه‌ای برای بازگردانی موجود نیست." : "There is no cleared ledger to recover.");
+      return;
+    }
+    const current = await readDatabase(db);
+    const categoryIds = new Set(current.settings.customCategories.map(({ id }) => id));
+    const accountsById = new Set(current.accounts.map(({ id }) => id));
+    const unavailable = records.some((tx) =>
+      (tx.category.startsWith("c_") && !categoryIds.has(tx.category)) || (tx.accountId && !accountsById.has(tx.accountId)));
+    if (unavailable) {
+      notify(fa ? "بعضی حساب‌ها یا دسته‌های مرتبط موجود نیستند. بازیابی را از فایل پشتیبان انجام دهید." : "Some linked accounts or categories are missing. Restore from your backup file.", "error");
+      return;
+    }
+    if (await restoreBackup({ transactions: records, accounts: [], holdings: [] })) {
+      notify(fa ? "تراکنش‌های حذف‌شده بازگردانی شدند." : "Cleared transactions were restored.");
     }
   }
 
@@ -284,30 +303,30 @@ export function SettingsView() {
       </Section>
 
       <Section title={t.settings.storage}>
-        <p className="text-sm leading-relaxed text-muted">{t.settings.storageBody}</p>
-        <div className="flex items-baseline justify-between text-sm">
-          <span className="font-semibold tabular-nums">
-            {t.settings.used(kb(used), kb(STORAGE_CAPACITY))}
-          </span>
-          <span className="text-muted">{t.settings.entries(formatNumber(transactions.length, locale))}</span>
-        </div>
-        {ratio > 0.8 && (
-          <p className="flex items-start gap-2 rounded-2xl bg-brand-soft px-4 py-3 text-sm font-medium text-brand-ink">
-            <Warning size={18} weight="fill" className="mt-0.5 shrink-0" aria-hidden />
-            {t.settings.nearlyFull}
-          </p>
+        <p className="text-sm leading-relaxed text-muted">{fa
+          ? "تراکنش‌ها و دارایی‌ها در حافظهٔ همین مرورگر ذخیره می‌شوند. فایل پشتیبان شامل اطلاعات مالی حساس است."
+          : "Transactions and assets are stored in this browser. Backup files contain sensitive financial information."}</p>
+        <p className="text-sm text-muted">{t.settings.entries(formatNumber(transactions.length, locale))}</p>
+        {!!migration?.issues.length && (
+          <div role="status" className="flex flex-col items-start gap-2 rounded-2xl bg-brand-soft p-4 text-sm text-brand-ink">
+            <p>{fa
+              ? "بعضی داده‌های قدیمی به بررسی نیاز دارند. نسخهٔ قابل بازیابی در همین مرورگر نگهداری شده است."
+              : "Some legacy data needs review. A recovery copy is available in this browser."}</p>
+            <button type="button" className="font-bold underline" onClick={() => void downloadRecovery()}>
+              {fa ? "دانلود فایل بازیابی حساس" : "Download sensitive recovery file"}
+            </button>
+          </div>
         )}
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            onClick={downloadBackup}
-            disabled={transactions.length === 0}
+            onClick={() => void downloadBackup()}
             className={`${secondaryButton} h-12 px-3 text-sm`}
           >
             <DownloadSimple size={18} aria-hidden />
             {t.settings.export}
           </button>
-          <button type="button" onClick={() => fileRef.current?.click()} className={`${secondaryButton} h-12 px-3 text-sm`}>
+          <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} className={`${secondaryButton} h-12 px-3 text-sm`}>
             <UploadSimple size={18} aria-hidden />
             {t.settings.import}
           </button>
@@ -328,26 +347,70 @@ export function SettingsView() {
           className="hidden"
           onChange={(event) => {
             const file = event.target.files?.[0];
-            if (file) void restoreBackup(file);
+            if (file) void readBackupFile(file);
             event.target.value = "";
           }}
         />
-        {confirmClear && <p className="text-sm font-medium text-danger">{t.settings.clearConfirm}</p>}
+        {confirmClear && (
+          <div className="flex items-start justify-between gap-3 text-sm text-danger">
+            <p>{fa ? "همهٔ تراکنش‌ها پاک شوند؟ آخرین نسخهٔ حذف‌شده در این مرورگر قابل بازیابی است." : "Clear all transactions? The last cleared ledger remains recoverable in this browser."}</p>
+            <button type="button" onClick={() => setConfirmClear(false)} className="underline">{t.close}</button>
+          </div>
+        )}
         <button
           type="button"
           disabled={transactions.length === 0}
-          onClick={() => {
+          onClick={async () => {
             if (!confirmClear) return setConfirmClear(true);
-            replaceAll([]);
-            setConfirmClear(false);
-            notify(t.settings.cleared);
+            if (await clearTransactions()) {
+              setConfirmClear(false);
+              notify(t.settings.cleared);
+            }
           }}
           className={`${dangerButton} h-12 text-sm`}
         >
           <Trash size={18} aria-hidden />
           {t.settings.clear}
         </button>
+        <button type="button" className="self-start text-sm font-medium text-brand underline"
+          onClick={() => void recoverCleared().catch(() => notify(backupFailure, "error"))}>
+          {fa ? "بازگردانی آخرین تراکنش‌های پاک‌شده" : "Recover last cleared transactions"}
+        </button>
       </Section>
+      {backup && (
+        <Sheet title={fa ? "پیش‌نمایش بازیابی" : "Restore preview"} onClose={() => { if (!busy) setBackup(null); }}>
+          <div className="flex flex-col gap-4">
+            <p className="text-sm text-muted">{fa
+              ? "رکوردهای جدید اضافه می‌شوند و رکوردهای موجود حفظ می‌شوند. تنظیمات فایل نسخهٔ ۲ اعمال می‌شود."
+              : "New records are merged and existing records are kept. Preferences from version 2 backups are applied."}</p>
+            <dl className="grid grid-cols-2 gap-2 text-sm">
+              <dt>{fa ? "تراکنش‌ها" : "Transactions"}</dt><dd>{formatNumber(backup.preview.data.transactions.length, locale)}</dd>
+              <dt>{fa ? "حساب‌ها" : "Accounts"}</dt><dd>{formatNumber(backup.preview.data.accounts.length, locale)}</dd>
+              <dt>{fa ? "دارایی‌ها" : "Assets"}</dt><dd>{formatNumber(backup.preview.data.holdings.length, locale)}</dd>
+              <dt>{fa ? "دسته‌های سفارشی" : "Custom categories"}</dt><dd>{formatNumber(backup.preview.data.settings?.customCategories.length ?? 0, locale)}</dd>
+            </dl>
+            {backup.preview.version === 1 && (
+              <label className="flex flex-col gap-2 text-sm">
+                {fa ? "ارز ثبت‌شده در پشتیبان قدیمی (برای همهٔ مبالغ)" : "Currency used in the legacy backup (for every amount)"}
+                <FieldSelect value={legacyCurrency}
+                  onChange={(event) => {
+                    const value = event.target.value as Currency;
+                    try {
+                      setBackup({ ...backup, preview: previewBackup(backup.json, value) });
+                      setLegacyCurrency(value);
+                    } catch { notify(backupFailure, "error"); }
+                  }}>
+                  {CURRENCIES.map((currency) => <option key={currency} value={currency}>{t.currencies[currency]}</option>)}
+                </FieldSelect>
+              </label>
+            )}
+            <button type="button" disabled={busy} className="rounded-full bg-brand px-5 py-3 font-semibold text-on-brand disabled:opacity-50"
+              onClick={() => void applyBackup()}>
+              {fa ? "ادغام پشتیبان" : "Merge backup"}
+            </button>
+          </div>
+        </Sheet>
+      )}
     </div>
   );
 }

@@ -40,14 +40,14 @@ const fa = {
     title: "برای خرج‌های واقعی هر روز ساخته شده",
     report: {
       title: "گزارش آخر ماه و پس‌انداز",
-      body: "ورودی حقوق و خریدهای ماه را کنار هم ببینید، خریدهای غیرضروری را خط بزنید و مبلغ قابل پس‌انداز را بسنجید.",
+      body: "ورودی حقوق و خریدهای ماه را کنار هم ببینید، خریدهای غیرضروری را علامت بزنید و سناریوی کاهش هزینه را بسنجید.",
     },
     portfolio: {
       title: "پس‌انداز نقد، طلا، دلار و تتر",
       body: "موجودی پس‌انداز را نگه دارید و سود و زیان را نسبت به قیمت لحظه‌ای طلا، دلار و تتر ببینید.",
     },
     ask: { title: "می‌پرسد چرا", body: "هر پیامک یک پنجره باز می‌کند تا عنوان و دلیل پرداخت را بنویسید." },
-    privacy: { suffix: "٪", title: "در مرورگر خودتان", body: "بدون حساب کاربری و بدون سرور. فقط کوکی." },
+    privacy: { suffix: "٪", title: "در مرورگر خودتان", body: "سوابق مالی در فضای ذخیره‌سازی محلی مرورگر می‌ماند." },
     calendar: { title: "تقویم شمسی", body: "ماه‌ها و روزها همان‌طور که حساب می‌کنید." },
     themes: { title: "روشن و تیره", body: "بکشید و هر دو را ببینید." },
   },
@@ -103,15 +103,15 @@ const fa = {
   },
   savings: {
     eyebrow: "گزارش پس‌انداز ماهانه",
-    title: "خریدهای غیرضروری را خط بزنید، حقوق‌تان را پس‌انداز کنید.",
-    body: "آخر هر ماه، دخل ورودی حقوق و تمام خریدهای شما را در یک گزارش شفاف جمع می‌کند. روی هر خرید غیرضروری بزنید یا حذفش کنید تا در لحظه ببینید چقدر پول بیشتر برایتان می‌ماند.",
+    title: "خریدهای غیرضروری را علامت بزنید و سناریوی پس‌انداز را ببینید.",
+    body: "آخر هر ماه، دخل ورودی حقوق و تمام خریدهای شما را در یک گزارش شفاف جمع می‌کند. روی خرید غیرضروری بزنید تا اثر فرضی کاهش آن را ببینید. مبلغ‌های ثبت‌شده پاک نمی‌شوند.",
     cta: "مشاهده گزارش‌های ماهانه",
     card: {
       monthBadge: "گزارش مهر ۱۴۰۵",
       latestBadge: "آخرین ماه",
       canSaveLabel: "پولی که می‌توانید پس‌انداز کنید",
       savingsRate: "۴۲٪ از ورودی ماه",
-      savedFromCutsLabel: "پس‌انداز از حذف خریدهای غیرضروری:",
+      savedFromCutsLabel: "صرفه‌جویی فرضی از خریدهای غیرضروری:",
       incomingLabel: "پول ورودی و حقوق",
       incomingValue: "۴۵,۰۰۰,۰۰۰",
       buysLabel: "خریدهای ماه",
@@ -121,7 +121,7 @@ const fa = {
       hint: "روی خریدهای زیر بزنید تا ببینید چطور پس‌انداز ماهانه‌تان تغییر می‌کند:",
       markLabel: "غیرضروری",
       keepLabel: "ضروری",
-      deleteAction: "حذف خریدهای غیرضروری و تثبیت پس‌انداز",
+      deleteAction: "بازنشانی نمونه",
       items: [
         { id: "salary-1", title: "اجاره و شارژ خانه", category: "home" as const, amount: 18_000_000, defaultUnnecessary: false },
         { id: "buy-1", title: "سفارش شبانه فست‌فود", category: "food" as const, amount: 2_850_000, defaultUnnecessary: true },
@@ -138,12 +138,12 @@ const fa = {
   banks: ["ملت", "ملی", "بلو", "صادرات", "تجارت", "سامان", "پاسارگاد", "پارسیان", "سپه", "رسالت", "آینده", "شهر", "مسکن", "کشاورزی", "رفاه", "اقتصاد نوین", "ویپاد", "سینا"],
   manifesto: {
     eyebrow: "حریم خصوصی",
-    text: "اطلاعات مالی شما فقط مال شماست. نه ثبت‌نام، نه سرور، نه ردیابی. هر تراکنش فقط در کوکی‌های همین مرورگر می‌ماند و هر وقت بخواهید با یک دکمه پاک می‌شود.",
+    text: "ثبت‌نام لازم نیست. دخل تراکنش‌ها را در همین مرورگر ذخیره می‌کند و متن پیامک را روی دستگاه پردازش می‌کند.",
   },
   steps: {
     title: "سه حرکت، یک ماه مرتب",
     items: [
-      { title: "بفرستید", body: "پیامک بانک را کپی کنید یا مستقیم با برنامه به اشتراک بگذارید. مبلغ، بانک و تاریخ خودکار پر می‌شود." },
+      { title: "بفرستید", body: "پیامک بانک را کپی کنید و در دخل بچسبانید. مبلغ، بانک و تاریخ از متن خوانده می‌شود و می‌توانید پیش از ثبت آن‌ها را بررسی کنید." },
       { title: "بنویسید", body: "یک عنوان کوتاه و دلیل پرداخت بنویسید. پیشنهادها از خرج‌های قبلی خودتان می‌آیند." },
       { title: "پس‌انداز کنید", body: "خرج‌های غیرضروری را کم کنید، نقد و طلا و دلار و تتر را ثبت کنید و با قیمت زنده بازار سود و زیان‌تان را ببینید." },
     ],
@@ -192,14 +192,14 @@ const en: LandingCopy = {
     title: "Built for real, everyday spending",
     report: {
       title: "Month-end report & savings",
-      body: "Compare incoming salary with your buys, strike out unnecessary purchases, and see how much you can save.",
+      body: "Compare incoming salary with your buys, mark avoidable purchases, and review a hypothetical savings scenario.",
     },
     portfolio: {
       title: "Cash, gold, dollar & Tether savings",
       body: "Hold your savings and see profit or loss against live gold, dollar, and Tether prices.",
     },
     ask: { title: "It asks why", body: "Every SMS opens a sheet for a title and the reason you paid." },
-    privacy: { suffix: "%", title: "in your own browser", body: "No account, no server. Just cookies." },
+    privacy: { suffix: "%", title: "in your own browser", body: "Your financial records stay in your local browser storage." },
     calendar: { title: "Persian calendar", body: "Months and days the way you count them." },
     themes: { title: "Light and dark", body: "Drag to compare both." },
   },
@@ -255,15 +255,15 @@ const en: LandingCopy = {
   },
   savings: {
     eyebrow: "Monthly salary & savings report",
-    title: "Cut unnecessary buys. Save more of your salary.",
-    body: "At the end of every month, Dakhl brings your incoming money and all your buys into one clear report. Toggle or delete non-essential buys to instantly see how much extra money you can keep and save.",
+    title: "Mark avoidable buys. Review a savings scenario.",
+    body: "At the end of every month, Dakhl brings your incoming money and all your buys into one clear report. Mark avoidable buys to see a hypothetical reduction. Recorded amounts stay in the ledger.",
     cta: "Open monthly reports",
     card: {
       monthBadge: "October 2026 Report",
       latestBadge: "Latest",
       canSaveLabel: "Money you can save",
       savingsRate: "42% of incoming money",
-      savedFromCutsLabel: "Saved from cutting unnecessary buys:",
+      savedFromCutsLabel: "Hypothetical savings from avoidable buys:",
       incomingLabel: "Incoming money & salary",
       incomingValue: "45,000,000",
       buysLabel: "Monthly buys",
@@ -273,7 +273,7 @@ const en: LandingCopy = {
       hint: "Tap any buy below to see your monthly savings update live:",
       markLabel: "Unnecessary",
       keepLabel: "Keep",
-      deleteAction: "Delete unnecessary buys & lock in savings",
+      deleteAction: "Reset the sample",
       items: [
         { id: "salary-1", title: "Rent & home bills", category: "home" as const, amount: 18_000_000, defaultUnnecessary: false },
         { id: "buy-1", title: "Late-night fast food delivery", category: "food" as const, amount: 2_850_000, defaultUnnecessary: true },
@@ -290,12 +290,12 @@ const en: LandingCopy = {
   banks: ["Mellat", "Melli", "Blu", "Saderat", "Tejarat", "Saman", "Pasargad", "Parsian", "Sepah", "Resalat", "Ayandeh", "Shahr", "Maskan", "Keshavarzi", "Refah", "EN Bank", "Wepod", "Sina"],
   manifesto: {
     eyebrow: "Privacy",
-    text: "Your money is your business. No sign-up, no server, no tracking. Every entry lives only in this browser's cookies, and one tap erases it all.",
+    text: "Dakhl stores financial records in this browser and processes pasted bank messages on the device. You can use it without an account.",
   },
   steps: {
     title: "Three moves, one tidy month",
     items: [
-      { title: "Share", body: "Copy a bank SMS or share it straight to the app. Amount, bank and date fill in by themselves." },
+      { title: "Paste a message", body: "Copy a bank SMS and paste it into Dakhl. Review the amount, bank and date before you save." },
       { title: "Note", body: "Add a short title and why you paid. Suggestions come from your own past entries." },
       { title: "Save", body: "Cut unnecessary buys, log cash, gold, dollars, and Tether, and track P/L against live market prices." },
     ],

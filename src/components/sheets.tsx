@@ -25,13 +25,12 @@ export function Sheets() {
       {sheet?.type === "paste" && <SmsPasteSheet key="paste" />}
       {sheet?.type === "calendar" && <CalendarSheet key="calendar" />}
       {sheet?.type === "confirm" && (
-        <ConfirmSmsSheet key={`confirm-${sheet.tx.id}`} tx={sheet.tx} sms={sheet.sms} old={sheet.old} />
+        <ConfirmSmsSheet key={`confirm-${sheet.tx.id}`} tx={sheet.tx} review={sheet.review} old={sheet.old} />
       )}
       {sheet?.type === "tx" && (
         <TransactionSheet
           key={`tx-${sheet.id ?? "new"}-${sheet.kind ?? ""}-${sheet.category ?? ""}-${sheet.draft ? "d" : "n"}`}
           id={sheet.id}
-          sms={sheet.sms}
           defaultKind={sheet.kind}
           defaultCategory={sheet.category}
           draft={sheet.draft}

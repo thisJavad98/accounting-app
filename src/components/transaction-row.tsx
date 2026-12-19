@@ -2,6 +2,7 @@
 
 import { Prohibit } from "@phosphor-icons/react";
 import { formatTime } from "@/lib/dates";
+import { transactionCurrency } from "@/lib/finance";
 import type { Transaction } from "@/lib/types";
 import { CategoryIcon } from "./category-icon";
 import { Money } from "./money";
@@ -16,14 +17,16 @@ export function TransactionRow({
   showTime?: boolean;
   showUnnecessaryAction?: boolean;
 }) {
-  const { t, settings, openSheet, toggleUnnecessary } = useStore();
+  const { t, settings, accounts, openSheet, toggleUnnecessary } = useStore();
   const untitled = !tx.title;
-  const unnecessary = tx.kind === "expense" && !!tx.unnecessary;
+  const balanceOnly = !!tx.smsBalanceOnly;
+  const unnecessary = !balanceOnly && tx.kind === "expense" && !!tx.unnecessary;
   const bank = tx.bank === tx.title ? "" : tx.bank;
+  const accountLabel = (id?: string) => accounts.find((account) => account.id === id)?.name ?? id;
   const route =
     tx.kind === "transfer"
-      ? [tx.fromAccount, tx.toAccount].join(settings.locale === "fa" ? " \u2190 " : " \u2192 ")
-      : "";
+      ? [accountLabel(tx.fromAccount), accountLabel(tx.toAccount)].filter(Boolean).join(settings.locale === "fa" ? " \u2190 " : " \u2192 ")
+      : accountLabel(tx.accountId);
   const meta = [showTime ? formatTime(tx.at, settings.locale) : "", route || tx.note || bank]
     .filter(Boolean)
     .join("  |  ");
@@ -33,7 +36,7 @@ export function TransactionRow({
       <button
         type="button"
         onClick={() => openSheet({ type: "tx", id: tx.id })}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl py-3 text-start transition-colors active:bg-sunken"
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl py-3 text-start transition-colors active:bg-sunken focus-visible:ring-2 focus-visible:ring-brand"
       >
         <span
           className={`inline-flex size-11 shrink-0 items-center justify-center rounded-2xl ${
@@ -47,30 +50,26 @@ export function TransactionRow({
           <CategoryIcon category={tx.category} size={22} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span
-            className={`truncate font-semibold ${
-              unnecessary ? "line-through opacity-60" : untitled ? "text-brand-ink" : ""
-            }`}
-          >
-            {untitled ? t.day.untitled : tx.title}
+          <span className={`truncate font-semibold ${untitled ? "text-brand-ink" : ""}`} dir="auto">
+            {balanceOnly && untitled ? (settings.locale === "fa" ? "گزارش موجودی" : "Balance statement") : untitled ? t.day.untitled : tx.title}
           </span>
-          {meta && <span className="truncate text-sm text-muted">{meta}</span>}
+          {meta && <span className="truncate text-sm text-muted" dir="auto">{meta}</span>}
+          {unnecessary && <span className="text-xs font-medium text-brand-ink">{settings.locale === "fa" ? "غیرضروری" : "Unnecessary"}</span>}
         </span>
         <Money
-          value={tx.amount}
-          sign={tx.kind === "income" ? "+" : tx.kind === "expense" ? "-" : undefined}
+          value={balanceOnly ? tx.balance ?? 0 : tx.amount}
+          currency={(balanceOnly ? tx.balanceCurrency : undefined) ?? transactionCurrency(tx, settings.currency)}
+          sign={balanceOnly ? undefined : tx.kind === "income" ? "+" : tx.kind === "expense" ? "-" : undefined}
           className={`shrink-0 text-base font-bold ${
-            tx.kind === "income"
+            balanceOnly ? "text-muted" : tx.kind === "income"
               ? "text-brand-ink"
               : tx.kind === "transfer"
                 ? "text-muted"
-                : unnecessary
-                  ? "line-through opacity-55"
-                  : ""
+                : ""
           }`}
         />
       </button>
-      {showUnnecessaryAction && tx.kind === "expense" && (
+      {showUnnecessaryAction && tx.kind === "expense" && !balanceOnly && (
         <button
           type="button"
           aria-pressed={unnecessary}

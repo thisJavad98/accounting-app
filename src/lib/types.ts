@@ -2,6 +2,15 @@ export type Locale = "fa" | "en";
 export type Currency = "IRT" | "IRR" | "USD" | "EUR";
 /** `transfer` moves money between the user's own accounts and never counts as spending or income. */
 export type TxKind = "expense" | "income" | "transfer";
+export type TransactionSource = "manual" | "sms" | "legacy";
+
+export type Account = {
+  id: string;
+  name: string;
+  bank: string;
+  currency: Currency;
+  identifier?: string;
+};
 
 export type BuiltinCategoryId =
   | "food"
@@ -28,6 +37,9 @@ export type Transaction = {
   id: string;
   kind: TxKind;
   amount: number;
+  /** Original currency and integer minor units. Legacy import fills these in once. */
+  originalCurrency?: Currency;
+  amountMinor?: number;
   /** epoch milliseconds */
   at: number;
   title: string;
@@ -36,6 +48,17 @@ export type Transaction = {
   bank: string;
   /** Account balance reported by the bank SMS, if any. */
   balance: number | null;
+  balanceCurrency?: Currency;
+  balanceMinor?: number;
+  accountId?: string;
+  source?: TransactionSource;
+  createdAt?: number;
+  updatedAt?: number;
+  importedAt?: number;
+  smsFingerprint?: string;
+  smsAccountSuffix?: string;
+  smsAt?: number;
+  smsBalanceOnly?: boolean;
   /** Marked by the user in the month-end report as an unnecessary buy to cut/save. */
   unnecessary?: boolean;
   /** Transfers only: the account the money left. */

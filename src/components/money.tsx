@@ -1,27 +1,32 @@
 "use client";
 
-import { formatMoney } from "@/lib/format";
+import { formatMinorMoney, formatMoney } from "@/lib/format";
+import type { Currency } from "@/lib/types";
 import { useStore } from "./store";
 
 export function Money({
   value,
+  currency,
   sign,
   className = "",
   unitClassName = "text-[0.6em] font-medium text-muted",
 }: {
-  value: number;
+  /** Bigints are exact minor units. Numbers support existing display-only callers. */
+  value: number | bigint;
+  currency?: Currency;
   sign?: "+" | "-";
   className?: string;
   unitClassName?: string;
 }) {
   const { settings, t } = useStore();
+  const unit = currency ?? settings.currency;
   return (
-    <span className={`inline-flex items-baseline gap-1 tabular-nums ${className}`}>
+    <span className={`inline-flex flex-wrap items-baseline gap-x-1 tabular-nums ${className}`}>
       <bdi>
         {sign === "+" ? "+" : sign === "-" ? "\u2212" : ""}
-        {formatMoney(value, settings.locale, settings.currency)}
+        {typeof value === "bigint" ? formatMinorMoney(value, settings.locale, unit) : formatMoney(value, settings.locale, unit)}
       </bdi>
-      <span className={unitClassName}>{t.currencies[settings.currency]}</span>
+      <span className={unitClassName}>{t.currencies[unit]}</span>
     </span>
   );
 }

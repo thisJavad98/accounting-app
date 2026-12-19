@@ -1,44 +1,24 @@
 "use client";
 
-import {
-  createContext,
-  use,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { createContext, use, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { browser } from "react-dom";
 import { usePathname } from "next/navigation";
+import type { RestoreData } from "@/lib/database";
 import {
-  clearTransactions,
-  loadSettings,
-  loadTransactions,
-  saveSettings,
-  saveTransactions,
-} from "@/lib/cookie-store";
+  classifyExpenses, clearLedger, deleteRecord, getDatabase, isRecordError, mergeRestore,
+  readDatabase, saveAccount as writeAccount, saveRecords, updateHolding, updatePreferences,
+  type DatabaseSnapshot, type RestoreResult,
+} from "@/lib/database";
 import { dayKey, todayKey, type DayKey } from "@/lib/dates";
-import { roundMoney } from "@/lib/format";
 import { dictionaries, type Dictionary } from "@/lib/i18n";
+import { legacyCookies, readLegacySettings, writeAppearance } from "@/lib/legacy-data";
 import { hasSeenOnboarding, ONBOARDING_TOUR_HASH } from "@/lib/onboarding";
-import { intakeSms, needsClipboardHandover, readIncomingSms, stripIncomingSms } from "@/lib/sms-intake";
-import {
-  isCustomCategoryId,
-  newCustomCategoryId,
-  parseFavoriteCategories,
-} from "@/lib/categories";
-import type {
-  CategoryId,
-  Currency,
-  CustomCategory,
-  Locale,
-  Settings,
-  Theme,
-  Transaction,
-  TxKind,
-} from "@/lib/types";
+import { type PortfolioHolding } from "@/lib/portfolio";
+import { consumeSmsHandover, intakeSms, needsClipboardHandover, type PreparedSms } from "@/lib/sms-intake";
+import { isCustomCategoryId, newCustomCategoryId, parseFavoriteCategories } from "@/lib/categories";
+import { RecordError } from "@/lib/records";
+import type { Account, CategoryId, Currency, Locale, Settings, Theme, Transaction, TxKind } from "@/lib/types";
+import { AppSkeleton } from "./app-skeleton";
 
 export type TxSheetDraft = {
   kind: TxKind;
@@ -48,6 +28,13 @@ export type TxSheetDraft = {
   unnecessary: boolean;
   fromAccount?: string;
   toAccount?: string;
+  currency?: Currency;
+  dateText?: string;
+  dateLocale?: Locale;
+  timeText?: string;
+  accountId?: string;
+  accountName?: string;
+  bank?: string;
 };
 
 export type Sheet =
@@ -57,18 +44,10 @@ export type Sheet =
   | { type: "sms"; text?: string }
   | { type: "paste" }
   | { type: "calendar" }
-  | {
-      type: "tx";
-      id: string | null;
-      sms?: string;
-      kind?: TxKind;
-      category?: CategoryId;
-      draft?: TxSheetDraft;
-    }
-  | { type: "confirm"; tx: Transaction; sms: string; old?: boolean }
+  | { type: "tx"; id: string | null; kind?: TxKind; category?: CategoryId; draft?: TxSheetDraft }
+  | ({ type: "confirm"; old?: boolean; extra?: PreparedSms[] } & PreparedSms)
   | null;
 
-/** Saved when leaving the expense/income sheet to create a category. */
 export type CategoryReturn = {
   returnPath: string;
   sheet: Extract<Sheet, { type: "tx" }>;
@@ -79,15 +58,20 @@ type Toast = {
   message: string;
   tone: "neutral" | "error" | "announce";
   href?: string;
+  action?: () => void;
+  actionLabel?: string;
 };
 
-/** How long the app must have been in the background before it asks about the clipboard again. */
 const AWAY_BEFORE_ASKING = 20_000;
+const CHANNEL = "dakhl-data";
 
 type StoreValue = {
   t: Dictionary;
   settings: Settings;
   transactions: Transaction[];
+  accounts: Account[];
+  holdings: PortfolioHolding[];
+  migration: DatabaseSnapshot["migration"];
   selectedDay: DayKey;
   sheet: Sheet;
   toast: Toast | null;
@@ -100,27 +84,29 @@ type StoreValue = {
   setTheme: (theme: Theme) => void;
   setFavoriteCategories: (favorites: CategoryId[]) => void;
   toggleFavoriteCategory: (category: CategoryId) => void;
-  addCustomCategory: (name: string) => CategoryId | null;
-  renameCustomCategory: (id: CategoryId, name: string) => boolean;
-  deleteCustomCategory: (id: CategoryId) => boolean;
+  addCustomCategory: (name: string) => Promise<CategoryId | null>;
+  renameCustomCategory: (id: CategoryId, name: string) => Promise<boolean>;
+  deleteCustomCategory: (id: CategoryId) => Promise<boolean>;
   setSelectedDay: (day: DayKey) => void;
   openSheet: (sheet: Sheet) => void;
   closeSheet: () => void;
   notify: (message: string, tone?: Toast["tone"], href?: string) => void;
   dismissToast: () => void;
-  saveTransaction: (tx: Transaction) => boolean;
-  saveTransactionsBatch: (txs: Transaction[], message?: string) => boolean;
-  deleteTransaction: (id: string) => void;
-  deleteTransactions: (ids: string[], message?: string) => void;
-  toggleUnnecessary: (ids: string[], unnecessary?: boolean) => void;
-  replaceAll: (txs: Transaction[]) => boolean;
-  /** Shows a parsed bank SMS for confirmation; nothing is saved until `confirmSms`. */
-  receiveSms: (raw: string) => boolean;
-  confirmSms: (tx: Transaction) => void;
+  saveTransaction: (tx: Transaction, account?: Account) => Promise<boolean>;
+  deleteTransaction: (id: string, expectedVersion?: number | null) => Promise<boolean>;
+  toggleUnnecessary: (ids: string[], unnecessary?: boolean) => Promise<boolean>;
+  saveAccount: (account: Account) => Promise<boolean>;
+  saveHolding: (holding: PortfolioHolding) => Promise<boolean>;
+  deleteHolding: (id: string) => Promise<boolean>;
+  restoreBackup: (data: RestoreData) => Promise<RestoreResult | null>;
+  clearTransactions: () => Promise<boolean>;
+  receiveSms: (raw: string) => Promise<boolean>;
+  confirmSms: (tx: Transaction) => Promise<boolean>;
   rejectSms: () => void;
 };
 
 const StoreContext = createContext<StoreValue | null>(null);
+const EMPTY: never[] = [];
 
 export function useStore() {
   const value = useContext(StoreContext);
@@ -128,431 +114,332 @@ export function useStore() {
   return value;
 }
 
-type InitialState = {
-  settings: Settings;
-  transactions: Transaction[];
-  sheet: Sheet;
-  incoming: boolean;
-  notice: "duplicate" | null;
-  raw: string | null;
-};
-
-function createInitialState(): InitialState {
-  const settings = loadSettings();
-  const transactions = loadTransactions();
-  const raw = readIncomingSms();
-  const base = { settings, transactions, incoming: !!raw, raw };
-  if (!raw) return { ...base, sheet: null, notice: null };
-
-  const result = intakeSms(raw, settings.currency, transactions);
-  switch (result.status) {
-    case "ready":
-    case "old":
-      return {
-        ...base,
-        sheet: { type: "confirm", tx: result.tx, sms: raw, old: result.status === "old" },
-        notice: null,
-      };
-    case "unreadable":
-      return { ...base, sheet: { type: "sms" }, notice: null };
-    default:
-      return { ...base, sheet: null, notice: "duplicate" };
-  }
+function advanceSms(current: Sheet): Sheet {
+  if (current?.type !== "confirm" || !current.extra?.length) return null;
+  const [next, ...extra] = current.extra;
+  return { type: "confirm", ...next, extra, old: next.tx.at > 0 && dayKey(new Date(next.tx.at)) !== todayKey() };
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  use(browser("Accounting data is stored in browser cookies."));
-
+  use(browser("Dakhl financial records live in browser IndexedDB."));
   const pathname = usePathname();
-  const [initial] = useState(createInitialState);
-  const [settings, setSettings] = useState(initial.settings);
-  const [transactions, setTransactions] = useState(initial.transactions);
+  const [appearance] = useState(() => readLegacySettings(legacyCookies(document.cookie)));
+  const [snapshot, setSnapshot] = useState<DatabaseSnapshot | null>(null);
+  const [failure, setFailure] = useState(false);
   const [selectedDay, setSelectedDay] = useState<DayKey>(todayKey);
-  const [sheet, setSheet] = useState<Sheet>(initial.sheet);
+  const [sheet, setSheet] = useState<Sheet>(null);
   const [categoryReturn, setCategoryReturn] = useState<CategoryReturn | null>(null);
-  const [toast, setToast] = useState<Toast | null>(() =>
-    initial.notice
-      ? { id: 0, message: dictionaries[initial.settings.locale].confirmSms[initial.notice], tone: "neutral" }
-      : null,
-  );
+  const [toast, setToast] = useState<Toast | null>(null);
   const toastId = useRef(0);
+  const channel = useRef<BroadcastChannel>(null);
+  const refreshId = useRef(0);
+  const smsBusy = useRef(false);
 
+  const settings = snapshot?.settings ?? appearance;
+  const transactions = snapshot?.transactions ?? EMPTY;
+  const ready = snapshot !== null;
   const t = dictionaries[settings.locale];
+  const fa = settings.locale === "fa";
+
+  const refresh = useCallback(async () => {
+    const id = ++refreshId.current;
+    try {
+      const latest = await readDatabase(await getDatabase());
+      if (id === refreshId.current) {
+        setSnapshot((previous) => {
+          if (!previous) return latest;
+          return {
+            ...latest,
+            transactions: previous.transactions.length === latest.transactions.length &&
+              previous.transactions.every((tx, index) => tx.id === latest.transactions[index].id &&
+                tx.updatedAt !== undefined && tx.updatedAt === latest.transactions[index].updatedAt)
+              ? previous.transactions : latest.transactions,
+          };
+        });
+        setFailure(false);
+      }
+    } catch {
+      if (id === refreshId.current) setFailure(true);
+    }
+  }, []);
 
   useEffect(() => {
-    if (initial.incoming) stripIncomingSms();
-  }, [initial]);
+    const synchronize = () => { void refresh(); };
+    synchronize();
+    window.addEventListener("focus", synchronize);
+    if ("BroadcastChannel" in window) {
+      channel.current = new BroadcastChannel(CHANNEL);
+      channel.current.onmessage = synchronize;
+    }
+    return () => {
+      refreshId.current += 1;
+      window.removeEventListener("focus", synchronize);
+      channel.current?.close();
+      channel.current = null;
+    };
+  }, [refresh]);
 
   useEffect(() => {
     const root = document.documentElement;
     root.lang = settings.locale;
     root.dir = settings.locale === "fa" ? "rtl" : "ltr";
-  }, [settings.locale]);
-
-  useEffect(() => {
-    const root = document.documentElement;
     if (settings.theme === "system") delete root.dataset.theme;
     else root.dataset.theme = settings.theme;
-  }, [settings.theme]);
+    if (ready) writeAppearance({ locale: settings.locale, theme: settings.theme });
+  }, [ready, settings.locale, settings.theme]);
 
   const notify = useCallback((message: string, tone: Toast["tone"] = "neutral", href?: string) => {
-    toastId.current += 1;
-    setToast({ id: toastId.current, message, tone, href });
+    setToast({ id: ++toastId.current, message, tone, href });
   }, []);
 
-  const commit = useCallback(
-    (next: Transaction[]) => {
-      const currency = settings.currency;
-      const normalized = next.map((tx) => ({
-        ...tx,
-        amount: roundMoney(tx.amount, currency),
-        balance: tx.balance == null ? null : roundMoney(tx.balance, currency),
-      }));
-      const result = saveTransactions(normalized);
-      if (!result.ok) {
-        notify(t.toast.full, "error");
-        return false;
+  const runMutation = useCallback(async <T,>(action: (db: IDBDatabase) => Promise<T>): Promise<{ value: T } | null> => {
+    try {
+      const value = await action(await getDatabase());
+      channel.current?.postMessage("changed");
+      await refresh();
+      return { value };
+    } catch (error) {
+      let message = fa ? "ذخیره انجام نشد. فضای مرورگر را بررسی کنید و دوباره تلاش کنید." : "Save failed. Check browser storage and try again.";
+      if (isRecordError(error, "duplicate")) message = t.confirmSms.duplicate;
+      else if (isRecordError(error, "conflict") || isRecordError(error, "missing")) {
+        message = fa ? "این مورد تغییر کرده است. آن را دوباره باز کنید." : "This record changed. Reopen it and try again.";
+        await refresh();
+      } else if (error instanceof RecordError) {
+        message = fa ? "اطلاعات یا ارتباط این مورد نامعتبر است. ورودی‌ها را بررسی کنید." : "Check the entered values and related account or category.";
       }
-      setTransactions(normalized);
+      notify(message, "error");
+      return null;
+    }
+  }, [fa, notify, refresh, t.confirmSms.duplicate]);
+
+  const saveTransaction = useCallback(async (tx: Transaction, account?: Account) => (
+    !!await runMutation((db) => saveRecords(db, [tx], account))
+  ), [runMutation]);
+
+  const deleteTransaction = useCallback(async (id: string, expectedVersion?: number | null) => {
+    const erased = await runMutation((db) => deleteRecord(db, id, expectedVersion));
+    if (!erased?.value) return false;
+    const record = erased.value;
+    setToast({
+      id: ++toastId.current,
+      message: t.toast.deleted,
+      tone: "neutral",
+      actionLabel: fa ? "بازگردانی" : "Undo",
+      action: () => {
+        void runMutation((db) => saveRecords(db, [record], undefined, "undo"))
+          .then((saved) => { if (saved) notify(t.toast.saved); });
+      },
+    });
+    return true;
+  }, [fa, notify, runMutation, t.toast]);
+
+  const receiveSms = useCallback(async (raw: string) => {
+    if (smsBusy.current) return false;
+    smsBusy.current = true;
+    try {
+      const incoming = await intakeSms(raw, settings.currency, transactions);
+      if (incoming.status === "unreadable") return false;
+      if (incoming.status === "duplicate") {
+        setSelectedDay(dayKey(new Date(incoming.tx.at)));
+        setSheet(null);
+        notify(t.confirmSms.duplicate);
+      } else {
+        setSheet({
+          type: "confirm", tx: incoming.tx, review: incoming.review,
+          extra: incoming.extra, old: incoming.status === "old",
+        });
+      }
       return true;
-    },
-    [notify, settings.currency, t],
-  );
-
-  const updateSettings = useCallback(
-    (patch: Partial<Settings>) => {
-      const next = { ...settings, ...patch };
-      saveSettings(next);
-      setSettings(next);
-    },
-    [settings],
-  );
-
-  const saveTransaction = useCallback(
-    (tx: Transaction) => {
-      const exists = transactions.some((item) => item.id === tx.id);
-      const next = exists
-        ? transactions.map((item) => (item.id === tx.id ? tx : item))
-        : [...transactions, tx];
-      return commit(next);
-    },
-    [commit, transactions],
-  );
-
-  const saveTransactionsBatch = useCallback(
-    (txs: Transaction[], message?: string) => {
-      if (txs.length === 0) return false;
-      const byId = new Map(transactions.map((item) => [item.id, item]));
-      for (const tx of txs) {
-        byId.set(tx.id, tx);
-      }
-      const next = [...byId.values()];
-      if (commit(next)) {
-        notify(message ?? t.toast.saved);
-        return true;
-      }
+    } catch {
       return false;
-    },
-    [commit, notify, t, transactions],
-  );
-
-  const deleteTransaction = useCallback(
-    (id: string) => {
-      if (commit(transactions.filter((item) => item.id !== id))) notify(t.toast.deleted);
-    },
-    [commit, notify, t, transactions],
-  );
-
-  const deleteTransactions = useCallback(
-    (ids: string[], message?: string) => {
-      const idSet = new Set(ids);
-      const next = transactions.filter((item) => !idSet.has(item.id));
-      if (next.length === 0) {
-        clearTransactions();
-        setTransactions([]);
-        notify(message ?? t.toast.deleted);
-        return;
-      }
-      if (commit(next)) notify(message ?? t.toast.deleted);
-    },
-    [commit, notify, t, transactions],
-  );
-
-  const toggleUnnecessary = useCallback(
-    (ids: string[], unnecessary?: boolean) => {
-      const idSet = new Set(ids);
-      const next = transactions.map((item) => {
-        if (!idSet.has(item.id)) return item;
-        const nextVal = unnecessary ?? !item.unnecessary;
-        return { ...item, unnecessary: nextVal || undefined };
-      });
-      commit(next);
-    },
-    [commit, transactions],
-  );
-
-  const replaceAll = useCallback(
-    (txs: Transaction[]) => {
-      if (txs.length === 0) {
-        clearTransactions();
-        setTransactions([]);
-        return true;
-      }
-      return commit(txs);
-    },
-    [commit],
-  );
-
-  const receiveSms = useCallback(
-    (raw: string) => {
-      const result = intakeSms(raw, settings.currency, transactions);
-      switch (result.status) {
-        case "unreadable":
-          return false;
-        case "duplicate":
-          setSelectedDay(dayKey(new Date(result.tx.at)));
-          setSheet(null);
-          notify(t.confirmSms.duplicate);
-          break;
-        default:
-          setSheet({ type: "confirm", tx: result.tx, sms: raw, old: result.status === "old" });
-      }
-      return true;
-    },
-    [notify, settings.currency, t, transactions],
-  );
-
-  // A running Home Screen web app is brought forward with the Shortcut's URL instead of being reloaded, so
-  // the SMS is looked for again whenever the page resurfaces.
-  const handledSms = useRef(new Set(initial.raw ? [initial.raw] : []));
+    } finally {
+      smsBusy.current = false;
+    }
+  }, [notify, settings.currency, t.confirmSms.duplicate, transactions]);
 
   useEffect(() => {
+    if (!ready) return;
     const check = () => {
-      const raw = readIncomingSms();
-      if (!raw || handledSms.current.has(raw)) return;
-      handledSms.current.add(raw);
-      stripIncomingSms();
-      if (!receiveSms(raw)) setSheet({ type: "sms" });
+      const incoming = consumeSmsHandover();
+      if (!incoming) return;
+      if (incoming.type === "fragment") {
+        void receiveSms(incoming.raw).then((opened) => { if (!opened) setSheet({ type: "sms" }); });
+      } else {
+        setSheet({ type: "paste" });
+        if (incoming.type === "legacy-query") notify(fa
+          ? "برای ورود امن این پیامک، متن آن را کپی و در دخل بچسبانید. میان‌بر قدیمی را از تنظیمات به‌روز کنید."
+          : "Copy this SMS and paste it into Dakhl. Update the old shortcut using the guide in Settings.");
+      }
     };
-    const onVisible = () => {
-      if (document.visibilityState === "visible") check();
-    };
+    const onVisible = () => { if (document.visibilityState === "visible") check(); };
     const events = ["pageshow", "popstate", "hashchange", "focus"] as const;
     for (const name of events) window.addEventListener(name, check);
     document.addEventListener("visibilitychange", onVisible);
-    check();
+    const timer = window.setTimeout(check, 0);
     return () => {
+      window.clearTimeout(timer);
       for (const name of events) window.removeEventListener(name, check);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [receiveSms]);
+  }, [fa, notify, ready, receiveSms]);
 
-  // On iOS the Shortcut's link arrives stripped of its query, so the message is only on the clipboard,
-  // which a page may not read on its own. The app therefore asks on the way in, once per visit.
   useEffect(() => {
-    if (!needsClipboardHandover()) return;
+    if (!ready || !needsClipboardHandover()) return;
     let leftAt = 0;
-    const ask = () => setSheet((open) => open ?? { type: "paste" });
     const onVisibility = () => {
       if (document.visibilityState === "hidden") leftAt = Date.now();
-      else if (Date.now() - leftAt > AWAY_BEFORE_ASKING) ask();
+      else if (leftAt && Date.now() - leftAt > AWAY_BEFORE_ASKING) setSheet((open) => open ?? { type: "paste" });
     };
     document.addEventListener("visibilitychange", onVisibility);
-    ask();
     return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, []);
+  }, [ready]);
 
   useEffect(() => {
-    if (pathname !== "/app") return;
+    if (!ready || pathname !== "/app") return;
     const openRequestedTour = () => {
       if (location.hash !== ONBOARDING_TOUR_HASH) return;
       history.replaceState(history.state, "", location.pathname + location.search);
       setSheet((current) => current ?? { type: "feature-tour" });
     };
-    openRequestedTour();
+    const timer = window.setTimeout(openRequestedTour, 0);
     window.addEventListener("hashchange", openRequestedTour);
-    return () => window.removeEventListener("hashchange", openRequestedTour);
-  }, [pathname]);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("hashchange", openRequestedTour);
+    };
+  }, [pathname, ready]);
 
   useEffect(() => {
-    if (pathname !== "/app" || initial.incoming || sheet || transactions.length || hasSeenOnboarding()) return;
-
-    // Let incoming SMS and the iOS clipboard prompt take priority over the introduction.
+    if (!ready || pathname !== "/app" || sheet || transactions.length || hasSeenOnboarding()) return;
     const timer = window.setTimeout(() => {
-      if (!hasSeenOnboarding()) setSheet((current) => current ?? { type: "onboarding" });
+      if (!hasSeenOnboarding() && !smsBusy.current) {
+        setSheet((current) => current ?? { type: "onboarding" });
+      }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [pathname, initial.incoming, sheet, transactions.length]);
+  }, [pathname, ready, sheet, transactions.length]);
 
-  const confirmSms = useCallback(
-    (tx: Transaction) => {
-      if (!commit([...transactions, tx])) return;
-      setSelectedDay(dayKey(new Date(tx.at)));
-      setSheet(null);
-      notify(t.toast.saved);
-    },
-    [commit, notify, t, transactions],
-  );
-
-  const rejectSms = useCallback(() => {
-    setSheet(null);
-    notify(t.confirmSms.rejected);
-  }, [notify, t]);
+  const confirmSms = useCallback(async (tx: Transaction) => {
+    let duplicate = false;
+    const saved = await runMutation(async (db) => {
+      try {
+        return await saveRecords(db, [tx], undefined, "add");
+      } catch (error) {
+        if (!isRecordError(error, "duplicate")) throw error;
+        duplicate = true;
+        return [];
+      }
+    });
+    if (!saved) return false;
+    setSelectedDay(dayKey(new Date(tx.at)));
+    setSheet((current) => current?.type === "confirm" && current.tx.id === tx.id ? advanceSms(current) : current);
+    notify(duplicate ? t.confirmSms.duplicate : t.toast.saved);
+    return true;
+  }, [notify, runMutation, t]);
 
   const closeSheet = useCallback(() => setSheet(null), []);
+  const dismissToast = useCallback(() => setToast(null), []);
 
-  const beginCategoryReturn = useCallback((value: CategoryReturn) => {
-    setCategoryReturn(value);
-    setSheet(null);
-  }, []);
-
-  const finishCategoryReturn = useCallback(
-    (category: CategoryId) => {
-      if (!categoryReturn) return null;
-      const restored = categoryReturn;
-      setCategoryReturn(null);
-      setSheet({
-        ...restored.sheet,
-        category,
-        kind: restored.sheet.draft?.kind ?? restored.sheet.kind,
-      });
-      return restored;
-    },
-    [categoryReturn],
-  );
-
-  const cancelCategoryReturn = useCallback(() => {
-    if (!categoryReturn) return null;
-    const restored = categoryReturn;
-    setCategoryReturn(null);
-    setSheet(restored.sheet);
-    return restored;
-  }, [categoryReturn]);
-
-  const value = useMemo<StoreValue>(
-    () => ({
-      t,
-      settings,
-      transactions,
-      selectedDay,
-      sheet,
-      toast,
-      categoryReturn,
-      beginCategoryReturn,
-      finishCategoryReturn,
-      cancelCategoryReturn,
-      setLocale: (locale) => updateSettings({ locale }),
-      setCurrency: (currency) => updateSettings({ currency }),
-      setTheme: (theme) => updateSettings({ theme }),
-      setFavoriteCategories: (favorites) =>
-        updateSettings({
-          favoriteCategories: parseFavoriteCategories(
-            favorites.join(",") || "",
-            settings.customCategories,
-          ),
-        }),
+  const value = useMemo<StoreValue>(() => {
+    const updateSettings = (update: (current: Settings) => Settings, removedCategory?: CategoryId) =>
+      runMutation((db) => updatePreferences(db, update, removedCategory));
+    const patchSettings = (partial: Partial<Settings>) =>
+      void updateSettings((current) => ({ ...current, ...partial }));
+    return {
+      t, settings, transactions, selectedDay, sheet, toast, categoryReturn, setSelectedDay, notify, dismissToast,
+      accounts: snapshot?.accounts ?? EMPTY, holdings: snapshot?.holdings ?? EMPTY,
+      migration: snapshot?.migration ?? null,
+      openSheet: setSheet, closeSheet, saveTransaction, deleteTransaction, receiveSms, confirmSms,
+      rejectSms: () => {
+        setSheet(advanceSms);
+        notify(t.confirmSms.rejected);
+      },
+      beginCategoryReturn: (returnTo) => {
+        setCategoryReturn(returnTo);
+        setSheet(null);
+      },
+      finishCategoryReturn: (category) => {
+        if (!categoryReturn) return null;
+        setCategoryReturn(null);
+        setSheet({ ...categoryReturn.sheet, category, kind: categoryReturn.sheet.draft?.kind ?? categoryReturn.sheet.kind });
+        return categoryReturn;
+      },
+      cancelCategoryReturn: () => {
+        setCategoryReturn(null);
+        if (categoryReturn) setSheet(categoryReturn.sheet);
+        return categoryReturn;
+      },
+      setLocale: (locale) => patchSettings({ locale }),
+      setTheme: (theme) => patchSettings({ theme }),
+      setCurrency: (currency) => patchSettings({ currency }),
+      setFavoriteCategories: (favorites) => {
+        void updateSettings((current) => ({
+          ...current, favoriteCategories: parseFavoriteCategories(favorites.join(","), current.customCategories),
+        }));
+      },
       toggleFavoriteCategory: (category) => {
-        const current = settings.favoriteCategories;
-        const next = current.includes(category)
-          ? current.filter((id) => id !== category)
-          : [...current, category];
-        updateSettings({
-          favoriteCategories: parseFavoriteCategories(
-            next.join(",") || "",
-            settings.customCategories,
-          ),
+        void updateSettings((current) => {
+          const favorites = current.favoriteCategories.includes(category)
+            ? current.favoriteCategories.filter((id) => id !== category) : [...current.favoriteCategories, category];
+          return { ...current, favoriteCategories: parseFavoriteCategories(favorites.join(","), current.customCategories) };
         });
       },
-      addCustomCategory: (name) => {
+      addCustomCategory: async (name) => {
         const trimmed = name.trim().slice(0, 40);
         if (!trimmed) return null;
-        const duplicate = settings.customCategories.some(
-          (item) => item.name.localeCompare(trimmed, undefined, { sensitivity: "accent" }) === 0,
-        );
-        if (duplicate) return null;
         const id = newCustomCategoryId();
-        const customCategories: CustomCategory[] = [
-          ...settings.customCategories,
-          { id, name: trimmed },
-        ];
-        updateSettings({
-          customCategories,
-          favoriteCategories: parseFavoriteCategories(
-            [...settings.favoriteCategories, id].join(","),
-            customCategories,
-          ),
+        const saved = await updateSettings((current) => {
+          if (current.customCategories.some((item) => item.name.localeCompare(trimmed, undefined, { sensitivity: "accent" }) === 0)) {
+            throw new RecordError("conflict");
+          }
+          return {
+            ...current,
+            customCategories: [...current.customCategories, { id, name: trimmed }],
+            favoriteCategories: [...current.favoriteCategories, id],
+          };
         });
-        return id;
+        return saved ? id : null;
       },
-      renameCustomCategory: (id, name) => {
-        if (!isCustomCategoryId(id)) return false;
+      renameCustomCategory: async (id, name) => {
         const trimmed = name.trim().slice(0, 40);
-        if (!trimmed) return false;
-        const customCategories = settings.customCategories.map((item) =>
-          item.id === id ? { ...item, name: trimmed } : item,
-        );
-        if (!customCategories.some((item) => item.id === id)) return false;
-        updateSettings({ customCategories });
-        return true;
+        if (!isCustomCategoryId(id) || !trimmed) return false;
+        return !!await updateSettings((current) => {
+          if (!current.customCategories.some((item) => item.id === id)) throw new RecordError("missing");
+          return { ...current, customCategories: current.customCategories.map((item) => item.id === id ? { id, name: trimmed } : item) };
+        });
       },
-      deleteCustomCategory: (id) => {
+      deleteCustomCategory: async (id) => {
         if (!isCustomCategoryId(id)) return false;
-        if (!settings.customCategories.some((item) => item.id === id)) return false;
-        const customCategories = settings.customCategories.filter((item) => item.id !== id);
-        const favoriteCategories = parseFavoriteCategories(
-          settings.favoriteCategories.filter((item) => item !== id).join(",") || "",
-          customCategories,
-        );
-        const nextTxs = transactions.map((tx) =>
-          tx.category === id ? { ...tx, category: "other" as CategoryId } : tx,
-        );
-        updateSettings({ customCategories, favoriteCategories });
-        if (nextTxs.some((tx, index) => tx.category !== transactions[index]?.category)) {
-          commit(nextTxs);
-        }
-        return true;
+        return !!await updateSettings((current) => ({
+          ...current,
+          customCategories: current.customCategories.filter((item) => item.id !== id),
+          favoriteCategories: current.favoriteCategories.filter((favorite) => favorite !== id),
+        }), id);
       },
-      setSelectedDay,
-      openSheet: setSheet,
-      closeSheet,
-      notify,
-      dismissToast: () => setToast(null),
-      saveTransaction,
-      saveTransactionsBatch,
-      deleteTransaction,
-      deleteTransactions,
-      toggleUnnecessary,
-      replaceAll,
-      receiveSms,
-      confirmSms,
-      rejectSms,
-    }),
-    [
-      t,
-      settings,
-      transactions,
-      selectedDay,
-      sheet,
-      toast,
-      categoryReturn,
-      beginCategoryReturn,
-      finishCategoryReturn,
-      cancelCategoryReturn,
-      updateSettings,
-      commit,
-      notify,
-      closeSheet,
-      saveTransaction,
-      saveTransactionsBatch,
-      deleteTransaction,
-      deleteTransactions,
-      toggleUnnecessary,
-      replaceAll,
-      receiveSms,
-      confirmSms,
-      rejectSms,
-    ],
-  );
+      toggleUnnecessary: async (ids, unnecessary) => !!await runMutation((db) => classifyExpenses(db, ids, unnecessary)),
+      saveAccount: async (account) => !!await runMutation((db) => writeAccount(db, account)),
+      saveHolding: async (holding) => !!await runMutation((db) => updateHolding(db, holding)),
+      deleteHolding: async (id) => !!await runMutation((db) => updateHolding(db, id)),
+      restoreBackup: async (data) => (await runMutation((db) => mergeRestore(db, data)))?.value ?? null,
+      clearTransactions: async () => !!await runMutation(clearLedger),
+    };
+  }, [
+    t, settings, transactions, selectedDay, sheet, toast, categoryReturn, snapshot, notify, dismissToast,
+    closeSheet, saveTransaction, deleteTransaction, receiveSms, confirmSms, runMutation,
+  ]);
+
+  if (failure && !ready) {
+    return (
+      <div role="alert" className="flex flex-col items-start gap-4 p-6">
+        <h1 className="text-xl font-bold">{fa ? "دسترسی به داده‌های دخل ممکن نیست" : "Dakhl could not open your data"}</h1>
+        <p className="text-sm text-muted">{fa ? "برگه‌های دیگر دخل را ببندید و دوباره تلاش کنید. اگر مرورگر ذخیرهٔ محلی را مسدود کرده، آن را فعال کنید." : "Close any other Dakhl tabs and retry. If your browser blocks local storage, allow it for Dakhl."}</p>
+        <button type="button" className="rounded-full bg-brand px-5 py-3 font-semibold text-on-brand" onClick={() => void refresh()}>
+          {fa ? "تلاش دوباره" : "Retry"}
+        </button>
+      </div>
+    );
+  }
+  if (!ready) return <AppSkeleton />;
 
   return <StoreContext value={value}>{children}</StoreContext>;
 }

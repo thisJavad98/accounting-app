@@ -1,111 +1,136 @@
-// Network-first for pages, cache-first for static assets. Data lives in cookies, not here.
-const CACHE = "dakhl-v6";
+const CACHE = "dakhl-shell-1.5.0";
 const SHELL = [
   "/app",
+  "/app/transactions",
   "/app/month",
   "/app/reports",
+  "/app/reports/offline-shell",
   "/app/reports/savings",
   "/app/reports/prices",
   "/app/settings",
   "/app/settings/categories",
   "/app/settings/sms-ios",
-  "/",
-  "/icon.svg",
-  "/icons/192",
-  "/icons/512",
 ];
+const ASSETS = ["/icon.svg", "/icons/192", "/icons/512", "/manifest.webmanifest"];
 
-function isStaticAsset(url) {
-  return (
-    url.pathname.startsWith("/_next/static/") ||
-    url.pathname.startsWith("/icons/") ||
-    url.pathname === "/icon.svg"
-  );
+function isAsset(url) {
+  return url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/icons/") || ASSETS.includes(url.pathname);
 }
 
-function cacheKey(request, url) {
-  // Navigations are cached by path only, so shared SMS text in the query is never stored.
-  return request.mode === "navigate" ? url.pathname : request;
+async function installShell() {
+  const cache = await caches.open(CACHE);
+  const assets = new Set(ASSETS);
+  await Promise.all(SHELL.map(async (path) => {
+    const response = await fetch(path, { cache: "reload", credentials: "omit" });
+    if (!response.ok || !response.headers.get("content-type")?.startsWith("text/html")) {
+      throw new Error("Offline shell unavailable");
+    }
+    const html = await response.clone().text();
+    for (const match of html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)) {
+      assets.add(match[1].replace(/&amp;/g, "&"));
+    }
+    await cache.put(path, response);
+  }));
+  await cache.addAll([...assets].map((path) => new Request(path, { credentials: "omit", cache: "reload" })));
+  const fonts = new Set();
+  for (const asset of assets) {
+    if (!asset.endsWith(".css")) continue;
+    const css = await (await cache.match(asset)).text();
+    for (const match of css.matchAll(/url\(["']?([^)"']+\.woff2)["']?\)/g)) {
+      const url = new URL(match[1], new URL(asset, self.location.origin));
+      if (url.origin === self.location.origin) fonts.add(url.pathname);
+    }
+  }
+  await cache.addAll([...fonts].map((path) => new Request(path, { credentials: "omit" })));
+  await self.skipWaiting();
 }
 
-function putCache(key, response) {
-  if (!response.ok) return;
-  const copy = response.clone();
-  caches.open(CACHE).then((cache) => cache.put(key, copy));
+self.addEventListener("install", (event) => {
+  event.waitUntil(installShell());
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    const previous = keys.filter((key) => key.startsWith("dakhl-shell-") && key !== CACHE).at(-1);
+    await Promise.all(keys
+      .filter((key) => (/^dakhl-v\d+$/.test(key) || key.startsWith("dakhl-shell-")) && key !== CACHE && key !== previous)
+      .map((key) => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
+function legacySms(url) {
+  return url.searchParams.has("sms") || url.searchParams.has("text") ||
+    (["/", "/app", "/app/"].includes(url.pathname) && url.searchParams.has("title"));
 }
 
-async function networkFirst(request, key, url) {
+async function navigate(request, url) {
+  const cache = await caches.open(CACHE);
+  if (legacySms(url)) {
+    const safe = new URL("/app#legacy-sms", url.origin);
+    return Response.redirect(safe.href, 303);
+  }
+  try {
+    const response = await fetch(request, { signal: AbortSignal.timeout(4000) });
+    if (response.ok && response.headers.get("content-type")?.startsWith("text/html")) {
+      await cache.put(url.pathname, response.clone()).catch(() => {});
+      return response;
+    }
+    if (response.status < 500) return response;
+  } catch {
+    // Serve the last complete shell when the network is unavailable.
+  }
+  const exact = await cache.match(url.pathname);
+  if (exact) return exact;
+  if (/^\/app\/reports\/[\d-]+\/?$/.test(url.pathname)) {
+    const detail = await cache.match("/app/reports/offline-shell");
+    if (detail) return detail;
+  }
+  return (await cache.match("/app")) ?? Response.error();
+}
+
+async function staticAsset(request) {
+  const cache = await caches.open(CACHE);
+  const hit = await cache.match(request);
+  if (hit) return hit;
   try {
     const response = await fetch(request);
-    putCache(key, response);
+    if (response.ok) await cache.put(request, response.clone()).catch(() => {});
     return response;
   } catch {
-    const cached = await caches.match(key);
-    if (cached) return cached;
-    if (request.mode === "navigate") {
-      if (url.pathname.startsWith("/app/reports/")) {
-        const reports = await caches.match("/app/reports");
-        if (reports) return reports;
-      }
-      const app = await caches.match("/app");
-      if (app) return app;
+    const keys = await caches.keys();
+    for (const key of keys.filter((name) => name.startsWith("dakhl-shell-") && name !== CACHE)) {
+      const match = await (await caches.open(key)).match(request);
+      if (match) return match;
     }
     return Response.error();
   }
 }
 
-async function cacheFirst(request, key) {
-  const cached = await caches.match(key);
-  if (cached) return cached;
-  try {
-    const response = await fetch(request);
-    putCache(key, response);
-    return response;
-  } catch {
-    return Response.error();
-  }
-}
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.addAll(SHELL))
-      .catch(() => {})
-      .then(() => self.skipWaiting()),
-  );
-});
-
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim()),
-  );
-});
-
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== self.location.origin) return;
-
-  const key = cacheKey(request, url);
-  event.respondWith(isStaticAsset(url) ? cacheFirst(request, key) : networkFirst(request, key, url));
+  if (url.origin !== self.location.origin) return;
+  if (request.method === "GET" && request.mode === "navigate" &&
+      (url.pathname === "/" || url.pathname === "/app" || url.pathname.startsWith("/app/"))) {
+    event.respondWith(navigate(request, url));
+  } else if (request.method === "GET" && isAsset(url)) {
+    event.respondWith(staticAsset(request));
+  }
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = event.notification.data?.url || "/app/reports/savings";
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
-      for (const client of clients) {
-        if ("focus" in client) {
-          if ("navigate" in client) client.navigate(target);
-          return client.focus();
-        }
-      }
-      if (self.clients.openWindow) return self.clients.openWindow(target);
-    }),
-  );
+  event.waitUntil((async () => {
+    const target = new URL(event.notification.data?.url || "/app/reports/savings", self.location.origin);
+    if (target.origin !== self.location.origin || !target.pathname.startsWith("/app")) return;
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const existing = windows.find((client) => new URL(client.url).pathname.startsWith("/app"));
+    if (existing) {
+      await existing.navigate(target.href);
+      await existing.focus();
+    } else await self.clients.openWindow(target.href);
+  })());
 });

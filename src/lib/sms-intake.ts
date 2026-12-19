@@ -1,116 +1,113 @@
 import { dayKey, todayKey } from "./dates";
 import { newId } from "./format";
-import { parseBankSms, parseBankSmsBatch, type ParsedSms } from "./sms-parser";
+import { normalizeSmsFingerprint, parseBankSmsBatch, type ParsedSms } from "./sms-parser";
 import type { Currency, Transaction } from "./types";
 
 const MINUTE = 60_000;
 
-/**
- * What came of handing a piece of text to the SMS reader.
- *
- * `old` exists because the clipboard holds on to an SMS for days, so the app has to tell a message that
- * just arrived from one left over from last week. It still carries its transaction: an old SMS is worth
- * keeping, it just belongs on the day the bank dated it. `duplicate` exists because the Shortcut hands
- * the same message over twice, once in the link and once through the clipboard.
- */
+export type SmsReview = {
+  missingDate: boolean;
+  missingTime: boolean;
+  missingCurrency: boolean;
+  missingBalanceCurrency: boolean;
+  missingKind: boolean;
+  ambiguousAmount: boolean;
+  potentialDuplicate: boolean;
+  balanceOnly: boolean;
+  clock: string | null;
+};
+
+export type PreparedSms = { tx: Transaction; review: SmsReview; old: boolean };
+
 export type Intake =
   | { status: "unreadable" }
-  | { status: "old"; tx: Transaction; extra?: Transaction[] }
   | { status: "duplicate"; tx: Transaction }
-  | { status: "ready"; tx: Transaction; extra?: Transaction[] };
+  | (PreparedSms & { status: "old" | "ready"; extra?: PreparedSms[] });
 
-/** Bank SMS never mention seconds, so times are kept to the minute and two reads of one SMS match. */
-const toMinute = (at: number) => Math.floor(at / MINUTE) * MINUTE;
+async function fingerprint(sms: string): Promise<string> {
+  const normalized = new TextEncoder().encode(normalizeSmsFingerprint(sms));
+  const digest = await crypto.subtle.digest("SHA-256", normalized);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
-/**
- * The same SMS read twice parses identically, so it is matched on every field. Two different payments
- * can share an amount and a minute, and the balance left over is what tells them apart.
- */
-function findSame(transactions: Transaction[], tx: Transaction) {
-  return transactions.find(
-    (item) =>
-      toMinute(item.at) === tx.at &&
-      item.amount === tx.amount &&
-      item.kind === tx.kind &&
-      item.bank === tx.bank &&
-      item.balance === tx.balance,
+function sameAmount(a: number, aCurrency: Currency, b: number, bCurrency: Currency, legacy = false): boolean {
+  if (aCurrency === bCurrency) return a === b;
+  if ((aCurrency !== "IRR" && aCurrency !== "IRT") || (bCurrency !== "IRR" && bCurrency !== "IRT")) return false;
+  return aCurrency === "IRT" ? a === b / 10 || (legacy && a === Math.round(b / 10)) : a / 10 === b;
+}
+
+/** A matching record without an identical SMS fingerprint needs user review. */
+function isPotentialDuplicate(existing: Transaction, draft: Transaction, parsed: ParsedSms, fallback: Currency) {
+  if (!draft.bank || !draft.originalCurrency || !parsed.currency) return false;
+  if (parsed.balanceOnly !== (existing.smsBalanceOnly ?? (existing.balance !== null && existing.amount === 0))) return false;
+  const bankKey = (name: string) => normalizeSmsFingerprint(name).replace(/^(?:بانک|bank)\s+|\s+bank$/g, "");
+  if (bankKey(existing.bank) !== bankKey(draft.bank)) return false;
+  if (draft.smsAccountSuffix && existing.smsAccountSuffix && draft.smsAccountSuffix !== existing.smsAccountSuffix) return false;
+  if (existing.kind !== draft.kind && !parsed.balanceOnly) return false;
+  const legacy = existing.source === "legacy" || existing.source === undefined;
+  if (parsed.dateStated && parsed.timeStated) {
+    if (Math.floor((existing.smsAt ?? existing.at) / MINUTE) !== Math.floor(draft.at / MINUTE)) return false;
+  } else if (!legacy || existing.balance === null || draft.balance === null) return false;
+  if (!sameAmount(existing.amount, existing.originalCurrency ?? fallback, draft.amount, draft.originalCurrency, legacy)) return false;
+  if (existing.balance === null || draft.balance === null || !draft.balanceCurrency) return true;
+  return sameAmount(existing.balance, existing.balanceCurrency ?? existing.originalCurrency ?? fallback, draft.balance, draft.balanceCurrency, legacy);
+}
+
+/** Hashes SMS content locally. Only the derived fields and fingerprint can enter the ledger. */
+export async function intakeSms(raw: string, currency: Currency, transactions: Transaction[]): Promise<Intake> {
+  const byFingerprint = new Map(
+    transactions.filter((tx) => tx.smsFingerprint).map((tx) => [tx.smsFingerprint, tx]),
   );
-}
-
-function toTransaction(parsed: ParsedSms, currency: Currency, indexOffset = 0): Transaction {
-  const toCurrency = (value: number) => (currency === "IRT" && parsed.inRial ? Math.round(value / 10) : value);
-  return {
-    id: newId(),
-    kind: parsed.kind,
-    amount: toCurrency(parsed.amount),
-    at: parsed.at ?? toMinute(Date.now()) + indexOffset,
-    title: parsed.suggestedTitle || parsed.bank,
-    note: "",
-    category: parsed.category,
-    bank: parsed.bank,
-    balance: parsed.balance === null ? null : toCurrency(parsed.balance),
-  };
-}
-
-export function intakeSms(raw: string, currency: Currency, transactions: Transaction[]): Intake {
-  const batch = parseBankSmsBatch(raw);
-  if (batch.length > 1) {
-    const fresh: { tx: Transaction; dateStated: boolean }[] = [];
-    let firstDupe: Transaction | null = null;
-    batch.forEach((item, idx) => {
-      const tx = toTransaction(item.parsed, currency, idx);
-      const same = findSame([...transactions, ...fresh.map((f) => f.tx)], tx);
-      if (same) {
-        firstDupe ??= same;
-      } else {
-        fresh.push({ tx, dateStated: item.parsed.dateStated });
-      }
-    });
-    if (fresh.length === 0) {
-      return firstDupe ? { status: "duplicate", tx: firstDupe } : { status: "unreadable" };
+  const candidates = await Promise.all(parseBankSmsBatch(raw).map(async (item) => ({
+    parsed: item.parsed,
+    fingerprint: await fingerprint(item.sms),
+  })));
+  const prepared: PreparedSms[] = [];
+  let duplicate: Transaction | undefined;
+  for (const { parsed, fingerprint: smsFingerprint } of candidates) {
+    const existing = byFingerprint.get(smsFingerprint);
+    if (existing) {
+      duplicate ??= existing;
+      continue;
     }
-    const [first, ...rest] = fresh;
-    const old = first.dateStated && dayKey(new Date(first.tx.at)) !== todayKey();
-    const extra = rest.length > 0 ? rest.map((r) => r.tx) : undefined;
-    return extra
-      ? { status: old ? "old" : "ready", tx: first.tx, extra }
-      : { status: old ? "old" : "ready", tx: first.tx };
+    const originalCurrency = parsed.currency ?? currency;
+    const tx: Transaction = {
+      id: newId(),
+      kind: parsed.balanceOnly ? "transfer" : parsed.kind ?? "expense",
+      amount: parsed.amount,
+      at: parsed.at ?? 0,
+      title: parsed.suggestedTitle || parsed.bank,
+      note: "",
+      category: parsed.category,
+      bank: parsed.bank,
+      balance: parsed.balance,
+      originalCurrency,
+      balanceCurrency: parsed.balance === null ? undefined : parsed.balanceCurrency ?? originalCurrency,
+      smsAccountSuffix: parsed.account || undefined,
+      source: "sms",
+      smsFingerprint,
+      smsAt: parsed.dateStated && parsed.timeStated ? parsed.at ?? undefined : undefined,
+      smsBalanceOnly: parsed.balanceOnly || undefined,
+      importedAt: Date.now(),
+    };
+    const review: SmsReview = {
+      missingDate: !parsed.dateStated,
+      missingTime: !parsed.timeStated,
+      missingCurrency: parsed.currency === null,
+      missingBalanceCurrency: parsed.balance !== null && parsed.balanceCurrency === null,
+      missingKind: parsed.kind === null && !parsed.balanceOnly,
+      ambiguousAmount: parsed.ambiguousAmount,
+      potentialDuplicate: transactions.some((item) => isPotentialDuplicate(item, tx, parsed, currency)),
+      balanceOnly: parsed.balanceOnly,
+      clock: parsed.clock,
+    };
+    const old = parsed.dateStated && parsed.at !== null && dayKey(new Date(parsed.at)) !== todayKey();
+    prepared.push({ tx, review, old });
+    byFingerprint.set(smsFingerprint, tx);
   }
-
-  const parsed = batch[0]?.parsed ?? parseBankSms(raw);
-  if (!parsed) return { status: "unreadable" };
-
-  const tx = toTransaction(parsed, currency);
-  const same = findSame(transactions, tx);
-  if (same) return { status: "duplicate", tx: same };
-
-  // Only a date the bank spelled out can age an SMS. One carrying just a clock time, or no time at all,
-  // is taken as having arrived now, because guessing it is old would throw away a real transaction.
-  const old = parsed.dateStated && dayKey(new Date(tx.at)) !== todayKey();
-  return { status: old ? "old" : "ready", tx };
+  const [first, ...extra] = prepared;
+  if (first) return { ...first, status: first.old ? "old" : "ready", extra: extra.length ? extra : undefined };
+  return duplicate ? { status: "duplicate", tx: duplicate } : { status: "unreadable" };
 }
 
-/**
- * Whether the SMS has to come in through the clipboard. iOS is the one platform that drops the query
- * string when a Shortcut opens an installed web app, so there the link cannot carry the message.
- */
-export function needsClipboardHandover(): boolean {
-  return (
-    /iphone|ipad|ipod/i.test(navigator.userAgent) &&
-    ("standalone" in navigator ? navigator.standalone === true : matchMedia("(display-mode: standalone)").matches)
-  );
-}
-
-/** Reads a bank SMS handed over by the Android share sheet (`?text=`) or an iOS Shortcut (`?sms=` or `#sms=`). */
-export function readIncomingSms(): string | null {
-  const query = new URLSearchParams(location.search);
-  const hash = new URLSearchParams(location.hash.slice(1));
-  return query.get("sms") || query.get("text") || hash.get("sms") || null;
-}
-
-export function stripIncomingSms() {
-  const url = new URL(location.href);
-  for (const key of ["sms", "text", "title"]) url.searchParams.delete(key);
-  if (new URLSearchParams(url.hash.slice(1)).has("sms")) url.hash = "";
-  history.replaceState(history.state, "", url.pathname + url.search + url.hash);
-}
+export { consumeSmsHandover, needsClipboardHandover } from "./sms-handover";

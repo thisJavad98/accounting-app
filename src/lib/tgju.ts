@@ -47,6 +47,7 @@ export type LivePrices = {
   usdtUpdatedAt: string | null;
   goldUpdatedAt: string | null;
   fetchedAt: number;
+  stale?: boolean;
 };
 
 export function parseTgjuNumber(raw: string | number | undefined | null): number | null {
@@ -65,9 +66,9 @@ export function parseTgjuSignedNumber(raw: string | number | undefined | null): 
 
 /** Convert a TGJU Rial quote into the app's display currency (whole toman/rial). */
 export function rialToAppCurrency(rial: number, currency: Currency): number {
-  if (currency === "IRR") return Math.round(rial);
-  // IRT (toman) and foreign labels used as toman-equivalent for Iranian amounts.
-  return Math.round(rial / 10);
+  if (currency === "IRR") return rial;
+  if (currency === "IRT") return rial / 10;
+  throw new RangeError("Market quotes require rial or toman");
 }
 
 function directionFromQuote(quote: TgjuQuote | undefined, change: number): PriceDirection {

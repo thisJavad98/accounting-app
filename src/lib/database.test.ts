@@ -1,0 +1,171 @@
+import "fake-indexeddb/auto";
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
+import { deflateSync } from "fflate";
+import {
+  classifyExpenses, deleteRecord, mergeRestore, migrateLegacy, openDatabase, readDatabase,
+  readMigrationRecovery, saveRecords,
+} from "./database";
+import { ledgerTotals } from "./records";
+import type { Transaction } from "./types";
+
+const names: string[] = [];
+
+function encode(value: unknown): string {
+  const bytes = deflateSync(new TextEncoder().encode(JSON.stringify(value)), { level: 9 });
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return `z${btoa(binary)}`;
+}
+
+async function freshDb() {
+  const name = `dakhl-test-${crypto.randomUUID()}`;
+  names.push(name);
+  return openDatabase(indexedDB, name);
+}
+
+afterEach(async () => {
+  await Promise.all(names.splice(0).map((name) => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+  })));
+});
+
+const sample = (id: string, patch: Partial<Transaction> = {}): Transaction => ({
+  id,
+  kind: "expense",
+  amount: 12.5,
+  originalCurrency: "USD",
+  source: "manual",
+  at: Date.UTC(2026, 2, 21, 12),
+  title: "Synthetic lunch",
+  note: "",
+  category: "food",
+  bank: "",
+  balance: null,
+  ...patch,
+});
+
+describe("IndexedDB ledger", () => {
+  it("migrates an empty cookie jar without creating records", async () => {
+    const db = await freshDb();
+    const report = await migrateLegacy(db, "dk_lang=en; dk_theme=light");
+    const snapshot = await readDatabase(db);
+    assert.equal(report.transactionCount, 0);
+    assert.equal(snapshot.transactions.length, 0);
+    assert.equal(snapshot.settings.locale, "en");
+    db.close();
+  });
+
+  it("migrates legacy cookies once and keeps totals on repeat", async () => {
+    const db = await freshDb();
+    const cookies = [
+      "dk_tn=1",
+      `dk_t0=${encode([["keep-id", 0, 2500, 1_773_000_000, "نان", "", "food", "ملت", null]])}`,
+      `dk_sav=${encode([["cash-1", 0, 100, 100, 1_773_000_000, null, 0, ""]])}`,
+      "dk_cur=IRT",
+    ].join("; ");
+    const first = await migrateLegacy(db, cookies);
+    const second = await migrateLegacy(db, cookies);
+    const snapshot = await readDatabase(db);
+    assert.equal(first.transactionCount, 1);
+    assert.equal(second.transactionCount, 1);
+    assert.equal(snapshot.transactions[0].id, "keep-id");
+    assert.equal(snapshot.transactions[0].amount, 2500);
+    assert.equal(snapshot.holdings[0].id, "cash-1");
+    assert.deepEqual(first.totals, ledgerTotals(snapshot.transactions, snapshot.holdings));
+    db.close();
+  });
+
+  it("retries cleanly after a failed migration left no report", async () => {
+    const db = await freshDb();
+    await assert.rejects(() => migrateLegacy(db, `dk_tn=1; dk_t0=${encode([{
+      id: "broken-link", kind: "expense", amount: 10, at: 1_773_000_000_000, title: "x", note: "",
+      category: "food", bank: "", balance: null, accountId: "missing-account",
+    }])}`));
+    assert.equal((await readDatabase(db)).migration, null);
+    assert.equal((await readDatabase(db)).transactions.length, 0);
+    const cookies = `dk_tn=1; dk_t0=${encode([["retry-id", 0, 900, 1_773_000_000, "retry", "", "food", "", null]])}`;
+    const report = await migrateLegacy(db, cookies);
+    const snapshot = await readDatabase(db);
+    assert.equal(report.transactionCount, 1);
+    assert.deepEqual(snapshot.transactions.map((row) => row.id), ["retry-id"]);
+    db.close();
+  });
+
+  it("keeps a recovery copy when a legacy row is invalid", async () => {
+    const db = await freshDb();
+    const cookies = `dk_tn=1; dk_t0=${encode([["ok", 0, 10, 1_773_000_000, "ok", "", "food", "", null], ["bad"]])}`;
+    const report = await migrateLegacy(db, cookies);
+    const recovery = await readMigrationRecovery(db);
+    const snapshot = await readDatabase(db);
+    assert.equal(snapshot.transactions.length, 1);
+    assert.ok(report.issues.some((issue) => issue.reason === "invalid-record"));
+    assert.equal(recovery.length, 1);
+    assert.match(recovery[0].cookies.dk_t0, /^z/);
+    db.close();
+  });
+
+  it("creates, updates, classifies and deletes without rewriting SMS metadata", async () => {
+    const db = await freshDb();
+    await migrateLegacy(db, "");
+    const sms: Transaction = sample("sms-1", {
+      source: "sms",
+      smsFingerprint: "a".repeat(64),
+      smsAccountSuffix: "1234",
+      importedAt: 10,
+      smsAt: 20,
+      originalCurrency: "IRR",
+      amount: 12505,
+    });
+    await saveRecords(db, [sms], undefined, "add");
+    const [saved] = (await readDatabase(db)).transactions;
+    const [updated] = await saveRecords(db, [{ ...saved, title: "Edited", amount: 13000, amountMinor: 13000, originalCurrency: "IRR" }]);
+    assert.equal(updated.title, "Edited");
+    assert.equal(updated.smsFingerprint, sms.smsFingerprint);
+    assert.equal(updated.source, "sms");
+    await classifyExpenses(db, ["sms-1"], true);
+    const classified = (await readDatabase(db)).transactions[0];
+    assert.equal(classified.unnecessary, true);
+    assert.equal(classified.amount, 13000);
+    const erased = await deleteRecord(db, "sms-1", classified.updatedAt);
+    assert.equal(erased?.id, "sms-1");
+    assert.equal((await readDatabase(db)).transactions.length, 0);
+    db.close();
+  });
+
+  it("rejects an exact SMS fingerprint duplicate and still allows a different payment", async () => {
+    const db = await freshDb();
+    await migrateLegacy(db, "");
+    const first = sample("one", { source: "sms", smsFingerprint: "b".repeat(64), originalCurrency: "IRT", amount: 100 });
+    const sameSms = sample("two", { source: "sms", smsFingerprint: "b".repeat(64), originalCurrency: "IRT", amount: 100 });
+    const other = sample("three", { source: "sms", smsFingerprint: "c".repeat(64), originalCurrency: "IRT", amount: 100 });
+    await saveRecords(db, [first], undefined, "add");
+    await assert.rejects(() => saveRecords(db, [sameSms], undefined, "add"));
+    await saveRecords(db, [other], undefined, "add");
+    assert.equal((await readDatabase(db)).transactions.length, 2);
+    db.close();
+  });
+
+  it("merges a backup without duplicating existing ids or changing totals of kept rows", async () => {
+    const db = await freshDb();
+    await migrateLegacy(db, "");
+    await saveRecords(db, [sample("keep", { amount: 9.5 })], undefined, "add");
+    const before = ledgerTotals((await readDatabase(db)).transactions, []);
+    const result = await mergeRestore(db, {
+      transactions: [sample("keep", { amount: 9.5 }), sample("new", { amount: 1.25 })],
+      accounts: [],
+      holdings: [],
+    });
+    const snapshot = await readDatabase(db);
+    assert.equal(result.added, 1);
+    assert.equal(result.skipped, 1);
+    assert.equal(snapshot.transactions.length, 2);
+    assert.equal(snapshot.transactions.find((row) => row.id === "keep")?.amount, 9.5);
+    assert.notDeepEqual(ledgerTotals(snapshot.transactions, []), before);
+    db.close();
+  });
+});

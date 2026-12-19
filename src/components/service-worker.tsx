@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { warmOfflineShell } from "@/lib/offline";
 
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
@@ -42,8 +41,7 @@ export function ServiceWorker() {
     window.addEventListener("appinstalled", onInstalled);
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       navigator.serviceWorker
-        .register("/sw.js", { scope: "/" })
-        .then(() => warmOfflineShell())
+        .register("/sw.js", { scope: "/", updateViaCache: "none" })
         .catch(() => {});
     }
     return () => {

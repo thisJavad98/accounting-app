@@ -3,24 +3,31 @@
 import { Bank, Check, ClipboardText, Plus, X } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { dayKey, formatDayLong, formatTime } from "@/lib/dates";
-import { formatNumber, newId } from "@/lib/format";
+import { recordedAccountMovement } from "@/lib/finance";
+import { formatNumber } from "@/lib/format";
 import { computeBankInventories, detectSmsInventoryPreview } from "@/lib/inventory";
-import type { Transaction } from "@/lib/types";
+
 import { Money } from "./money";
 import { useStore } from "./store";
 import { inputClass, primaryButton, secondaryButton } from "./ui";
 
 export function BankInventoryCard() {
-  const { t, settings, transactions, openSheet, setSelectedDay, saveTransactionsBatch } = useStore();
+  const { t, settings, transactions, accounts, openSheet, setSelectedDay, receiveSms } = useStore();
   const locale = settings.locale;
   const currency = settings.currency;
 
   const [isAdding, setIsAdding] = useState(false);
   const [rawSms, setRawSms] = useState("");
   const [error, setError] = useState("");
+  const [movementOpen, setMovementOpen] = useState(false);
 
-  const summary = useMemo(() => computeBankInventories(transactions), [transactions]);
+  const summary = useMemo(() => computeBankInventories(transactions, currency, accounts), [transactions, currency, accounts]);
   const preview = useMemo(() => detectSmsInventoryPreview(rawSms, currency), [rawSms, currency]);
+  const accountNames = useMemo(() => new Map(accounts.map((account) => [account.id, account.name])), [accounts]);
+  const movement = useMemo(() => movementOpen ? accounts.map((account) => ({
+    account,
+    net: recordedAccountMovement(transactions, account.id, currency),
+  })).filter((entry) => entry.net.size > 0) : [], [movementOpen, accounts, transactions, currency]);
 
   async function pasteFromClipboard() {
     setError("");
@@ -36,37 +43,15 @@ export function BankInventoryCard() {
     }
   }
 
-  function handleSaveInventory() {
-    if (preview.items.length === 0) {
+  async function handleSaveInventory() {
+    if (preview.items.length === 0 || !await receiveSms(rawSms)) {
       setError(t.inventory.noBalanceFound);
       return;
     }
-
-    const nowMinute = Math.floor(Date.now() / 60_000) * 60_000;
-    const newTxs: Transaction[] = preview.items.map((item, idx) => ({
-      id: newId(),
-      kind: item.kind,
-      amount: item.amount,
-      at: item.at ?? nowMinute + idx,
-      title: item.title || item.bank || t.inventory.unknownBank,
-      note: "",
-      category: item.kind === "income" ? "salary" : "other",
-      bank: item.bank || item.title || t.inventory.unknownBank,
-      balance: item.balance,
-    }));
-
-    const ok = saveTransactionsBatch(
-      newTxs,
-      t.inventory.savedToast(formatNumber(newTxs.length, locale)),
-    );
-    if (ok) {
-      setRawSms("");
-      setError("");
-      setIsAdding(false);
-    }
+    setRawSms("");
+    setError("");
+    setIsAdding(false);
   }
-
-  const hasDuplicateInPreview = preview.rawCount > preview.items.length;
 
   return (
     <section className="flex flex-col gap-3 rounded-2xl bg-sunken p-4">
@@ -82,13 +67,11 @@ export function BankInventoryCard() {
               </h2>
               {summary.count > 0 && (
                 <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-bold text-brand-ink">
-                  {t.inventory.banksCount(formatNumber(summary.count, locale))}
+                  {locale === "fa" ? `${formatNumber(summary.count, locale)} مانده` : `${formatNumber(summary.count, locale)} balances`}
                 </span>
               )}
             </div>
-            {/* <p className="text-[11px] leading-relaxed text-muted">
-              {t.inventory.subtitle}
-            </p> */}
+
           </div>
         </div>
 
@@ -96,6 +79,7 @@ export function BankInventoryCard() {
           type="button"
           onClick={() => {
             setIsAdding((prev) => !prev);
+            setRawSms("");
             setError("");
           }}
           className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-brand px-3 text-xs font-bold text-on-brand transition-transform active:scale-95"
@@ -116,19 +100,19 @@ export function BankInventoryCard() {
 
       {summary.count > 0 ? (
         <div className="flex flex-col gap-1 rounded-xl bg-page/70 px-3.5 py-2.5">
-          <span className="text-[11px] font-semibold text-muted">{t.inventory.totalLabel}</span>
-          <Money
-            value={summary.total}
-            className="text-2xl font-black tracking-tight text-brand-ink"
-            unitClassName="text-xs font-semibold text-muted"
-          />
-        </div>
-      ) : (
-        !isAdding && (
-          <p className="rounded-xl bg-page/60 px-3.5 py-2.5 text-xs leading-relaxed text-muted">
-            {t.inventory.emptyHint}
+          <span className="text-[11px] font-semibold text-muted">
+            {locale === "fa" ? "آخرین مانده‌های اعلام‌شدهٔ بانک" : "Latest reported bank balances"}
+          </span>
+          {[...summary.totals].map(([unit, amount]) => (
+            <Money key={unit} currency={unit} value={amount} className="text-2xl font-black tracking-tight text-brand-ink"
+              unitClassName="text-xs font-semibold text-muted" />
+          ))}
+          <p className="text-xs text-muted">
+            {locale === "fa" ? "مانده‌ها مربوط به زمان‌های ثبت‌شده هستند. حساب‌های نامشخص ممکن است در جمع نیامده باشند." : "The times below apply to the reported balances. Unidentified accounts may be excluded from the total."}
           </p>
-        )
+        </div>
+      ) : !isAdding && (
+        <p className="rounded-xl bg-page/60 px-3.5 py-2.5 text-xs leading-relaxed text-muted">{t.inventory.emptyHint}</p>
       )}
 
       {isAdding && (
@@ -140,6 +124,7 @@ export function BankInventoryCard() {
               setError("");
             }}
             rows={4}
+            aria-label={t.inventory.smsPlaceholder}
             placeholder={t.inventory.smsPlaceholder}
             className={`${inputClass} h-auto py-2.5 leading-relaxed pointer-fine:text-xs`}
           />
@@ -150,18 +135,7 @@ export function BankInventoryCard() {
                 <span className="text-[11px] font-bold text-brand-ink">
                   {t.inventory.previewLabel(formatNumber(preview.items.length, locale))}
                 </span>
-                <Money
-                  value={preview.totalInventory}
-                  className="text-sm font-black text-brand-ink"
-                  unitClassName="text-[11px] font-semibold"
-                />
               </div>
-
-              {hasDuplicateInPreview && (
-                <p className="text-[11px] font-medium text-brand-ink">
-                  {t.inventory.duplicateUpdated}
-                </p>
-              )}
 
               <ul className="flex flex-col divide-y divide-line/60">
                 {preview.items.map((item) => (
@@ -169,11 +143,12 @@ export function BankInventoryCard() {
                     <span className="truncate font-semibold">
                       {item.bank || item.title || t.inventory.unknownBank}
                     </span>
-                    <Money
-                      value={item.balance}
-                      className="font-bold text-brand-ink"
-                      unitClassName="text-[10px] text-muted"
-                    />
+                    {item.currency ? (
+                      <Money value={item.balance} currency={item.currency} className="font-bold text-brand-ink"
+                        unitClassName="text-[10px] text-muted" />
+                    ) : (
+                      <span className="font-bold tabular-nums">{formatNumber(item.balance, locale)}</span>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -197,7 +172,7 @@ export function BankInventoryCard() {
               className={`${primaryButton} h-10 px-3 text-xs`}
             >
               <Check size={16} weight="bold" aria-hidden />
-              {t.inventory.saveInventory}
+              {locale === "fa" ? "بررسی پیامک" : "Review SMS"}
             </button>
           </div>
         </div>
@@ -206,7 +181,8 @@ export function BankInventoryCard() {
       {summary.count > 0 && (
         <ul className="flex flex-col divide-y divide-line">
           {summary.items.map((item) => {
-            const label = item.bank || item.title || t.inventory.unknownBank;
+            const accountName = item.accountId ? accountNames.get(item.accountId) : undefined;
+            const label = accountName || item.bank || t.inventory.unknownBank;
             const dKey = dayKey(new Date(item.at));
             return (
               <li key={item.bankKey}>
@@ -227,10 +203,12 @@ export function BankInventoryCard() {
                     </div>
                     <span className="text-xs text-muted tabular-nums">
                       {formatDayLong(dKey, locale)} · {formatTime(item.at, locale)}
+                      {!!item.accountSuffix && <> · <bdi>{item.accountSuffix}</bdi></>}
                     </span>
                   </div>
                   <Money
-                    value={item.balance}
+                    value={item.balanceMinor}
+                    currency={item.currency}
                     className="shrink-0 text-sm font-extrabold"
                     unitClassName="text-xs font-medium text-muted"
                   />
@@ -239,6 +217,26 @@ export function BankInventoryCard() {
             );
           })}
         </ul>
+      )}
+      {accounts.length > 0 && (
+        <details onToggle={(event) => setMovementOpen(event.currentTarget.open)} className="rounded-xl bg-page/70 px-3 py-2.5">
+          <summary className="cursor-pointer text-xs font-semibold">
+            {locale === "fa" ? "خالص جابه‌جایی ثبت‌شدهٔ حساب‌ها" : "Recorded account movement"}
+          </summary>
+          <p className="mt-2 text-xs leading-relaxed text-muted">
+            {locale === "fa" ? "این جمع فقط بر اساس تراکنش‌های ثبت‌شده است و ماندهٔ حساب را نشان نمی‌دهد." : "This is net movement from recorded transactions. Account balances depend on the opening balance and complete history."}
+          </p>
+          {movement.length > 0 && (
+            <ul className="mt-2 space-y-1">
+              {movement.map(({ account, net }) => <li key={account.id} className="flex flex-wrap justify-between gap-2 text-xs">
+                <span>{account.name}</span>
+                <span className="flex flex-wrap gap-2">
+                  {[...net].map(([unit, amount]) => <Money key={unit} currency={unit} value={amount} className="font-bold" />)}
+                </span>
+              </li>)}
+            </ul>
+          )}
+        </details>
       )}
     </section>
   );

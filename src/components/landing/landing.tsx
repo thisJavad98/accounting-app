@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { PoweredByFooter } from "@/components/powered-by-footer";
 import { landingCopy } from "@/lib/landing-copy";
+import { consumeSmsHandover } from "@/lib/sms-handover";
 import { Bento } from "./bento";
 import { Hero } from "./hero";
 import { LandingNav } from "./nav";
@@ -22,9 +23,8 @@ export function Landing() {
   const copy = landingCopy[locale];
 
   useEffect(() => {
-    // Older Shortcuts and share targets pointed at "/?sms=". Forward them into the app.
-    const params = new URLSearchParams(location.search);
-    if (params.has("sms") || params.has("text")) location.replace(`/app${location.search}`);
+    const handoff = consumeSmsHandover();
+    if (handoff) location.replace(handoff.type === "clipboard" ? "/app#paste-sms" : "/app#legacy-sms");
   }, []);
 
   return (

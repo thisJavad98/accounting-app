@@ -101,7 +101,7 @@ const fa = {
     byCategory: "بر اساس دسته",
     bought: "چه چیزهایی خریدید",
     boughtHint:
-      "خریدهای غیرضروری را علامت بزنید یا حذف کنید تا ببینید چقدر از حقوق و دریافتی ماه قابل پس‌انداز است.",
+      "خریدهای غیرضروری را علامت بزنید تا اثر فرضی کاهش آن‌ها را ببینید. مبلغ‌های ثبت‌شده تغییر نمی‌کنند.",
     allEntries: "همه موارد",
     groupByTitle: "بر اساس عنوان",
     onlyUnnecessary: "فقط غیرضروری‌ها",
@@ -114,9 +114,9 @@ const fa = {
     avgDay: "میانگین روزانه",
     savingsTitle: "بهینه‌سازی حقوق و پس‌انداز ماهانه",
     savingsSubtitle:
-      "با حذف خریدهای غیرضروری، ببینید چقدر پول برایتان می‌ماند.",
+      "با علامت زدن خریدهای غیرضروری، سناریوی کاهش هزینه را ببینید. سوابق مالی حفظ می‌شوند.",
     canSave: "پولی که می‌توانید پس‌انداز کنید",
-    savedFromCuts: "پس‌انداز از حذف خریدهای غیرضروری",
+    savedFromCuts: "صرفه‌جویی فرضی از خریدهای غیرضروری",
     savingsRate: (pct: string) => `${pct}٪ از دریافتی ماه`,
     incomingTitle: "دریافتی و حقوق این ماه",
     addIncome: "ثبت حقوق یا دریافتی",
@@ -126,10 +126,10 @@ const fa = {
     unnecessaryBuys: "خریدهای غیرضروری",
     markUnnecessary: "غیرضروری",
     unmarkUnnecessary: "ضروری بود",
-    deleteUnnecessary: (n: string) => `حذف دائمی ${n} خرید غیرضروری`,
+    deleteUnnecessary: (n: string) => `حذف ${n} خرید برای اصلاح سابقه`,
     confirmDeleteUnnecessary: (n: string) =>
-      `هر ${n} خرید غیرضروری برای همیشه حذف شود؟`,
-    unnecessaryDeleted: (n: string) => `${n} خرید غیرضروری حذف شد`,
+      `این ${n} مورد فقط برای اصلاح ثبت اشتباه حذف شوند؟`,
+    unnecessaryDeleted: (n: string) => `${n} مورد از دفتر حذف شد`,
     noUnnecessaryYet:
       "هنوز خریدی را غیرضروری علامت نزده‌اید. از فهرست پایین، خریدهای اضافه را مشخص کنید.",
     openFullReport: "مشاهده گزارش کامل و پس‌انداز",
@@ -137,7 +137,7 @@ const fa = {
   reports: {
     title: "گزارش‌های ماهانه",
     subtitle:
-      "ورودی پول، خریدها و مبلغ قابل پس‌انداز هر ماه را بررسی کنید و خریدهای غیرضروری را حذف کنید.",
+      "ورودی پول، خریدها و سناریوی کاهش هزینهٔ هر ماه را بررسی کنید. علامت غیرضروری سوابق را پاک نمی‌کند.",
     latestMonths: "ماه‌های اخیر",
     latestBadge: "آخرین ماه",
     currentBadge: "ماه جاری",
@@ -149,16 +149,16 @@ const fa = {
     necessary: "خریدهای ضروری",
     unnecessary: "خریدهای غیرضروری",
     canSave: "مبلغ قابل پس‌انداز",
-    savedFromCuts: "پس‌انداز از حذف غیرضروری‌ها",
+    savedFromCuts: "صرفه‌جویی فرضی از غیرضروری‌ها",
     realLeftover: "باقی‌مانده فعلی",
-    afterCutsLeftover: "پس‌انداز پس از حذف غیرضروری‌ها",
+    afterCutsLeftover: "جریان نقدی در سناریوی کاهش هزینه",
     savingsRate: (pct: string) => `${pct}٪ از ورودی ماه`,
     noIncome: "هنوز حقوق یا ورودی برای این ماه ثبت نشده است.",
     addIncome: "ثبت حقوق یا ورودی",
     addExpense: "ثبت خرید",
     buysListTitle: "فهرست خریدهای شما",
     buysListSubtitle:
-      "خریدهای غیرضروری را علامت بزنید یا برای همیشه حذف کنید تا مبلغ پس‌اندازتان مشخص شود.",
+      "خریدهای غیرضروری را علامت بزنید تا سناریوی کاهش هزینه را ببینید. حذف فقط برای اصلاح ثبت اشتباه است.",
     allBuys: "همه خریدها",
     byTitle: "بر اساس عنوان",
     unnecessaryOnly: "فقط غیرضروری‌ها",
@@ -166,11 +166,11 @@ const fa = {
     keepNecessary: "ضروری",
     deleteOne: "حذف این خرید",
     deleteAllUnnecessary: (n: string) =>
-      `حذف دائمی ${n} خرید غیرضروری و تثبیت پس‌انداز`,
+      `حذف ${n} مورد برای اصلاح سابقه`,
     confirmDeleteAll: (n: string) =>
-      `مطمئنید هر ${n} خرید غیرضروری برای همیشه حذف شود؟`,
+      `این ${n} مورد فقط برای اصلاح ثبت اشتباه حذف شوند؟`,
     deletedToast: (n: string) =>
-      `${n} خرید غیرضروری حذف شد و پس‌انداز شما به‌روز شد`,
+      `${n} مورد از دفتر حذف شد`,
     emptyMonthTitle: "در این ماه تراکنشی ثبت نشده است",
     emptyMonthBody:
       "حقوق ورودی یا خریدهای این ماه را ثبت کنید تا گزارش پس‌انداز ساخته شود.",
@@ -282,6 +282,8 @@ const fa = {
     paste: "چسباندن از کلیپ‌بورد",
     read: "خواندن پیامک",
     notFound: "مبلغی در این متن پیدا نشد. متن کامل پیامک را بچسبانید.",
+    legacyLink: "نشانی قدیمی پیامک حذف شد. پیامک را از کلیپ‌بورد بچسبانید و میانبر را به‌روز کنید.",
+    readFailed: "خواندن پیامک ممکن نشد. دوباره امتحان کنید.",
     clipboardDenied: "دسترسی به کلیپ‌بورد داده نشد. متن را دستی بچسبانید.",
     clipboardNotSms:
       "در کلیپ‌بورد پیامک بانکی نبود. متن پیامک را اینجا بچسبانید.",
@@ -356,19 +358,19 @@ const fa = {
     ],
     currency: "واحد پول",
     currencyHelper:
-      "مبالغ قبلی تبدیل نمی‌شوند. پیامک‌های ریالی هنگام انتخاب تومان خودکار تبدیل می‌شوند.",
+      "واحد نمایش عوض می‌شود، اما مبلغ و ارز اصلی هر تراکنش حفظ می‌شود. ریال و تومان فقط با تبدیل دقیق ۱۰ به ۱ نمایش داده می‌شوند.",
     smsTitle: "اتصال پیامک بانک",
     smsAndroid:
-      "اندروید: برنامه را از منوی مرورگر «نصب» کنید. سپس روی پیامک بانک نگه دارید، «اشتراک‌گذاری» را بزنید و دخل را انتخاب کنید.",
+      "اندروید: متن پیامک را کپی کنید و در دخل از مسیر «افزودن ← از پیامک بانک» بچسبانید. اگر دخل هنوز در فهرست اشتراک‌گذاری دیده می‌شود، از روش کپی و چسباندن استفاده کنید.",
     smsIos:
-      "آیفون: با برنامه Shortcuts کاری کنید که هر پیامک بانک خودکار دخل را باز کند.",
+      "آیفون: با برنامه Shortcuts، پیامک بانک را در کلیپ‌بورد دستگاه کپی کنید و دخل را برای بررسی باز کنید.",
     smsIosGuide: "راهنمای تصویری آیفون",
-    smsIosGuideHint: "مخصوص iOS 27، حدود دو دقیقه",
+    smsIosGuideHint: "راه‌اندازی چسباندن خصوصی از Shortcuts",
     smsAuto:
       "مبلغ، نوع، بانک، موجودی، تاریخ و ساعت شمسی، شماره حساب و یک عنوان پیشنهادی خودکار از متن پیامک خوانده می‌شود.",
     install: "نصب برنامه",
     installBody:
-      "دخل را روی صفحه اصلی گوشی نصب کنید تا مثل یک برنامه باز شود، بدون اینترنت هم کار کند و پیامک بانک را مستقیم به آن بفرستید.",
+      "دخل را به صفحهٔ اصلی گوشی اضافه کنید تا از همان‌جا باز شود. برای فعال شدن حالت آفلاین، یک بار آن را آنلاین باز کنید.",
     installButton: "نصب دخل",
     installed: "دخل روی این دستگاه نصب شده است.",
     installIos:
@@ -384,7 +386,7 @@ const fa = {
     copied: "کپی شد",
     storage: "ذخیره‌سازی",
     storageBody:
-      "همه اطلاعات فقط در کوکی‌های همین مرورگر ذخیره می‌شود. هیچ سروری در کار نیست.",
+      "تراکنش‌ها، حساب‌ها و دارایی‌ها در IndexedDB همین مرورگر ذخیره می‌شوند. زبان و ظاهر برای نمایش اولیه در کوکی می‌مانند. هیچ سرور مالی در کار نیست.",
     used: (used: string, total: string) => `${used} از ${total} کیلوبایت`,
     entries: (n: string) => `${n} تراکنش`,
     export: "دریافت نسخه پشتیبان",
@@ -395,7 +397,7 @@ const fa = {
     clearConfirm: "همه تراکنش‌ها برای همیشه پاک می‌شوند. مطمئنید؟",
     cleared: "همه اطلاعات پاک شد",
     nearlyFull:
-      "فضای کوکی رو به اتمام است. یک پشتیبان بگیرید و ماه‌های قدیمی را پاک کنید.",
+      "فضای ذخیره‌سازی مرورگر رو به اتمام است. یک پشتیبان بگیرید.",
     categoriesTitle: "دسته‌ها",
     categoriesLink: "سفارشی‌سازی دسته‌ها",
     categoriesLinkHint: "دستهٔ جدید بسازید یا پرکاربردها را ستاره بزنید",
@@ -431,7 +433,7 @@ const fa = {
   smsGuide: {
     title: "اتصال پیامک بانک در آیفون",
     intro:
-      "آیفون اجازه نمی‌دهد برنامه‌ها پیامک را بخوانند، اما برنامه Shortcuts که روی هر آیفونی نصب است می‌تواند با هر پیامک بانک، دخل نصب‌شده روی صفحه اصلی را باز کند. این راهنما برای iOS 27 است. اول دخل را از تنظیمات به صفحه اصلی اضافه کنید، بعد یک بار این قدم‌ها را انجام دهید.",
+      "در Shortcuts می‌توانید پیامک‌های یک فرستنده یا عبارت مشخص را روی کلیپ‌بورد دستگاه بگذارید و دخل را برای بررسی باز کنید. ابتدا دخل را به صفحهٔ اصلی اضافه کنید. اگر از میانبر قدیمی استفاده می‌کنید، پیش از دریافت پیامک بعدی اکشن URL Encode و متغیر متن را از نشانی حذف کنید.",
     back: "تنظیمات",
     step: (n: string) => `قدم ${n}`,
     steps: [
@@ -456,26 +458,26 @@ const fa = {
         body: "در تریگر «When I receive a message»، گزینه Sender را به «Message» تغییر دهید و کلمه «ریال» را بنویسید؛ تقریبا همه پیامک‌های بانک این کلمه را دارند. بعد فلش کنار تریگر را بزنید و «Confirm Before Run» را خاموش کنید.",
       },
       {
-        title: "دو اکشن Copy to Clipboard و URL Encode",
-        body: "در کادر جست‌وجوی پایین صفحه «Copy to Clipboard» را بنویسید و اضافه کنید، بعد «URL Encode» را هم اضافه کنید. ورودی هر دو باید «Shortcut Input» باشد.",
+        title: "اکشن Copy to Clipboard را اضافه کنید",
+        body: "اکشن «Copy to Clipboard» را اضافه کنید و ورودی آن را «Shortcut Input» بگذارید. در گزینه‌های اکشن، «Local Only» را فعال کنید. در صورت وجود، زمان انقضا را کوتاه تنظیم کنید.",
       },
       {
         title: "اکشن Open URLs را اضافه کنید",
-        body: "اکشن «Open URLs» را هم اضافه کنید. آدرس زیر را کپی و داخل آن بچسبانید؛ با ‎webapp://‎ شروع می‌شود تا به جای سافاری خود برنامه دخل باز شود. بعد بدون فاصله از نوار بالای کیبورد متغیر «URL Encoded Text» را بزنید و در آخر دکمه تیک آبی بالای صفحه را بزنید.",
+        body: "اکشن «Open URLs» را اضافه کنید و نشانی ثابت زیر را در آن بگذارید. متن پیامک را به نشانی اضافه نکنید.",
       },
       {
         title: "تمام شد",
-        body: "از این به بعد با رسیدن هر پیامک بانک، برنامه دخل باز می‌شود و بالای صفحه نوار «پیامک بانک تازه رسیده؟» را می‌بینید. «چسباندن» و بعد دکمه Paste آیفون را بزنید تا جزئیات تراکنش نشان داده شود، سپس «تأیید و ثبت» را بزنید تا به تاریخچه اضافه شود.",
+        body: "وقتی دخل باز شد، «خواندن پیامک» را بزنید و در صورت درخواست آیفون، چسباندن را تأیید کنید. جزئیات را بررسی کنید و «تأیید و ثبت» را بزنید.",
       },
     ],
     linkLabel: "آدرس دخل برای Open URLs",
     troubleTitle: "کار نکرد؟",
     trouble: [
-      "اگر «چسباندن» چیزی نیاورد، یعنی اکشن «Copy to Clipboard» در Shortcut نیست یا ورودی آن «Shortcut Input» نیست. Shortcut را باز کنید و مطمئن شوید این اکشن هست و قبل از «URL Encode» قرار دارد.",
+      "اگر «چسباندن» نتیجه نداد، بررسی کنید که «Copy to Clipboard» پیش از «Open URLs» اجرا می‌شود و ورودی آن «Shortcut Input» است. پیامک را می‌توانید دستی هم کپی و وارد کنید.",
       "از Sender استفاده نکنید: فقط مخاطبان Contacts را نشان می‌دهد و شماره‌های کوتاه بانک در آن نیستند. «Message» با کلمه «ریال» مطمئن‌تر است.",
       "اگر بانک شما مبلغ‌ها را به تومان می‌نویسد، یک تریگر Message دیگر با کلمه «تومان» به همان Shortcut اضافه کنید. در iOS 27 یک Shortcut می‌تواند چند تریگر داشته باشد.",
       "اگر قبل از اجرا سؤال می‌پرسد، فلش کنار تریگر را بزنید و مطمئن شوید «Confirm Before Run» خاموش است.",
-      "اگر برنامه دیگری باز شد یا آیفون گفت آدرس نامعتبر است، مطمئن شوید دخل را از سافاری و از همین سایت به صفحه اصلی اضافه کرده‌اید. اگر باز هم نشد، به جای webapp://‎ همان آدرس را با https://‎ بنویسید؛ آن وقت پیامک در سافاری باز می‌شود که داده‌هایش از برنامه نصب‌شده جداست.",
+      "اگر آیفون نشانی را باز نکرد، پس از کپی شدن متن، دخل را از صفحهٔ اصلی باز کنید و از «افزودن ← از پیامک بانک» وارد شوید. نسخهٔ HTTPS نشانی ممکن است سافاری را با داده‌های جداگانه باز کند.",
       "اگر یک پیامک را دو بار چسباندید، دخل آن را دوباره ثبت نمی‌کند و همان مورد قبلی را باز می‌کند.",
     ],
     olderTitle: "iOS 26 یا قدیمی‌تر دارید؟",
@@ -489,18 +491,32 @@ const fa = {
   },
   confirmSms: {
     title: "پیامک بانک رسید",
-    body: "عنوان، توضیح و دسته را تنظیم کنید. فقط با تأیید شما ثبت می‌شود.",
+    date: "تاریخ",
+    useCurrent: "تکمیل با تاریخ یا ساعت فعلی",
+    choose: "انتخاب کنید",
+    balanceOnly: "گزارش موجودی حساب",
+    balanceCurrency: "واحد موجودی",
+    accountEnding: "ارقام پایانی حساب در پیامک",
+    bankUnknown: "بانک مشخص نیست",
+    reviewMissing: "بخشی از اطلاعات در پیامک مشخص نبود. موارد خالی را بررسی و تکمیل کنید.",
+    potentialDuplicate: "تراکنش مشابهی ثبت شده است. اگر این پیامک مربوط به تراکنش دیگری است، برای ثبت جداگانه این گزینه را انتخاب کنید.",
+    kindRequired: "نوع تراکنش را مشخص کنید.",
+    amountRequired: "مبلغ معتبر و واحد آن را وارد کنید.",
+    balanceRequired: "موجودی معتبر و واحد آن را وارد کنید.",
+    dateRequired: "تاریخ و ساعت معتبر وارد کنید.",
+    duplicateRequired: "برای ثبت جداگانه، تراکنش مشابه را بررسی و گزینهٔ تأیید را انتخاب کنید.",
+    body: "جزئیات پیامک را بررسی کنید و برای ثبت، آن‌ها را تأیید کنید.",
     accept: "تأیید و ثبت",
     reject: "رد کردن",
     rejected: "پیامک رد شد و ثبت نشد",
     duplicate: "این پیامک قبلا ثبت شده است",
     notToday: (day: string) =>
-      `این پیامک برای امروز نیست. با تأیید، در ${day} ثبت می‌شود.`,
+      `تاریخ درج‌شده در پیامک ${day} است.`,
   },
   toast: {
     saved: "ذخیره شد",
     deleted: "حذف شد",
-    full: "فضای کوکی پر شده است. از تنظیمات پشتیبان بگیرید و موارد قدیمی را پاک کنید.",
+    full: "ذخیره انجام نشد. فضای مرورگر را بررسی کنید و از تنظیمات پشتیبان بگیرید.",
     portfolioNew:
       "بخش پس‌انداز اضافه شد — نقد، طلا، دلار و تتر با قیمت زنده. بزنید تا ببینید.",
   },
@@ -631,7 +647,7 @@ const en: Dictionary = {
     byCategory: "By category",
     bought: "What you paid for",
     boughtHint:
-      "Mark unnecessary buys or delete them to see how much of your monthly income you can save.",
+      "Mark avoidable buys to see a hypothetical reduction. Recorded amounts stay unchanged.",
     allEntries: "All entries",
     groupByTitle: "By title",
     onlyUnnecessary: "Unnecessary only",
@@ -644,9 +660,9 @@ const en: Dictionary = {
     avgDay: "Daily average",
     savingsTitle: "Salary & monthly savings planner",
     savingsSubtitle:
-      "Cut unnecessary buys to see how much money you can keep and save.",
+      "Mark avoidable buys to review a spending-reduction scenario. Financial history stays intact.",
     canSave: "Money you can save",
-    savedFromCuts: "Saved by cutting unnecessary buys",
+    savedFromCuts: "Hypothetical savings from avoidable buys",
     savingsRate: (pct) => `${pct}% of monthly income`,
     incomingTitle: "Incoming money & salary",
     addIncome: "Add salary or income",
@@ -656,10 +672,10 @@ const en: Dictionary = {
     unnecessaryBuys: "Unnecessary buys",
     markUnnecessary: "Unnecessary",
     unmarkUnnecessary: "Keep",
-    deleteUnnecessary: (n) => `Delete ${n} unnecessary buys`,
+    deleteUnnecessary: (n) => `Delete ${n} entries to correct the ledger`,
     confirmDeleteUnnecessary: (n) =>
-      `Permanently delete ${n} unnecessary buys?`,
-    unnecessaryDeleted: (n) => `${n} unnecessary buys deleted`,
+      `Delete these ${n} entries only to correct a mistaken record?`,
+    unnecessaryDeleted: (n) => `${n} entries removed from the ledger`,
     noUnnecessaryYet:
       "No buys marked as unnecessary yet. Tap any non-essential buy below to see your savings grow.",
     openFullReport: "Open full savings report",
@@ -667,7 +683,7 @@ const en: Dictionary = {
   reports: {
     title: "Monthly reports",
     subtitle:
-      "Review incoming money, your buys, and how much you can save by cutting unnecessary purchases.",
+      "Review incoming money, buys, and a spending-reduction scenario. Marking a buy as unnecessary does not erase it.",
     latestMonths: "Latest months",
     latestBadge: "Latest",
     currentBadge: "This month",
@@ -679,25 +695,25 @@ const en: Dictionary = {
     necessary: "Necessary buys",
     unnecessary: "Unnecessary buys",
     canSave: "Money you can save",
-    savedFromCuts: "Saved from cutting unnecessary buys",
+    savedFromCuts: "Hypothetical savings from avoidable buys",
     realLeftover: "Current leftover",
-    afterCutsLeftover: "Savings after cutting unnecessary buys",
+    afterCutsLeftover: "Scenario net cash flow",
     savingsRate: (pct) => `${pct}% of incoming money`,
     noIncome: "No salary or incoming money logged for this month yet.",
     addIncome: "Add salary / income",
     addExpense: "Add buy",
     buysListTitle: "Your buys this month",
     buysListSubtitle:
-      "Mark non-essential buys as unnecessary or delete them to lock in your monthly savings.",
+      "Mark avoidable buys to review a spending-reduction scenario. Delete only to correct a mistaken entry.",
     allBuys: "All buys",
     byTitle: "By title",
     unnecessaryOnly: "Unnecessary only",
     markUnnecessary: "Unnecessary",
     keepNecessary: "Keep",
     deleteOne: "Delete buy",
-    deleteAllUnnecessary: (n) => `Delete ${n} unnecessary buys & save`,
-    confirmDeleteAll: (n) => `Permanently delete ${n} unnecessary buys?`,
-    deletedToast: (n) => `${n} unnecessary buys deleted`,
+    deleteAllUnnecessary: (n) => `Delete ${n} entries to correct the ledger`,
+    confirmDeleteAll: (n) => `Delete these ${n} entries only to correct a mistaken record?`,
+    deletedToast: (n) => `${n} entries removed from the ledger`,
     emptyMonthTitle: "No entries for this month",
     emptyMonthBody:
       "Add your incoming salary or buys to generate this month's savings report.",
@@ -806,6 +822,8 @@ const en: Dictionary = {
     paste: "Paste from clipboard",
     read: "Read SMS",
     notFound: "No amount found in this text. Paste the full SMS.",
+    legacyLink: "This older link was cleared. Paste the message from your clipboard and update your shortcut.",
+    readFailed: "The message could not be read. Please try again.",
     clipboardDenied: "Clipboard access was blocked. Paste the text by hand.",
     clipboardNotSms:
       "The clipboard had no bank SMS in it. Paste the SMS text here.",
@@ -881,19 +899,19 @@ const en: Dictionary = {
     ],
     currency: "Currency",
     currencyHelper:
-      "Existing amounts are not converted. Rial SMS amounts convert automatically when Toman is selected.",
+      "Changing the display unit does not rewrite stored amounts. Rial and toman convert only with the exact 10-to-1 ratio.",
     smsTitle: "Connect bank SMS",
     smsAndroid:
-      "Android: install the app from the browser menu. Then long-press a bank SMS, tap Share and pick Dakhl.",
+      "Android: copy the message and paste it in Dakhl under Add → From bank SMS. Use this method if an older installation still lists Dakhl in the share menu.",
     smsIos:
-      "iPhone: use the Shortcuts app so every bank SMS opens Dakhl automatically.",
+      "iPhone: use Shortcuts to copy matching bank messages to your local clipboard and open Dakhl for review.",
     smsIosGuide: "iPhone guide with pictures",
-    smsIosGuideHint: "For iOS 27, about two minutes",
+    smsIosGuideHint: "Set up private clipboard import with Shortcuts",
     smsAuto:
       "Amount, direction, bank, balance, Persian or Gregorian date and time, account digits and a suggested title are read from the SMS automatically.",
     install: "Install the app",
     installBody:
-      "Add Dakhl to your home screen so it opens like an app, works offline and can receive bank SMS directly.",
+      "Add Dakhl to your Home Screen, then open it once online to prepare for offline use.",
     installButton: "Install Dakhl",
     installed: "Dakhl is installed on this device.",
     installIos: "In Safari, tap Share, then choose Add to Home Screen.",
@@ -907,7 +925,7 @@ const en: Dictionary = {
     copied: "Copied",
     storage: "Storage",
     storageBody:
-      "Everything is stored only in this browser's cookies. There is no server.",
+      "Transactions, accounts and assets stay in this browser's IndexedDB. Language and appearance remain in cookies for first paint. There is no financial server.",
     used: (used, total) => `${used} of ${total} KB`,
     entries: (n) => `${n} transactions`,
     export: "Download backup",
@@ -918,7 +936,7 @@ const en: Dictionary = {
     clearConfirm: "All transactions will be erased for good. Are you sure?",
     cleared: "All data erased",
     nearlyFull:
-      "Cookie storage is almost full. Download a backup and remove old months.",
+      "Browser storage is almost full. Download a backup.",
     categoriesTitle: "Categories",
     categoriesLink: "Customize categories",
     categoriesLinkHint: "Create new ones or star your favorites",
@@ -953,7 +971,7 @@ const en: Dictionary = {
   smsGuide: {
     title: "Connect bank SMS on iPhone",
     intro:
-      "iPhone doesn't let apps read your messages, but the built-in Shortcuts app can open your installed Dakhl app with every bank SMS. This guide is for iOS 27. First add Dakhl to your Home Screen from Settings, then follow these steps once.",
+      "Shortcuts can copy messages that match a sender or phrase to your local clipboard and open Dakhl for review. Start by adding Dakhl to your Home Screen. If you have an older shortcut, remove URL Encode and the message variable from the link before the next import.",
     back: "Settings",
     step: (n) => `Step ${n}`,
     steps: [
@@ -978,26 +996,26 @@ const en: Dictionary = {
         body: 'In the When I receive a message trigger, change Sender to Message and type ریال ("rial"), which almost every Iranian bank SMS includes. Then tap the arrow beside the trigger and turn off Confirm Before Run.',
       },
       {
-        title: "Add Copy to Clipboard and URL Encode",
-        body: "Type Copy to Clipboard in the search field at the bottom and add it, then add URL Encode too. Both should take Shortcut Input.",
+        title: "Add Copy to Clipboard",
+        body: "Add Copy to Clipboard and set its input to Shortcut Input. In the action options, enable Local Only and choose a short expiry if offered.",
       },
       {
         title: "Add the Open URLs action",
-        body: "Add the Open URLs action too. Copy the link below and paste it in. It starts with webapp:// so the installed Dakhl app opens instead of Safari. Then, with no space, tap the URL Encoded Text variable above the keyboard, and finally tap the blue checkmark at the top.",
+        body: "Add Open URLs and paste the fixed address below. Leave the address as shown to open the paste prompt.",
       },
       {
         title: "You're done",
-        body: "From now on every bank SMS opens the Dakhl app and a bar appears at the top asking if a bank SMS just arrived. Tap Paste, then the iPhone's own Paste button, to see the transaction details, and tap Confirm to add it to your history.",
+        body: "When Dakhl opens, tap Read message and approve the paste prompt if iOS shows it. Check the transaction details and tap Confirm to save.",
       },
     ],
     linkLabel: "Dakhl link for Open URLs",
     troubleTitle: "Not working?",
     trouble: [
-      "If Paste brings nothing, your shortcut has no Copy to Clipboard action, or its input is not Shortcut Input. Open the shortcut and make sure that action is there, before URL Encode.",
+      "If paste brings nothing, check that Copy to Clipboard runs before Open URLs and uses Shortcut Input. You can also copy and paste the bank message by hand.",
       "Skip Sender: it only lists people in Contacts, and bank short numbers aren't there. Message with the word ریال is more reliable.",
       "If your bank writes amounts in tomans, add a second Message trigger with the word تومان to the same shortcut. In iOS 27 one shortcut can have several triggers.",
       "If it asks before running, tap the arrow beside the trigger and make sure Confirm Before Run is off.",
-      "If another app opens or iPhone says the address is invalid, make sure you added Dakhl to the Home Screen from Safari on this site. If it still fails, use the same link with https:// instead of webapp://. It then opens in Safari, which keeps its data separate from the installed app.",
+      "If iOS cannot open the link, open Dakhl from the Home Screen after the message is copied and use Add → From bank SMS. The HTTPS version of the link may open Safari with separate app data.",
       "Pasted the same SMS twice? Dakhl won't log it again; it opens the existing entry.",
     ],
     olderTitle: "On iOS 26 or earlier?",
@@ -1011,18 +1029,32 @@ const en: Dictionary = {
   },
   confirmSms: {
     title: "Bank SMS received",
-    body: "Set the title, note and category. Nothing is saved until you confirm.",
+    date: "Date",
+    useCurrent: "Fill in today's date or current time",
+    choose: "Choose",
+    balanceOnly: "Reported account balance",
+    balanceCurrency: "Balance currency",
+    accountEnding: "Account digits in the message",
+    bankUnknown: "Bank not identified",
+    reviewMissing: "Some details were unclear in the message. Review and fill in the missing fields.",
+    potentialDuplicate: "A similar entry already exists. Select this option if the SMS describes a separate transaction.",
+    kindRequired: "Choose a transaction type.",
+    amountRequired: "Enter a valid amount and choose its currency.",
+    balanceRequired: "Enter a valid balance and choose its currency.",
+    dateRequired: "Enter a valid date and time.",
+    duplicateRequired: "Review the similar entry and select the option to save this one separately.",
+    body: "Review the details and confirm to save the entry.",
     accept: "Confirm",
     reject: "Reject",
     rejected: "SMS rejected, nothing was saved",
     duplicate: "This SMS is already saved",
     notToday: (day: string) =>
-      `This SMS is not from today. Confirming files it on ${day}.`,
+      `The date in this message is ${day}.`,
   },
   toast: {
     saved: "Saved",
     deleted: "Deleted",
-    full: "Cookie storage is full. Download a backup in Settings and remove old entries.",
+    full: "Save failed. Check browser storage and download a backup in Settings.",
     portfolioNew:
       "Savings is in the app — cash, gold, USD, and Tether with live prices. Tap to open.",
   },

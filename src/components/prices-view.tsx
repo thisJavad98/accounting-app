@@ -15,6 +15,7 @@ import { Money } from "./money";
 import { useStore } from "./store";
 import { primaryButton, secondaryButton } from "./ui";
 import { formatNumber } from "@/lib/format";
+import type { Currency } from "@/lib/types";
 import type { LivePriceItem } from "@/lib/tgju";
 import { useLivePrices } from "@/lib/use-live-prices";
 
@@ -24,12 +25,14 @@ function DetailCard({
   item,
   locale,
   updatedLabel,
+  currency,
 }: {
   title: string;
   icon: typeof Coins;
   item: LivePriceItem;
   locale: "fa" | "en";
   updatedLabel: string;
+  currency: Currency;
 }) {
   const color =
     item.direction === "up"
@@ -50,6 +53,7 @@ function DetailCard({
           <span className="text-xs font-semibold text-muted">{title}</span>
           <Money
             value={item.value}
+            currency={currency}
             className="text-2xl font-black tracking-tight"
             unitClassName="text-sm font-semibold text-muted"
           />
@@ -64,6 +68,7 @@ function DetailCard({
         {item.change !== 0 && (
           <Money
             value={Math.abs(item.change)}
+            currency={currency}
             className={`text-sm font-semibold ${color}`}
             unitClassName="text-[10px] text-muted"
           />
@@ -83,7 +88,7 @@ export function PricesView() {
   const locale = settings.locale;
   const BackChevron = locale === "fa" ? CaretRight : CaretLeft;
   const ForwardChevron = locale === "fa" ? CaretLeft : CaretRight;
-  const { prices, loading, error, refresh } = useLivePrices(settings.currency);
+  const { prices, loading, error, stale, currency, refresh } = useLivePrices(settings.currency);
 
   return (
     <div className="flex flex-col gap-7 px-5 pb-28 pt-[max(env(safe-area-inset-top),1.5rem)]">
@@ -115,12 +120,18 @@ export function PricesView() {
 
       {prices && (
         <div className="flex flex-col gap-3">
+          <p role="status" className="text-sm text-muted">
+            {stale ? (locale === "fa" ? "قیمت‌های ذخیره‌شده" : "Last available prices") : (locale === "fa" ? "زمان دریافت قیمت‌ها" : "Prices retrieved")}
+            {" · "}
+            {new Intl.DateTimeFormat(locale === "fa" ? "fa-IR" : "en-US", { dateStyle: "medium", timeStyle: "short" }).format(prices.fetchedAt)}
+          </p>
           <DetailCard
             title={t.prices.gold18}
             icon={Coins}
             item={prices.gold18Item}
             locale={locale}
             updatedLabel={t.prices.updatedAt}
+            currency={currency}
           />
           <DetailCard
             title={t.prices.usd}
@@ -128,6 +139,7 @@ export function PricesView() {
             item={prices.usdItem}
             locale={locale}
             updatedLabel={t.prices.updatedAt}
+            currency={currency}
           />
           <DetailCard
             title={t.prices.usdt}
@@ -135,6 +147,7 @@ export function PricesView() {
             item={prices.usdtItem}
             locale={locale}
             updatedLabel={t.prices.updatedAt}
+            currency={currency}
           />
           <div className="flex flex-col gap-2">
             <button type="button" onClick={refresh} className={`${secondaryButton} h-11 text-sm`}>

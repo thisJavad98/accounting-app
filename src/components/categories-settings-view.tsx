@@ -142,13 +142,13 @@ export function CategoriesSettingsView() {
     notify(copy.resetDone);
   }
 
-  function createCategory(event: React.FormEvent) {
+  async function createCategory(event: React.FormEvent) {
     event.preventDefault();
     if (!name.trim()) {
       setNameError(true);
       return;
     }
-    const id = addCustomCategory(name);
+    const id = await addCustomCategory(name);
     if (!id) {
       setNameError(true);
       return;
@@ -234,8 +234,8 @@ export function CategoriesSettingsView() {
                   toggleFavoriteCategory(item.id);
                   notify(copy.saved);
                 }}
-                onDelete={() => {
-                  if (deleteCustomCategory(item.id)) notify(copy.deleted);
+                onDelete={async () => {
+                  if (await deleteCustomCategory(item.id)) notify(copy.deleted);
                 }}
               />
             ))}

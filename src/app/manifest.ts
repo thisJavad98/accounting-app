@@ -33,11 +33,5 @@ export default function manifest(): MetadataRoute.Manifest {
       { name: "گزارش ماه", short_name: "ماه", url: "/app/month", icons: [{ src: "/icons/192", sizes: "192x192" }] },
       { name: "تنظیمات", short_name: "تنظیمات", url: "/app/settings", icons: [{ src: "/icons/192", sizes: "192x192" }] },
     ],
-    share_target: {
-      action: "/app",
-      method: "GET",
-      enctype: "application/x-www-form-urlencoded",
-      params: { title: "title", text: "text" },
-    },
   };
 }

@@ -18,9 +18,9 @@ type BitaCache = { at: number; payload: unknown };
 let tgjuCache: TgjuCache | null = null;
 let bitaCache: BitaCache | null = null;
 
-function parseCurrency(raw: string | null): Currency {
-  if (raw === "IRR" || raw === "USD" || raw === "EUR" || raw === "IRT") return raw;
-  return "IRT";
+function parseCurrency(raw: string | null): "IRR" | "IRT" | null {
+  if (raw === null || raw === "IRT") return "IRT";
+  return raw === "IRR" ? "IRR" : null;
 }
 
 async function loadTgjuFeed(): Promise<unknown> {
@@ -72,6 +72,7 @@ async function loadBitaGold18(currency: Currency): Promise<LivePriceItem | null>
 export async function GET(request: Request) {
   await connection();
   const currency = parseCurrency(new URL(request.url).searchParams.get("currency"));
+  if (!currency) return NextResponse.json({ error: "unsupported_currency" }, { status: 400 });
 
   try {
     const [tgjuResult, bitaResult] = await Promise.allSettled([
@@ -108,7 +109,7 @@ export async function GET(request: Request) {
       usdUpdatedAt: extracted.usdUpdatedAt,
       usdtUpdatedAt: extracted.usdtUpdatedAt,
       goldUpdatedAt: gold18Item.updatedAt,
-      fetchedAt: Date.now(),
+      fetchedAt: Math.min(tgjuCache?.at ?? Date.now(), bitaGold ? bitaCache?.at ?? Date.now() : Infinity),
     };
 
     return NextResponse.json(body, {
@@ -135,7 +136,8 @@ export async function GET(request: Request) {
           usdUpdatedAt: extracted.usdUpdatedAt,
           usdtUpdatedAt: extracted.usdtUpdatedAt,
           goldUpdatedAt: gold18Item.updatedAt,
-          fetchedAt: tgjuCache.at,
+          fetchedAt: Math.min(tgjuCache.at, cachedBita ? bitaCache?.at ?? Infinity : Infinity),
+          stale: true,
         };
         return NextResponse.json(body, { status: 200 });
       }

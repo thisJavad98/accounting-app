@@ -13,7 +13,7 @@ import {
   LibraryScreen,
   OpenUrlsScreen,
   SmsArrivesScreen,
-  UrlEncodeScreen,
+  CopyToClipboardScreen,
 } from "./ios-mockups";
 import { useStore } from "./store";
 import { secondaryButton } from "./ui";
@@ -36,7 +36,6 @@ export function ShortcutUrl() {
     <div className="flex items-center gap-2 rounded-xl bg-surface p-1.5 ps-3">
       <code dir="ltr" className="min-w-0 flex-1 text-start font-mono text-xs break-all">
         {SHORTCUT_URL}
-        <span className="text-brand-ink">[URL Encoded Text]</span>
       </code>
       <button
         type="button"
@@ -63,7 +62,7 @@ export function SmsIosGuide() {
     <DescribeScreen key="describe" label={label(2)} />,
     <AddTriggerScreen key="trigger" label={label(3)} />,
     <ConfigureTriggerScreen key="configure" label={label(4)} keyword={keyword} />,
-    <UrlEncodeScreen key="encode" label={label(5)} keyword={keyword} />,
+    <CopyToClipboardScreen key="clipboard" label={label(5)} keyword={keyword} />,
     <OpenUrlsScreen key="open" label={label(6)} url={SHORTCUT_URL} />,
     <SmsArrivesScreen key="done" label={label(7)} locale={locale} sender={sender} sms={sms} />,
   ];

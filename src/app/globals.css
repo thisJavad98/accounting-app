@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+:root {
+  --font-vazirmatn: "Vazirmatn Variable";
+  --font-geist: "Geist Variable";
+}
+
 /*
   Shape system: surfaces rounded-2xl (16px), bottom sheets 24px top corners,
   inputs rounded-xl (12px), every button / chip is a full pill.

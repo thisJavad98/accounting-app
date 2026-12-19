@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dayKey, todayKey } from "./dates";
-import { computeBankInventories, detectSmsInventoryPreview } from "./inventory";
+import { detectSmsInventoryPreview } from "./inventory";
 import { intakeSms } from "./sms-intake";
 import { looksLikeBankSms, parseBankSms, parseBankSmsBatch } from "./sms-parser";
 
@@ -34,7 +34,7 @@ test("a one-line deposit is income, not an expense", () => {
 });
 
 test("a card number is not mistaken for the amount", () => {
-  const parsed = read("خرید از کارت 6104-3378-1234-5678 مبلغ 1,250,000\nمانده 3,400,000");
+  const parsed = read("خرید از کارت 0000-0000-0000-5678 مبلغ 1,250,000\nمانده 3,400,000");
   assert.equal(parsed.amount, 1_250_000);
 });
 
@@ -57,16 +57,21 @@ for (const [label, written] of [
   });
 }
 
-test("a bare clock time is not treated as a stated date", () => {
+test("a bare clock time is not treated as a stated date", async () => {
   const parsed = read("برداشت 1,250,000 ساعت 14:23:51 مانده 3,400,000");
   assert.equal(parsed.dateStated, false);
-  assert.equal(intakeSms("برداشت 1,250,000 ساعت 14:23:51 مانده 3,400,000", "IRT", []).status, "ready");
+  assert.equal(parsed.at, null);
+  assert.equal(parsed.clock, "14:23");
+  const result = await intakeSms("برداشت 1,250,000 ساعت 14:23:51 مانده 3,400,000", "IRT", []);
+  assert.ok(result.status === "ready");
+  assert.equal(result.review.missingDate, true);
+  assert.equal(result.review.missingTime, false);
 });
 
 test("takes the merchant as the title", () => {
   assert.equal(read("خرید از دیجی کالا\nمبلغ 2,400,000 ریال\nمانده 9,100,000").suggestedTitle, "دیجی کالا");
   assert.equal(read("purchase 1,250,000 IRR at Starbucks. balance 3,400,000").suggestedTitle, "Starbucks");
-  assert.equal(read("خرید از کارت 6104-3378-1234-5678 مبلغ 1,250,000").suggestedTitle, "");
+  assert.equal(read("خرید از کارت 0000-0000-0000-5678 مبلغ 1,250,000").suggestedTitle, "");
 });
 
 test("reads an amount the SMS names with no word the parser knows", () => {
@@ -90,37 +95,39 @@ test("text that never mentions money is not an SMS, numbers or not", () => {
 
 const OLD_SMS = "برداشت 1,250,000 در 2020/01/15 ساعت 14:23 مانده 3,400,000";
 
-test("an SMS the bank dated on an earlier day keeps that day", () => {
-  const result = intakeSms(OLD_SMS, "IRT", []);
+test("an SMS the bank dated on an earlier day keeps that day", async () => {
+  const result = await intakeSms(OLD_SMS, "IRT", []);
   assert.equal(result.status, "old");
   assert.ok(result.status === "old");
   assert.equal(dayKey(new Date(result.tx.at)), "2020-01-15");
 });
 
-test("an old SMS already saved is a duplicate, not offered again", () => {
-  const first = intakeSms(OLD_SMS, "IRT", []);
+test("an old SMS already saved is a duplicate, not offered again", async () => {
+  const first = await intakeSms(OLD_SMS, "IRT", []);
   assert.ok(first.status === "old");
-  assert.equal(intakeSms(OLD_SMS, "IRT", [first.tx]).status, "duplicate");
+  assert.equal((await intakeSms(OLD_SMS, "IRT", [first.tx])).status, "duplicate");
 });
 
-test("an SMS with no date at all is taken as new", () => {
-  const result = intakeSms("برداشت: 1,250,000\nمانده: 3,400,000", "IRT", []);
+test("an SMS with no date at all is taken as new", async () => {
+  const result = await intakeSms("برداشت: 1,250,000\nمانده: 3,400,000", "IRT", []);
   assert.equal(result.status, "ready");
 });
 
-test("the same undated SMS read twice is a duplicate", () => {
+test("the same undated SMS read twice is a duplicate", async () => {
   const sms = "بانک ملت\nبرداشت: 1,250,000\nمانده: 3,400,000";
-  const first = intakeSms(sms, "IRT", []);
+  const first = await intakeSms(sms, "IRT", []);
   assert.equal(first.status, "ready");
   assert.ok(first.status === "ready");
-  assert.equal(intakeSms(sms, "IRT", [first.tx]).status, "duplicate");
+  assert.equal((await intakeSms(sms, "IRT", [first.tx])).status, "duplicate");
 });
 
-test("rials are converted to tomans, balance included", () => {
-  const result = intakeSms("برداشت 1,250,000 ریال مانده 3,400,000", "IRT", []);
+test("retains rial values even with a toman display preference", async () => {
+  const result = await intakeSms("برداشت 1,250,000 ریال مانده 3,400,000", "IRT", []);
   assert.ok(result.status === "ready");
-  assert.equal(result.tx.amount, 125_000);
-  assert.equal(result.tx.balance, 340_000);
+  assert.equal(result.tx.originalCurrency, "IRR");
+  assert.equal(result.tx.balanceCurrency, "IRR");
+  assert.equal(result.tx.amount, 1_250_000);
+  assert.equal(result.tx.balance, 3_400_000);
 });
 
 test("detects balance-only inventory SMS and multi-line balance", () => {
@@ -128,86 +135,163 @@ test("detects balance-only inventory SMS and multi-line balance", () => {
   assert.equal(parsed.bank, "بانک سامان");
   assert.equal(parsed.balance, 45_000_000);
   assert.equal(parsed.amount, 0);
+  assert.equal(parsed.balanceOnly, true);
 });
 
-test("deduplicates duplicate banks by keeping the last inventory and sums across distinct banks", () => {
-  const multiSms = [
+test("a batch retains each detected balance for separate confirmation", async () => {
+  const messages = [
     "بانک ملت\nبرداشت: 1,000,000 ریال\nمانده: 20,000,000 ریال",
     "بانک سامان\nواریز: 5,000,000 ریال\nموجودی: 35,000,000 ریال",
     "بانک ملت\nبرداشت: 2,000,000 ریال\nمانده: 18,000,000 ریال",
-  ].join("\n\n");
-
-  const batch = parseBankSmsBatch(multiSms);
-  assert.equal(batch.length, 3);
-
-  const preview = detectSmsInventoryPreview(multiSms, "IRT");
-  // 2 distinct banks (Mellat & Saman), Mellat keeps its last inventory (1,800,000 IRT) + Saman (3,500,000 IRT)
-  assert.equal(preview.rawCount, 3);
-  assert.equal(preview.items.length, 2);
-  assert.equal(preview.totalInventory, 1_800_000 + 3_500_000);
-
-  const summary = computeBankInventories([
-    {
-      id: "1",
-      kind: "expense",
-      amount: 100_000,
-      at: 1_000,
-      title: "بانک ملت",
-      note: "",
-      category: "other",
-      bank: "بانک ملت",
-      balance: 2_000_000,
-    },
-    {
-      id: "2",
-      kind: "income",
-      amount: 500_000,
-      at: 2_000,
-      title: "بانک سامان",
-      note: "",
-      category: "salary",
-      bank: "سامان",
-      balance: 3_500_000,
-    },
-    {
-      id: "3",
-      kind: "expense",
-      amount: 200_000,
-      at: 3_000,
-      title: "ملت",
-      note: "",
-      category: "other",
-      bank: "ملت",
-      balance: 1_800_000,
-    },
-  ]);
-
-  assert.equal(summary.count, 2);
-  assert.equal(summary.items[0].balance, 1_800_000);
-  assert.equal(summary.items[1].balance, 3_500_000);
-  assert.equal(summary.total, 5_300_000);
+  ];
+  const multiSms = [...messages, messages[0]].join("\r\n\r\n");
+  assert.equal(parseBankSmsBatch(multiSms).length, 4);
+  assert.equal(detectSmsInventoryPreview(multiSms, "IRT").rawCount, 4);
+  const result = await intakeSms(multiSms, "IRT", []);
+  assert.ok(result.status === "ready");
+  assert.equal(result.extra?.length, 2);
 });
 
 test("reads an online payment receipt with a Persian month name", () => {
-  const parsed = read(`خرید اینترنتی
-مبلغ :۶٬۹۰۰٬۰۰۰ ریال
+  const parsed = read(`بانک سامان
+خرید اینترنتی
+مبلغ :۶٬۹۰۱٬۲۳۴ ریال
 زمان : یکشنبه، ۳ آبان ۱۴۰۵ ۱۴:۳۹
-شرکت پرداخت : پرداخت الکترونیک سامان
-شماره پایانه : ۱۳۸۵۷۶۷۵
-پرداخت از کارت : ‎۶۲۱۹  ۸۶۱۹  ۲۸۸۶  ۰۹۹۷
-شماره پیگیری : ۰۳۷۵۵۸
-شماره مرجع : ۲۲۵۲۲۴۸۴۰۸۷۳`);
+شرکت پرداخت : پرداخت فروشگاه آزمایشی
+شماره پایانه : ۰۰۰۰۰۱۲۳
+پرداخت از کارت : ‎۰۰۰۰  ۰۰۰۰  ۰۰۰۰  ۱۲۳۴
+شماره پیگیری : ۰۰۰۱۰۰
+شماره مرجع : ۰۰۰۰۰۰۰۰۰۲۰۰`);
 
   assert.equal(parsed.kind, "expense");
-  assert.equal(parsed.amount, 6_900_000);
-  assert.equal(parsed.inRial, true);
+  assert.equal(parsed.amount, 6_901_234);
+  assert.equal(parsed.currency, "IRR");
   assert.equal(parsed.dateStated, true);
   assert.equal(dayKey(new Date(parsed.at ?? 0)), "2026-10-25");
   assert.equal(new Date(parsed.at ?? 0).getHours(), 14);
   assert.equal(new Date(parsed.at ?? 0).getMinutes(), 39);
-  assert.equal(parsed.account, "0997");
-  assert.equal(parsed.suggestedTitle, "پرداخت الکترونیک سامان");
+  assert.equal(parsed.account, "1234");
+  assert.equal(parsed.suggestedTitle, "پرداخت فروشگاه آزمایشی");
   assert.equal(parsed.category, "shopping");
   assert.match(parsed.bank, /سامان/);
 });
 
+
+test("maps Persian and Arabic variants, spaces and decimals without rounding", () => {
+  const parsed = read("بانك ملت\rواريز\t١ ٢٣٤ تومان\rمانده ۹۰٫۹۹ USD");
+  assert.equal(parsed.kind, "income");
+  assert.equal(parsed.currency, "IRT");
+  assert.equal(parsed.amount, 1234);
+  assert.equal(parsed.balanceCurrency, "USD");
+  assert.equal(parsed.balance, 90.99);
+  assert.equal(parsed.bank, "بانک ملت");
+});
+
+test("recognizes explicitly internal transfers and keeps external transfers as a debit", () => {
+  assert.equal(read("انتقال بین حساب‌های خود 200,000 ریال").kind, "transfer");
+  assert.equal(read("بانک ملت\nانتقال از حساب ****1234 مبلغ 200,000 ریال").kind, "expense");
+  assert.equal(read("انتقال از حساب ****1234 مبلغ 200,000 ریال").account, "1234");
+});
+
+test("handles refunds and reversals that identify the credited amount", () => {
+  assert.equal(read("Test Bank\nRefund $14.99, balance $42.11").kind, "income");
+  const reversal = read("استرداد ۱۰۱ تومان");
+  assert.equal(reversal.kind, "income");
+  assert.equal(reversal.currency, "IRT");
+  assert.equal(reversal.balance, null);
+});
+
+test("can parse a zero or negative reported balance", () => {
+  assert.equal(read("موجودی 0 ریال").balance, 0);
+  assert.equal(read("برداشت 50 EUR\nمانده -5.20 EUR").balance, -5.20);
+});
+
+test("leaves missing currency and transaction direction for confirmation", async () => {
+  const result = await intakeSms("مبلغ 240000", "EUR", []);
+  assert.ok(result.status === "ready");
+  assert.equal(result.review.missingCurrency, true);
+  assert.equal(result.review.missingKind, true);
+  assert.equal(result.review.missingDate, true);
+  assert.equal(result.review.missingTime, true);
+  assert.equal(result.tx.bank, "");
+  assert.equal(result.tx.balance, null);
+  assert.equal(result.tx.smsAt, undefined);
+});
+
+test("rejects malformed or non-financial SMS and does not convert account references into amounts", () => {
+  assert.equal(parseBankSms("رمز یکبارمصرف 123456 مبلغ 1,250,000 ریال"), null);
+  assert.equal(parseBankSms("Verification code 118999 for your USD payment"), null);
+  assert.equal(parseBankSms("انسداد حساب در ساعت 07:10"), null);
+  assert.equal(parseBankSms("خرید از کارت 0000-0000-0000-1234 پیگیری: ABC1234"), null);
+  assert.equal(parseBankSms("برداشت 1,23 ریال"), null);
+  assert.equal(parseBankSms("واریز\nشماره پیگیری 123456789123"), null);
+  const partial = read("برداشت نامشخص\nمانده 2,000 ریال");
+  assert.equal(partial.balanceOnly, false);
+  assert.equal(partial.ambiguousAmount, true);
+});
+
+test("does not assign impossible calendar dates or clock times", () => {
+  const parsed = read("برداشت ۵۰۰ ریال 2026/02/30 28:61");
+  assert.equal(parsed.at, null);
+  assert.equal(parsed.timeStated, false);
+  assert.equal(parsed.dateStated, false);
+  assert.equal(read("واریز 500 ریال 1404/12/31").dateStated, false);
+  const knownDate = read("برداشت 500 ریال 2026-02-28");
+  assert.equal(knownDate.dateStated, true);
+  assert.equal(knownDate.timeStated, false);
+});
+
+test("requires amount confirmation when two candidates have equal evidence", async () => {
+  const result = await intakeSms("مبلغ 400 ریال مبلغ 700 ریال", "IRT", []);
+  assert.ok(result.status === "ready");
+  assert.equal(result.review.ambiguousAmount, true);
+});
+
+test("exact fingerprints survive serialization, preference changes, and transaction edits", async () => {
+  const original = "بانك ملت\r\nبرداشت: ۱٬۲۵۰٬۰۰۰ ريال\nحساب: ****۱۲۳۴";
+  const equivalent = "بانک ملت\nبرداشت: 1,250,000 ریال\nحساب: ****1234";
+  const first = await intakeSms(original, "IRR", []);
+  assert.ok(first.status === "ready");
+  const restored = JSON.parse(JSON.stringify([{ ...first.tx, title: "Sample", at: Date.now() }]));
+  assert.equal((await intakeSms(equivalent, "USD", restored)).status, "duplicate");
+  assert.equal(first.tx.smsAccountSuffix, "1234");
+  assert.equal(first.tx.accountId, undefined);
+  assert.match(first.tx.smsFingerprint ?? "", /^[a-f0-9]{64}$/);
+});
+
+test("offers a legacy lookalike or same-amount repeat for review", async () => {
+  const firstMessage = "بانک ملت\nبرداشت: 50001 ریال\nحساب 1234\n2026/05/07 10:30\nپیگیری: AA100";
+  const first = await intakeSms(firstMessage, "IRT", []);
+  assert.ok(first.status === "old");
+  const repeat = await intakeSms(firstMessage.replace("AA100", "AA200"), "EUR", [first.tx]);
+  assert.ok(repeat.status === "old");
+  assert.equal(repeat.review.potentialDuplicate, true);
+  const legacy = { ...first.tx, smsFingerprint: undefined, source: "legacy" as const, amount: 5000.1, originalCurrency: "IRT" as const };
+  const legacyReview = await intakeSms(firstMessage, "USD", [legacy]);
+  assert.ok(legacyReview.status === "old");
+  assert.equal(legacyReview.review.potentialDuplicate, true);
+  const otherAccount = await intakeSms(firstMessage.replace("1234", "3456"), "IRT", [first.tx]);
+  assert.ok(otherAccount.status === "old");
+  assert.equal(otherAccount.review.potentialDuplicate, false);
+});
+
+test("reads a twelve-hour clock and preserves stated seconds", () => {
+  const parsed = read("Debited USD 12.75 on 2026/02/28 at 3:21:17 PM");
+  assert.equal(parsed.clock, "15:21");
+  assert.equal(new Date(parsed.at ?? 0).getSeconds(), 17);
+});
+
+test("blank lines between transaction, date and balance do not split one SMS", () => {
+  const entries = parseBankSmsBatch("پرداخت 100 ریال\n\n2026/03/01 10:11\n\nمانده 200 ریال");
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].parsed.amount, 100);
+  assert.equal(entries[0].parsed.balance, 200);
+  assert.equal(entries[0].parsed.dateStated, true);
+});
+
+test("reads a single dot thousands group with explicit Iranian units", () => {
+  const parsed = read("برداشت ۱.۲۵۰ ریال مانده ۴.۳۰۰");
+  assert.equal(parsed.amount, 1250);
+  assert.equal(parsed.balance, 4300);
+  assert.equal(read("واریز ۱.۲ تومان").amount, 1.2);
+});
