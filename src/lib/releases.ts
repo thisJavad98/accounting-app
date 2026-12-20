@@ -15,6 +15,25 @@ export type ReleaseNote = {
 /** Newest production release first. Add a new entry whenever production ships user-facing changes. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: "2026-12-21-balance-total",
+    date: { fa: "۳۰ آذر ۱۴۰۵", en: "21 December 2026" },
+    title: { fa: "جمع مانده حساب‌ها", en: "Account balances total" },
+    items: [
+      {
+        fa: "جمع آخرین مانده‌ها برابر مجموع همهٔ مانده‌های همین فهرست است.",
+        en: "The latest balances total is the sum of every balance in this list.",
+      },
+      {
+        fa: "ماندهٔ بدون حساب هم در این جمع می‌آید.",
+        en: "A balance without an account is included in that total.",
+      },
+      {
+        fa: "اگر چند مانده برای یک حساب ثبت شده باشد، فقط آخرین ماندهٔ همان حساب جمع زده می‌شود.",
+        en: "If one account has several balances, only the latest balance for that account is added.",
+      },
+    ],
+  },
+  {
     id: "2026-12-21-balance-delete",
     date: { fa: "۳۰ آذر ۱۴۰۵", en: "21 December 2026" },
     title: { fa: "حذف مانده حساب", en: "Deleting an account balance" },

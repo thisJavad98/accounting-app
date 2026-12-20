@@ -14,7 +14,7 @@ test("receipt import requires review, saves after confirm, and rejects duplicate
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
   await page.addInitScript(() => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-21-balance-delete");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-21-balance-total");
   });
   await page.goto("/app");
 
@@ -49,7 +49,7 @@ test("Persian receipt review shows extracted fields before save", async ({ conte
   await context.addCookies([{ name: "dk_lang", value: "fa", url: baseURL! }]);
   await page.addInitScript(() => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-21-balance-delete");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-21-balance-total");
   });
   await page.goto("/app");
 
@@ -78,7 +78,7 @@ test("failed receipts are not saved", async ({ context, page, baseURL }) => {
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
   await page.addInitScript(() => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-21-balance-delete");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-21-balance-total");
   });
   await page.goto("/app");
   await openReceipt(page);

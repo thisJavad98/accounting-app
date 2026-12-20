@@ -327,6 +327,6 @@ test("older reports cannot replace a newer snapshot and unassigned observations 
   assert.equal(summary.items.length, 3);
   assert.equal(summary.items.find((item) => item.accountId === "0010")?.balance, 300);
   assert.equal(summary.items.find((item) => item.accountId === "0011")?.balance, 400);
-  assert.equal(summary.totals.get("IRR"), BigInt(700));
+  assert.equal(summary.totals.get("IRR"), BigInt(1500));
   assert.deepEqual(summarizeTransactions(transactions, "IRR"), []);
 });

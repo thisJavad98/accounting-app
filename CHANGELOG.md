@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased · Account balances total
+
+- Make the latest bank balances total equal the sum of every balance shown in that list, including balances without an account.
+- Keep only the latest balance of the same account in that sum, so an older observation is not counted twice.
+
 ## Unreleased · Reported balance deletion
 
 - Remove a reported account balance from the balances list and from the total, including older hidden observations for that same account.

@@ -76,15 +76,14 @@ function isNewerObservation(candidate: Transaction, current: Transaction) {
   return candidate.id > current.id;
 }
 
-/** Keep the latest observation per identified account, falling back to one unresolved observation per bank. */
+/** Keep the latest observation per account row, then sum every listed balance. */
 export function computeBankInventories(
   transactions: readonly Transaction[],
   display: Currency = "IRT",
   accounts: readonly Account[] = [],
   irrPerUsd?: number | null,
 ): BankInventorySummary {
-  const latest = new Map<string, { item: BankInventoryItem; group: string; identified: boolean; source: Transaction }>();
-  const knownGroups = new Set<string>();
+  const latest = new Map<string, { item: BankInventoryItem; source: Transaction }>();
   const matchingAccounts = matchingAccountIds(accounts);
 
   for (const tx of transactions) {
@@ -104,14 +103,10 @@ export function computeBankInventories(
     const accountId = tx.accountId ?? (!tx.smsImportMethod ? matchingAccounts.get(sign) : undefined);
     const key = reportedBalanceKey(tx, accounts, matchingAccounts);
     if (!key) continue;
-    const identified = !!(accountId || (!tx.smsImportMethod && sign));
-    if (identified) knownGroups.add(group);
     const at = observationTime(tx);
     const previous = latest.get(key);
     if (previous && !isNewerObservation(tx, previous.source)) continue;
     latest.set(key, {
-      group,
-      identified,
       source: tx,
       item: {
         id: tx.id,
@@ -129,8 +124,7 @@ export function computeBankInventories(
   }
 
   const totals = new Map<Currency, bigint>();
-  for (const { group, item, identified } of latest.values()) {
-    if (!identified && (!item.bank || knownGroups.has(group) || item.bankKey.startsWith("unassigned:"))) continue;
+  for (const { item } of latest.values()) {
     totals.set(item.currency, (totals.get(item.currency) ?? BigInt(0)) + item.balanceMinor);
   }
 

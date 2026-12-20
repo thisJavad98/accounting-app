@@ -101,7 +101,7 @@ describe("exact financial reporting", () => {
     assert.equal(projectedReduction(BigInt(303), 50), BigInt(152));
   });
 
-  it("keeps latest reported balances per identified account without adding unresolved bank or foreign balances", () => {
+  it("sums every listed latest balance, including unresolved and unidentified rows", () => {
     const history: Transaction[] = [
       { ...spend, id: "a1", bank: "بانک نمونه", accountId: "account-a", originalCurrency: "IRR", balance: 1111 },
       { ...spend, id: "duplicate-a", bank: "نمونه", accountId: "account-a", originalCurrency: "IRR", balance: 3333, at: spend.at + 60_000, smsAt: spend.at - 1 },
@@ -112,6 +112,10 @@ describe("exact financial reporting", () => {
     ];
     const summary = computeBankInventories(history, "IRT");
     assert.equal(summary.items.length, 5);
-    assert.deepEqual([...summary.totals], [["IRT", BigInt(3116)], ["EUR", BigInt(902)]]);
+    assert.equal(summary.items.some((item) => item.id === "duplicate-a"), false);
+    assert.deepEqual([...summary.totals], [["IRT", BigInt(20876)], ["EUR", BigInt(902)]]);
+    const listed = new Map<string, bigint>();
+    for (const item of summary.items) listed.set(item.currency, (listed.get(item.currency) ?? BigInt(0)) + item.balanceMinor);
+    assert.deepEqual([...summary.totals], [...listed]);
   });
 });

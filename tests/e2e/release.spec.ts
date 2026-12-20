@@ -7,7 +7,7 @@ test("release notes open after onboarding and the update button is available", a
 
   const notes = page.getByRole("dialog", { name: "دخل به‌روز شد" });
   await expect(notes).toBeVisible();
-  await expect(notes.getByText("با حذف مانده، آن حساب از فهرست مانده‌ها برداشته می‌شود.", { exact: false })).toBeVisible();
+  await expect(notes.getByText("جمع آخرین مانده‌ها برابر مجموع همهٔ مانده‌های همین فهرست است.", { exact: false })).toBeVisible();
   await expect(notes.getByRole("button", { name: "به‌روزرسانی برنامه" })).toBeVisible();
   await notes.getByRole("button", { name: "متوجه شدم", exact: true }).click();
   await expect(notes).toBeHidden();
