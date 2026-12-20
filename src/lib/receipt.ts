@@ -214,6 +214,10 @@ async function canvasJpeg(bitmap: ImageBitmap, quality: number): Promise<Blob> {
 }
 
 export async function convertReceiptImage(file: File): Promise<Blob> {
+  const type = file.type.toLowerCase();
+  const supported = type === "image/jpeg" || type === "image/png" || type === "image/webp";
+  if (supported && file.size > 0 && file.size <= MAX_UPLOAD_BYTES) return file;
+
   const bitmap = await createImageBitmap(file);
   try {
     let quality = 0.88;
