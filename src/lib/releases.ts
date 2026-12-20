@@ -15,6 +15,25 @@ export type ReleaseNote = {
 /** Newest production release first. Add a new entry whenever production ships user-facing changes. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: "2026-12-21-balances-nav",
+    date: { fa: "۳۰ آذر ۱۴۰۵", en: "21 December 2026" },
+    title: { fa: "مانده حساب و دکمه افزودن", en: "Account balances and the add button" },
+    items: [
+      {
+        fa: "مانده حساب را می‌توانید دستی اضافه، ویرایش یا حذف کنید. این کار تراکنش‌ها را تغییر نمی‌دهد.",
+        en: "You can add, edit, or delete a reported balance yourself. Transactions stay the same.",
+      },
+      {
+        fa: "توضیح مانده‌ها کنار عنوان آخرین مانده‌ها آمده است.",
+        en: "The note about reported balances sits next to the latest balances heading.",
+      },
+      {
+        fa: "دکمه افزودن وسط نوار پایین قرار گرفته است.",
+        en: "The add button now sits in the middle of the bottom bar.",
+      },
+    ],
+  },
+  {
     id: "2026-12-20-receipt-currency",
     date: { fa: "۲۹ آذر ۱۴۰۵", en: "20 December 2026" },
     title: { fa: "رسید، واحد پول و به‌روزرسانی", en: "Receipts, currency, and updates" },

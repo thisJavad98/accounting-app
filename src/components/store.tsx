@@ -5,9 +5,9 @@ import { browser } from "react-dom";
 import { usePathname } from "next/navigation";
 import type { RestoreData } from "@/lib/database";
 import {
-  classifyExpenses, clearLedger, deleteRecord, getDatabase, isRecordError, mergeRestore,
-  readDatabase, saveAccount as writeAccount, saveRecords, updateHolding, updatePreferences,
-  type DatabaseSnapshot, type RestoreResult,
+  classifyExpenses, clearLedger, clearReportedBalance, deleteRecord, getDatabase, isRecordError, mergeRestore,
+  readDatabase, saveAccount as writeAccount, saveRecords, saveReportedBalance, updateHolding, updatePreferences,
+  type DatabaseSnapshot, type ReportedBalanceInput, type RestoreResult,
 } from "@/lib/database";
 import { dayKey, todayKey, type DayKey } from "@/lib/dates";
 import { dictionaries, type Dictionary } from "@/lib/i18n";
@@ -51,6 +51,7 @@ export type Sheet =
   | { type: "paste" }
   | { type: "calendar" }
   | { type: "tx"; id: string | null; kind?: TxKind; category?: CategoryId; draft?: TxSheetDraft }
+  | { type: "balance"; id: string | null }
   | ({ type: "confirm"; old?: boolean; extra?: PreparedSms[] } & PreparedSms)
   | ({ type: "confirm-receipt"; old?: boolean } & PreparedReceipt)
   | null;
@@ -100,6 +101,8 @@ type StoreValue = {
   dismissToast: () => void;
   saveTransaction: (tx: Transaction, account?: Account) => Promise<boolean>;
   deleteTransaction: (id: string, expectedVersion?: number | null) => Promise<boolean>;
+  saveBalance: (input: ReportedBalanceInput, account?: Account) => Promise<boolean>;
+  deleteBalance: (id: string, expectedVersion?: number | null) => Promise<boolean>;
   toggleUnnecessary: (ids: string[], unnecessary?: boolean) => Promise<boolean>;
   saveAccount: (account: Account) => Promise<boolean>;
   saveHolding: (holding: PortfolioHolding) => Promise<boolean>;
@@ -243,6 +246,39 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
     return true;
   }, [fa, notify, runMutation, t.toast]);
+
+  const saveBalance = useCallback(async (input: ReportedBalanceInput, account?: Account) => (
+    !!await runMutation((db) => saveReportedBalance(db, input, account))
+  ), [runMutation]);
+
+  const deleteBalance = useCallback(async (id: string, expectedVersion?: number | null) => {
+    const cleared = await runMutation((db) => clearReportedBalance(db, id, expectedVersion));
+    if (!cleared?.value) return false;
+    const { previous, removed } = cleared.value;
+    setToast({
+      id: ++toastId.current,
+      message: t.toast.deleted,
+      tone: "neutral",
+      actionLabel: fa ? "بازگردانی" : "Undo",
+      action: () => {
+        void runMutation(async (db) => {
+          if (removed) await saveRecords(db, [previous], undefined, "undo");
+          else {
+            await saveReportedBalance(db, {
+              id: previous.id,
+              balance: previous.balance ?? 0,
+              balanceCurrency: previous.balanceCurrency ?? previous.originalCurrency ?? settings.currency,
+              at: previous.at,
+              accountId: previous.accountId,
+              bank: previous.bank,
+              title: previous.title,
+            });
+          }
+        }).then((saved) => { if (saved) notify(t.toast.saved); });
+      },
+    });
+    return true;
+  }, [fa, notify, runMutation, settings.currency, t.toast.deleted, t.toast.saved]);
 
   const receiveSms = useCallback(async (raw: string, method: SmsImportMethod = "paste") => {
     if (smsBusy.current || !raw || raw.length > MAX_SMS_LENGTH) return false;
@@ -425,7 +461,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       t, settings, transactions, selectedDay, sheet, toast, categoryReturn, setSelectedDay, notify, dismissToast,
       accounts, holdings: snapshot?.holdings ?? EMPTY,
       migration: snapshot?.migration ?? null,
-      openSheet: setSheet, closeSheet, saveTransaction, deleteTransaction, receiveSms, confirmSms, receiveReceipt, confirmReceipt,
+      openSheet: setSheet, closeSheet, saveTransaction, deleteTransaction, saveBalance, deleteBalance, receiveSms, confirmSms, receiveReceipt, confirmReceipt,
       rejectSms: () => {
         setSheet(advanceSms);
         notify(t.confirmSms.rejected);
@@ -505,7 +541,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, [accounts,
     t, settings, transactions, selectedDay, sheet, toast, categoryReturn, snapshot, notify, dismissToast,
-    closeSheet, saveTransaction, deleteTransaction, receiveSms, confirmSms, receiveReceipt, confirmReceipt, runMutation,
+    closeSheet, saveTransaction, deleteTransaction, saveBalance, deleteBalance, receiveSms, confirmSms, receiveReceipt, confirmReceipt, runMutation,
   ]);
 
   if (failure && !ready) {

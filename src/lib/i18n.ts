@@ -73,7 +73,7 @@ const fa = {
     goToday: "برو به امروز",
   },
   inventory: {
-    title: "موجودی حساب‌های بانکی شما...(از پیامک)",
+    title: "موجودی حساب‌های بانکی",
     subtitle:
       "در صورت تکرار پیامک یک بانک، فقط آخرین موجودی آن بانک نمایش و جمع زده می‌شود",
     totalLabel: "جمع آخرین موجودی بانک‌ها",
@@ -88,10 +88,17 @@ const fa = {
     previewLabel: (n: string) => `موجودی شناسایی‌شده (${n} بانک)`,
     duplicateUpdated: "بانک تکراری نادیده گرفته شد؛ آخرین موجودی لحاظر شد",
     emptyHint:
-      "هنوز پیامکی با موجودی ثبت نشده. پیامک‌های بانک را بچسبانید تا آخرین موجودی هر بانک ذخیره و جمع شود.",
+      "هنوز مانده‌ای ثبت نشده. مانده را دستی اضافه کنید یا پیامک بانک را بچسبانید.",
     noBalanceFound: "در این متن موجودی بانکی (مانده / موجودی) پیدا نشد.",
     savedToast: (n: string) => `موجودی ${n} بانک ذخیره شد`,
     unknownBank: "حساب بانکی",
+    addBalance: "افزودن مانده",
+    editBalance: "ویرایش مانده",
+    latestHint: "مانده‌ها مربوط به زمان‌های ثبت‌شده هستند. حساب‌های نامشخص ممکن است در جمع نیامده باشند.",
+    latestHintLabel: "توضیح مانده‌ها",
+    balanceHint: "این تغییر فقط مانده را عوض می‌کند و تراکنش‌ها را تغییر نمی‌دهد.",
+    invalidBalance: "مانده معتبر و واحد آن را وارد کنید.",
+    accountRequired: "برای ثبت این مانده، حساب را انتخاب کنید یا حساب تازه‌ای بسازید.",
   },
   month: {
     spent: "خرج این ماه",
@@ -681,7 +688,7 @@ const en: Dictionary = {
     goToday: "Go to today",
   },
   inventory: {
-    title: "Bank inventory (from SMS)",
+    title: "Bank account balances",
     subtitle:
       "If a bank appears multiple times, only its last inventory is shown and summed",
     totalLabel: "Total latest bank inventory",
@@ -696,10 +703,17 @@ const en: Dictionary = {
     previewLabel: (n) => `Detected inventory (${n} banks)`,
     duplicateUpdated: "Duplicate bank detected — keeping last inventory",
     emptyHint:
-      "No bank SMS inventory saved yet. Paste your bank SMS messages to save and sum the latest inventory per bank.",
+      "No balances saved yet. Add a balance yourself or paste a bank SMS.",
     noBalanceFound: "No bank balance/inventory found in this SMS text.",
     savedToast: (n) => `Saved inventory for ${n} banks`,
     unknownBank: "Bank account",
+    addBalance: "Add balance",
+    editBalance: "Edit balance",
+    latestHint: "The times below apply to the reported balances. Unidentified accounts may be excluded from the total.",
+    latestHintLabel: "About reported balances",
+    balanceHint: "This change updates only the balance. Transactions stay the same.",
+    invalidBalance: "Enter a valid balance and choose its currency.",
+    accountRequired: "Choose an account or create one to save this balance.",
   },
   month: {
     spent: "Spent this month",

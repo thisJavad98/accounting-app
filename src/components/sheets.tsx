@@ -3,6 +3,7 @@
 import { AnimatePresence } from "motion/react";
 import { usePathname } from "next/navigation";
 import { AddChooser } from "./add-chooser";
+import { BalanceSheet } from "./balance-sheet";
 import { CalendarSheet } from "./calendar-sheet";
 import { ConfirmReceiptSheet } from "./confirm-receipt-sheet";
 import { ConfirmSmsSheet } from "./confirm-sms-sheet";
@@ -42,6 +43,7 @@ export function Sheets() {
           draft={sheet.draft}
         />
       )}
+      {sheet?.type === "balance" && <BalanceSheet key={`balance-${sheet.id ?? "new"}`} id={sheet.id} />}
     </AnimatePresence>
   );
 }

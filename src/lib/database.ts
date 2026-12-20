@@ -2,7 +2,7 @@ import { isKnownCategory, parseFavoriteCategories } from "./categories";
 import { clearMigratedCookies, legacyCookies, prepareLegacy, type MigrationIssue } from "./legacy-data";
 import { DEFAULT_SETTINGS, ledgerTotals, RecordError, validateAccount, validateHolding, validateRelationships, validateSettings, validateTransaction } from "./records";
 import type { PortfolioHolding } from "./portfolio";
-import type { Account, CategoryId, Settings, Transaction } from "./types";
+import type { Account, CategoryId, Currency, Settings, Transaction } from "./types";
 
 export const DB_NAME = "dakhl";
 export const DB_VERSION = 2;
@@ -264,6 +264,101 @@ export function saveRecords(db: IDBDatabase, records: Transaction[], attachedAcc
       saved.push(record);
     }
     return saved;
+  });
+}
+
+export type ReportedBalanceInput = {
+  id?: string;
+  expectedVersion?: number;
+  balance: number;
+  balanceCurrency: Currency;
+  at: number;
+  accountId?: string;
+  bank?: string;
+  title?: string;
+};
+
+function nextUpdatedAt(previous?: Transaction) {
+  return Math.max(Date.now(), (previous?.updatedAt ?? 0) + 1);
+}
+
+/** Saves a reported balance without changing income, expense, or transfer amounts. */
+export function saveReportedBalance(db: IDBDatabase, input: ReportedBalanceInput, attachedAccount?: Account) {
+  return run(db, ["transactions", "accounts", "metadata"], "readwrite", async (tx) => {
+    const store = tx.objectStore("transactions");
+    const accountStore = tx.objectStore("accounts");
+    const [settings, accountRows] = await Promise.all([meta<Settings>(tx, "settings"), all<Account>(tx, "accounts")]);
+    const accounts = new Map(accountRows.map((account) => [account.id, account]));
+    if (attachedAccount) {
+      const account = validateAccount(attachedAccount);
+      const old = accounts.get(account.id);
+      if (old && !sameRecord(old, account)) throw new RecordError("conflict");
+      accounts.set(account.id, account);
+      accountStore.put(account);
+    }
+    const previous: Transaction | undefined = input.id ? await result(store.get(input.id)) : undefined;
+    if (!previous && input.expectedVersion !== undefined) throw new RecordError("missing");
+    if (previous && input.expectedVersion !== undefined && previous.updatedAt !== input.expectedVersion) {
+      throw new RecordError("conflict");
+    }
+    const now = Date.now();
+    const accountId = previous && !previous.smsBalanceOnly ? previous.accountId : input.accountId;
+    const account = accountId ? accounts.get(accountId) : undefined;
+    const record = validateTransaction(previous && !previous.smsBalanceOnly ? {
+      ...previous,
+      balance: input.balance,
+      balanceCurrency: input.balanceCurrency,
+      balanceMinor: undefined,
+      updatedAt: nextUpdatedAt(previous),
+    } : {
+      ...(previous ?? {}),
+      id: previous?.id ?? input.id,
+      kind: "transfer",
+      amount: 0,
+      originalCurrency: input.balanceCurrency,
+      at: input.at,
+      title: (input.title ?? previous?.title ?? account?.name ?? "").trim(),
+      note: previous?.note ?? "",
+      category: previous?.category ?? "other",
+      bank: (input.bank ?? previous?.bank ?? account?.bank ?? "").trim(),
+      balance: input.balance,
+      balanceCurrency: input.balanceCurrency,
+      balanceMinor: undefined,
+      accountId,
+      source: previous?.source ?? "manual",
+      smsBalanceOnly: true,
+      createdAt: previous?.createdAt ?? now,
+      updatedAt: nextUpdatedAt(previous),
+    }, settings?.currency ?? DEFAULT_SETTINGS.currency);
+    if (!record.id) throw new RecordError("invalid");
+    validateRelationships(record, settings ?? DEFAULT_SETTINGS, accounts);
+    await result(store.put(record));
+    return record;
+  });
+}
+
+/** Removes only the reported balance. A spending or income record stays in the ledger. */
+export function clearReportedBalance(db: IDBDatabase, id: string, expectedVersion?: number | null) {
+  return run(db, ["transactions"], "readwrite", async (tx) => {
+    const store = tx.objectStore("transactions");
+    const previous: Transaction | undefined = await result(store.get(id));
+    if (!previous || previous.balance === null) throw new RecordError("missing");
+    if (expectedVersion !== undefined && (previous.updatedAt ?? null) !== expectedVersion) {
+      throw new RecordError("conflict");
+    }
+    if (previous.smsBalanceOnly) {
+      store.delete(id);
+      return { previous, removed: true as const };
+    }
+    const record = validateTransaction({
+      ...previous,
+      balance: null,
+      balanceMinor: undefined,
+      balanceCurrency: undefined,
+      updatedAt: nextUpdatedAt(previous),
+    });
+    await result(store.put(record));
+    return { previous, removed: false as const };
   });
 }
 

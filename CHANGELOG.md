@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased · Reported balances and bottom navigation
+
+- Add, edit, and delete a reported account balance without changing income, expense, or transfer amounts.
+- Move the note about reported balances into a tooltip next to the latest balances heading.
+- Place the add button in the middle of the bottom navigation.
+
 ## Unreleased · Release notes and currency display
 
 - Show a full-screen list of user-facing changes after each production update.

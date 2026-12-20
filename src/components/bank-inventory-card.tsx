@@ -1,7 +1,7 @@
 "use client";
 
-import { Bank, Check, ClipboardText, Plus, X } from "@phosphor-icons/react";
-import { useMemo, useState } from "react";
+import { Bank, Check, ClipboardText, Info, Plus, X } from "@phosphor-icons/react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { dayKey, formatDayLong, formatTime } from "@/lib/dates";
 import { recordedAccountMovement } from "@/lib/finance";
 import { MAX_SMS_LENGTH } from "@/lib/sms-parser";
@@ -14,14 +14,33 @@ import { useStore } from "./store";
 import { inputClass, primaryButton, secondaryButton } from "./ui";
 
 export function BankInventoryCard() {
-  const { t, settings, transactions, accounts, openSheet, setSelectedDay, receiveSms } = useStore();
+  const { t, settings, transactions, accounts, openSheet, receiveSms } = useStore();
   const locale = settings.locale;
   const currency = settings.currency;
+  const hintId = useId();
+  const hintRef = useRef<HTMLDivElement>(null);
 
   const [isAdding, setIsAdding] = useState(false);
   const [rawSms, setRawSms] = useState("");
   const [error, setError] = useState("");
   const [movementOpen, setMovementOpen] = useState(false);
+  const [hintOpen, setHintOpen] = useState(false);
+
+  useEffect(() => {
+    if (!hintOpen) return;
+    const close = (event: PointerEvent) => {
+      if (!hintRef.current?.contains(event.target as Node)) setHintOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setHintOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [hintOpen]);
 
   const { irrPerUsd } = useLivePrices(currency);
   const summary = useMemo(() => computeBankInventories(transactions, currency, accounts, irrPerUsd), [transactions, currency, accounts, irrPerUsd]);
@@ -85,41 +104,66 @@ export function BankInventoryCard() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setIsAdding((prev) => !prev);
-            setRawSms("");
-            setError("");
-          }}
-          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-brand px-3 text-xs font-bold text-on-brand transition-transform active:scale-95"
-        >
-          {isAdding ? (
-            <>
-              <X size={13} weight="bold" aria-hidden />
-              {t.inventory.closeSmsAction}
-            </>
-          ) : (
-            <>
-              <Plus size={13} weight="bold" aria-hidden />
-              {t.inventory.addSmsAction}
-            </>
-          )}
-        </button>
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <button
+            type="button"
+            onClick={() => openSheet({ type: "balance", id: null })}
+            className="inline-flex h-8 items-center gap-1 rounded-full bg-brand px-3 text-xs font-bold text-on-brand transition-transform active:scale-95"
+          >
+            <Plus size={13} weight="bold" aria-hidden />
+            {t.inventory.addBalance}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsAdding((prev) => !prev);
+              setRawSms("");
+              setError("");
+            }}
+            className="inline-flex h-8 items-center gap-1 rounded-full bg-page px-3 text-xs font-bold text-muted transition-transform active:scale-95"
+          >
+            {isAdding ? (
+              <>
+                <X size={13} weight="bold" aria-hidden />
+                {t.inventory.closeSmsAction}
+              </>
+            ) : (
+              t.inventory.addSmsAction
+            )}
+          </button>
+        </div>
       </div>
 
       {summary.count > 0 ? (
         <div className="flex flex-col gap-1 rounded-xl bg-page/70 px-3.5 py-2.5">
-          <span className="text-[11px] font-semibold text-muted">
-            {locale === "fa" ? "آخرین مانده‌های اعلام‌شدهٔ بانک" : "Latest reported bank balances"}
-          </span>
+          <div ref={hintRef} className="relative flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-muted">
+              {locale === "fa" ? "آخرین مانده‌های اعلام‌شدهٔ بانک" : "Latest reported bank balances"}
+            </span>
+            <button
+              type="button"
+              aria-label={t.inventory.latestHintLabel}
+              aria-expanded={hintOpen}
+              aria-controls={hintId}
+              onClick={() => setHintOpen((open) => !open)}
+              className="inline-flex size-6 items-center justify-center rounded-full text-muted transition-colors hover:bg-page hover:text-ink"
+            >
+              <Info size={14} weight="bold" aria-hidden />
+            </button>
+            {hintOpen && (
+              <p
+                id={hintId}
+                role="tooltip"
+                className="absolute start-0 top-full z-10 mt-1 w-[min(18rem,calc(100vw-4rem))] rounded-xl bg-ink px-3 py-2 text-xs leading-relaxed text-bg shadow-lg"
+              >
+                {t.inventory.latestHint}
+              </p>
+            )}
+          </div>
           {[...summary.totals].map(([unit, amount]) => (
             <Money key={unit} currency={unit} value={amount} className="text-2xl font-black tracking-tight text-brand-ink"
               unitClassName="text-xs font-semibold text-muted" />
           ))}
-          <p className="text-xs text-muted">
-            {locale === "fa" ? "مانده‌ها مربوط به زمان‌های ثبت‌شده هستند. حساب‌های نامشخص ممکن است در جمع نیامده باشند." : "The times below apply to the reported balances. Unidentified accounts may be excluded from the total."}
-          </p>
         </div>
       ) : !isAdding && (
         <p className="rounded-xl bg-page/60 px-3.5 py-2.5 text-xs leading-relaxed text-muted">{t.inventory.emptyHint}</p>
@@ -199,10 +243,7 @@ export function BankInventoryCard() {
               <li key={item.bankKey}>
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedDay(dKey);
-                    openSheet({ type: "tx", id: item.id });
-                  }}
+                  onClick={() => openSheet({ type: "balance", id: item.id })}
                   className="flex w-full items-center justify-between gap-3 py-2.5 text-start transition-opacity active:opacity-70"
                 >
                   <div className="flex min-w-0 flex-col gap-0.5">

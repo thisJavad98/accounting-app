@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { deflateSync } from "fflate";
 import {
-  classifyExpenses, deleteRecord, mergeRestore, migrateLegacy, openDatabase, readDatabase,
-  readMigrationRecovery, saveRecords,
+  classifyExpenses, clearReportedBalance, deleteRecord, mergeRestore, migrateLegacy, openDatabase, readDatabase,
+  readMigrationRecovery, saveRecords, saveReportedBalance,
 } from "./database";
 import { ledgerTotals } from "./records";
 import type { Transaction } from "./types";
@@ -211,4 +211,62 @@ it("commits one concurrent SMS confirmation and preserves the fingerprint on bac
     db.close();
     restored.close();
   }
+});
+
+describe("reported balances", () => {
+  it("adds, updates, and deletes a balance without changing a spending record", async () => {
+    const db = await freshDb();
+    await migrateLegacy(db, "");
+    await saveRecords(db, [sample("spend-1", { amount: 12.5, originalCurrency: "USD", accountId: undefined })], undefined, "add");
+    const created = await saveReportedBalance(db, {
+      id: "balance-1",
+      balance: 44005,
+      balanceCurrency: "IRR",
+      at: Date.UTC(2026, 2, 21, 12),
+      title: "Balance",
+      bank: "Test Bank",
+    });
+    assert.equal(created.smsBalanceOnly, true);
+    assert.equal(created.amount, 0);
+    const spend = (await readDatabase(db)).transactions.find((tx) => tx.id === "spend-1");
+    assert.equal(spend?.amount, 12.5);
+    assert.equal(spend?.balance, null);
+
+    await saveRecords(db, [{
+      ...spend!,
+      balance: 1000,
+      balanceCurrency: "IRR",
+      amount: 12.5,
+      originalCurrency: "USD",
+    }]);
+    const withBalance = (await readDatabase(db)).transactions.find((tx) => tx.id === "spend-1")!;
+    assert.equal(withBalance.balance, null);
+
+    const attached = await saveReportedBalance(db, {
+      id: "spend-1",
+      expectedVersion: withBalance.updatedAt,
+      balance: 2500,
+      balanceCurrency: "USD",
+      at: withBalance.at,
+    });
+    assert.equal(attached.amount, 12.5);
+    assert.equal(attached.kind, "expense");
+    assert.equal(attached.title, "Synthetic lunch");
+    assert.equal(attached.balance, 2500);
+
+    const cleared = await clearReportedBalance(db, "spend-1", attached.updatedAt);
+    assert.equal(cleared.removed, false);
+    const kept = (await readDatabase(db)).transactions.find((tx) => tx.id === "spend-1")!;
+    assert.equal(kept.amount, 12.5);
+    assert.equal(kept.balance, null);
+    assert.equal((await readDatabase(db)).transactions.some((tx) => tx.id === "balance-1"), true);
+
+    const removed = await clearReportedBalance(db, "balance-1", created.updatedAt);
+    assert.equal(removed.removed, true);
+    const remaining = (await readDatabase(db)).transactions;
+    assert.equal(remaining.length, 1);
+    assert.equal(remaining[0].id, "spend-1");
+    assert.equal(remaining[0].amount, 12.5);
+    db.close();
+  });
 });

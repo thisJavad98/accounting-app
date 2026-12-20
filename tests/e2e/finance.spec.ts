@@ -8,7 +8,7 @@ test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-20-receipt-currency");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-21-balances-nav");
   });
 });
 
