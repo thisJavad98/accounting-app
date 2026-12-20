@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { formatDateInput, formatTimeInput, formatTimeText, parseDateInput, parseLocalTimestamp } from "./date-input";
-import { addDays } from "./dates";
+import { addDays, formatMarketStamp } from "./dates";
 import { moneyToMinor, summarizeTransactions } from "./finance";
 import { parseAmountInput } from "./format";
 import { dictionaries } from "./i18n";
@@ -74,7 +74,8 @@ test("filtering and amount sorting do not treat balance reports or foreign money
 });
 
 test("amount input validates sign, grouping, precision, and safe integer boundaries", () => {
-  assert.equal(parseAmountInput("۱۲٬۳۴۵٫۱", "IRT"), 12345.1);
+  assert.equal(parseAmountInput("۱۲٬۳۴۵٫۱", "IRT"), null);
+  assert.equal(parseAmountInput("۱۲٬۳۴۵", "IRT"), 12345);
   assert.equal(moneyToMinor(parseAmountInput("١٢٫٣٤", "USD")!, "USD"), 1234);
   assert.equal(parseAmountInput("0.10", "USD"), 0.1);
   assert.equal(parseAmountInput("3.0", "IRR"), 3);
@@ -95,4 +96,7 @@ test("Jalali dates round-trip and Gregorian dates reject calendar overflows", ()
   assert.equal(formatTimeInput(parseLocalTimestamp("۱۴۰۴/۰۱/۰۱", "١٣:٠٧", "fa")!), "13:07");
   assert.equal(formatTimeText("13:07", "fa"), "۱۳:۰۷");
   assert.equal(formatTimeText("۱۳:۰۷", "en"), "13:07");
+  assert.match(formatMarketStamp("2026-11-23T11:28:18Z", "fa"), /[۰-۹]/);
+  assert.doesNotMatch(formatMarketStamp("2026-11-23 11:28:18", "fa"), /[0-9]/);
+  assert.match(formatMarketStamp("2026-11-23 11:28:18", "en"), /2026/);
 });

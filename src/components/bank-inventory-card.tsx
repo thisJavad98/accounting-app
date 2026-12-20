@@ -5,8 +5,9 @@ import { useMemo, useState } from "react";
 import { dayKey, formatDayLong, formatTime } from "@/lib/dates";
 import { recordedAccountMovement } from "@/lib/finance";
 import { MAX_SMS_LENGTH } from "@/lib/sms-parser";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, localizeDigits } from "@/lib/format";
 import { computeBankInventories, detectSmsInventoryPreview } from "@/lib/inventory";
+import { useLivePrices } from "@/lib/use-live-prices";
 
 import { Money } from "./money";
 import { useStore } from "./store";
@@ -22,13 +23,14 @@ export function BankInventoryCard() {
   const [error, setError] = useState("");
   const [movementOpen, setMovementOpen] = useState(false);
 
-  const summary = useMemo(() => computeBankInventories(transactions, currency, accounts), [transactions, currency, accounts]);
-  const preview = useMemo(() => detectSmsInventoryPreview(rawSms, currency), [rawSms, currency]);
+  const { irrPerUsd } = useLivePrices(currency);
+  const summary = useMemo(() => computeBankInventories(transactions, currency, accounts, irrPerUsd), [transactions, currency, accounts, irrPerUsd]);
+  const preview = useMemo(() => detectSmsInventoryPreview(rawSms, currency, irrPerUsd), [rawSms, currency, irrPerUsd]);
   const accountNames = useMemo(() => new Map(accounts.map((account) => [account.id, account.name])), [accounts]);
   const movement = useMemo(() => movementOpen ? accounts.map((account) => ({
     account,
-    net: recordedAccountMovement(transactions, account.id, currency),
-  })).filter((entry) => entry.net.size > 0) : [], [movementOpen, accounts, transactions, currency]);
+    net: recordedAccountMovement(transactions, account.id, currency, irrPerUsd),
+  })).filter((entry) => entry.net.size > 0) : [], [movementOpen, accounts, transactions, currency, irrPerUsd]);
 
   async function pasteFromClipboard() {
     setError("");
@@ -42,7 +44,10 @@ export function BankInventoryCard() {
         setError(t.smartSms.tooLong);
         return;
       }
-      setRawSms((prev) => (prev.trim() ? `${prev.trim()}\n\n${text.trim()}` : text.trim()));
+      setRawSms((prev) => {
+        const next = localizeDigits(text.trim(), locale);
+        return prev.trim() ? `${prev.trim()}\n\n${next}` : next;
+      });
     } catch {
       setError(t.sms.clipboardDenied);
     }
@@ -125,7 +130,7 @@ export function BankInventoryCard() {
           <textarea
             value={rawSms}
             onChange={(e) => {
-              setRawSms(e.target.value);
+              setRawSms(localizeDigits(e.target.value, locale));
               setError("");
             }}
             maxLength={MAX_SMS_LENGTH}
@@ -147,7 +152,7 @@ export function BankInventoryCard() {
                 {preview.items.map((item) => (
                   <li key={item.bankKey} className="flex items-center justify-between gap-2 py-1.5 text-xs">
                     <span className="truncate font-semibold">
-                      {item.bank || item.title || t.inventory.unknownBank}
+                      {localizeDigits(item.bank || item.title || t.inventory.unknownBank, locale)}
                     </span>
                     {item.currency ? (
                       <Money value={item.balance} currency={item.currency} className="font-bold text-brand-ink"
@@ -209,7 +214,7 @@ export function BankInventoryCard() {
                     </div>
                     <span className="text-xs text-muted tabular-nums">
                       {formatDayLong(dKey, locale)} · {formatTime(item.at, locale)}
-                      {!!item.accountSuffix && <> · <bdi>{item.accountSuffix}</bdi></>}
+                      {!!item.accountSuffix && <> · <bdi>{localizeDigits(item.accountSuffix, locale)}</bdi></>}
                     </span>
                   </div>
                   <Money
@@ -235,7 +240,7 @@ export function BankInventoryCard() {
           {movement.length > 0 && (
             <ul className="mt-2 space-y-1">
               {movement.map(({ account, net }) => <li key={account.id} className="flex flex-wrap justify-between gap-2 text-xs">
-                <span>{account.name}</span>
+                <span>{localizeDigits(account.name, locale)}</span>
                 <span className="flex flex-wrap gap-2">
                   {[...net].map(([unit, amount]) => <Money key={unit} currency={unit} value={amount} className="font-bold" />)}
                 </span>

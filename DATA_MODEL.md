@@ -79,9 +79,11 @@ Stored under metadata key `settings`:
 ## Currency rules
 
 - 10 IRR = 1 IRT, converted through integer minor units.
-- Totals are grouped by report currency. Mixed currencies are not added into one number without a valid conversion.
-- Changing the display currency reformats Iranian amounts. It does not rewrite historical `amount` or `originalCurrency`.
-- Missing or stale market quotes leave foreign or asset valuations unavailable instead of inventing a rate.
+- Settings currency is the unit shown across the app. Rial and toman convert at 10 to 1. Dollar conversion uses the current dollar price in rial.
+- Rial and toman display and accept whole units. Dollar keeps two decimal places.
+- Changing the display currency does not rewrite historical `amount` or `originalCurrency`.
+- Euro is kept only for older stored records. It is not offered in settings.
+- Missing or stale market quotes leave dollar conversion and asset valuations unavailable instead of inventing a rate.
 
 ## Legacy cookie mapping
 

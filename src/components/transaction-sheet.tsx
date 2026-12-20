@@ -6,7 +6,7 @@ import { useId, useMemo, useState } from "react";
 import { formatDateInput, formatTimeInput, parseDateInput, parseLocalTimestamp } from "@/lib/date-input";
 import { dayKey, formatDayLong, formatTime, fromDayKey, todayKey } from "@/lib/dates";
 import { moneyToMinor, transactionCurrency } from "@/lib/finance";
-import { formatMoney, newId, parseAmountInput } from "@/lib/format";
+import { formatMoney, formatMoneyInput, isIntegerCurrency, localizeDigits, newId, parseAmountInput } from "@/lib/format";
 import { navigateWithRouter } from "@/lib/offline";
 import { normalizeSearchText, TRANSACTION_CURRENCIES } from "@/lib/transaction-query";
 import type { Account, CategoryId, Currency, Transaction, TxKind } from "@/lib/types";
@@ -60,10 +60,10 @@ function SmsDetails({ tx }: { tx: Transaction }) {
   const balanceCurrency = tx.balanceCurrency ?? currency;
   const identifier = tx.smsAccountSuffix || accounts.find((account) => account.id === tx.accountId)?.identifier;
   const fields = [
-    { label: t.form.bank, value: tx.bank },
+    { label: t.form.bank, value: localizeDigits(tx.bank, locale) },
     { label: t.form.when, value: recordedAt === undefined ? "" : `${formatDayLong(dayKey(new Date(recordedAt)), locale)}  ${formatTime(recordedAt, locale)}` },
     { label: t.form.balance, value: tx.balance === null ? "" : `${formatMoney(tx.balance, locale, balanceCurrency)} ${t.currencies[balanceCurrency]}` },
-    { label: t.form.account, value: identifier ? `**${identifier.slice(-4)}` : "" },
+    { label: t.form.account, value: identifier ? `**${localizeDigits(identifier.slice(-4), locale)}` : "" },
   ].filter((field) => field.value);
 
   if (!fields.length) return null;
@@ -123,8 +123,8 @@ export function TransactionSheet({
       ? formatMoney(existing.amount, locale, currency)
       : "";
   });
-  const [title, setTitle] = useState(draft?.title ?? existing?.title ?? "");
-  const [note, setNote] = useState(draft?.note ?? existing?.note ?? "");
+  const [title, setTitle] = useState(() => localizeDigits(draft?.title ?? existing?.title ?? "", locale));
+  const [note, setNote] = useState(() => localizeDigits(draft?.note ?? existing?.note ?? "", locale));
   const [category, setCategory] = useState<CategoryId>(
     draft ? defaultCategory : (existing?.category ?? defaultCategory),
   );
@@ -132,8 +132,8 @@ export function TransactionSheet({
     draft?.unnecessary ?? !!existing?.unnecessary,
   );
   const [accountId, setAccountId] = useState(draft?.accountId ?? existing?.accountId ?? "");
-  const [accountName, setAccountName] = useState(draft?.accountName ?? "");
-  const [bank, setBank] = useState(draft?.bank ?? existing?.bank ?? "");
+  const [accountName, setAccountName] = useState(() => localizeDigits(draft?.accountName ?? "", locale));
+  const [bank, setBank] = useState(() => localizeDigits(draft?.bank ?? existing?.bank ?? "", locale));
   const [fromAccount, setFromAccount] = useState(
     () =>
       draft?.fromAccount ??
@@ -151,7 +151,7 @@ export function TransactionSheet({
 
   const knownAccounts = useMemo(() => {
     const seen = new Set(accounts.flatMap((account) => [normalizeSearchText(account.name), normalizeSearchText(account.id)]));
-    const result = accounts.map(({ id, name }) => ({ id, label: name }));
+    const result = accounts.map(({ id, name }) => ({ id, label: localizeDigits(name, locale) }));
     const limit = result.length + 6;
     for (const tx of recentTransactions) {
       for (const name of [tx.fromAccount, tx.toAccount, tx.bank]) {
@@ -160,12 +160,12 @@ export function TransactionSheet({
         const key = normalizeSearchText(label);
         if (seen.has(key)) continue;
         seen.add(key);
-        result.push({ id: label, label });
+        result.push({ id: label, label: localizeDigits(label, locale) });
       }
       if (result.length >= limit) break;
     }
     return result;
-  }, [accounts, recentTransactions]);
+  }, [accounts, locale, recentTransactions]);
 
   function openCreateCategory() {
     beginCategoryReturn({
@@ -321,12 +321,12 @@ export function TransactionSheet({
               <label htmlFor={`${ids}-amount`} className="text-sm font-semibold">{t.form.amount}</label>
               <input
                 id={`${ids}-amount`}
-                inputMode={currency === "IRR" ? "numeric" : "decimal"}
+                inputMode={isIntegerCurrency(currency) ? "numeric" : "decimal"}
                 autoComplete="off"
                 data-autofocus={!existing ? "" : undefined}
                 value={amountText}
                 onChange={(event) => {
-                  setAmountText(event.target.value);
+                  setAmountText(formatMoneyInput(event.target.value, locale, currency));
                   setErrors((current) => ({ ...current, amount: false }));
                 }}
                 onBlur={() => {
@@ -348,7 +348,7 @@ export function TransactionSheet({
                   setErrors((current) => ({ ...current, amount: false, accountCurrency: false }));
                 }}
               >
-                {TRANSACTION_CURRENCIES.map((value) => <option value={value} key={value}>{t.currencies[value]}</option>)}
+                {[...TRANSACTION_CURRENCIES, ...((TRANSACTION_CURRENCIES as readonly Currency[]).includes(currency) ? [] : [currency])].map((value) => <option value={value} key={value}>{t.currencies[value]}</option>)}
               </FieldSelect>
             </label>
           </div>
@@ -406,7 +406,7 @@ export function TransactionSheet({
                 aria-describedby={errors.accountCurrency ? `${ids}-account-error` : undefined}
               >
                 <option value="">{words.noAccount}</option>
-                {accounts.map((account) => <option value={account.id} key={account.id}>{account.name} · {t.currencies[account.currency]}</option>)}
+                {accounts.map((account) => <option value={account.id} key={account.id}>{localizeDigits(account.name, locale)} · {t.currencies[account.currency]}</option>)}
                 {existing?.accountId && !accounts.some((account) => account.id === existing.accountId) && (
                   <option value={existing.accountId}>{existing.bank || existing.accountId}</option>
                 )}
@@ -417,7 +417,7 @@ export function TransactionSheet({
               <>
                 <label className="flex flex-col gap-2 text-sm font-semibold">
                   {words.accountName}
-                  <input value={accountName} maxLength={40} dir="auto" onChange={(event) => setAccountName(event.target.value)} aria-invalid={!!errors.accountName} aria-describedby={errors.accountName ? `${ids}-account-name-error` : undefined} className={inputClass} />
+                  <input value={accountName} maxLength={40} dir="auto" onChange={(event) => setAccountName(localizeDigits(event.target.value, locale))} aria-invalid={!!errors.accountName} aria-describedby={errors.accountName ? `${ids}-account-name-error` : undefined} className={inputClass} />
                 </label>
                 {errors.accountName && <p id={`${ids}-account-name-error`} className="text-sm font-medium text-danger">{words.accountNameError}</p>}
               </>
@@ -425,7 +425,7 @@ export function TransactionSheet({
             {(accountId === NEW_ACCOUNT || draft?.bank) && (
               <label className="flex flex-col gap-2 text-sm font-semibold">
                 {words.bank}
-                <input value={bank} maxLength={60} dir="auto" onChange={(event) => setBank(event.target.value)} className={inputClass} />
+                <input value={bank} maxLength={60} dir="auto" onChange={(event) => setBank(localizeDigits(event.target.value, locale))} className={inputClass} />
               </label>
             )}
           </div>
@@ -443,7 +443,7 @@ export function TransactionSheet({
             maxLength={60}
             dir="auto"
             onChange={(event) => {
-              setTitle(event.target.value);
+              setTitle(localizeDigits(event.target.value, locale));
               setErrors((e) => ({ ...e, title: false }));
             }}
             aria-invalid={!!errors.title}
@@ -466,13 +466,13 @@ export function TransactionSheet({
                   key={item.title}
                   type="button"
                   onClick={() => {
-                    setTitle(item.title);
+                    setTitle(localizeDigits(item.title, locale));
                     setCategory(item.category);
                     setErrors((e) => ({ ...e, title: false }));
                   }}
-                  className={chipClass(title.trim() === item.title)}
+                  className={chipClass(title.trim() === localizeDigits(item.title, locale))}
                 >
-                  {item.title}
+                  {localizeDigits(item.title, locale)}
                 </button>
               ))}
             </div>
@@ -489,7 +489,7 @@ export function TransactionSheet({
             rows={2}
             maxLength={160}
             dir="auto"
-            onChange={(event) => setNote(event.target.value)}
+            onChange={(event) => setNote(localizeDigits(event.target.value, locale))}
             aria-describedby={`${ids}-note-help`}
             className={`${inputClass} resize-none leading-relaxed`}
           />

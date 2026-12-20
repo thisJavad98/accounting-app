@@ -45,7 +45,7 @@ test("exported backup restores the same synthetic totals after a merge", async (
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: /Add manually/ }).click();
   const editor = page.getByRole("dialog", { name: "Log a payment" });
-  await editor.getByLabel("Amount", { exact: true }).fill("42.5");
+  await editor.getByLabel("Amount", { exact: true }).fill("42");
   await editor.getByLabel("Title", { exact: true }).fill("Synthetic backup row");
   await editor.getByRole("button", { name: "Save", exact: true }).click();
   await expect(editor).toHaveCount(0);

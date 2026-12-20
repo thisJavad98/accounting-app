@@ -51,8 +51,10 @@ test("edits date, account, money and classification and refreshes transaction fi
   await expect(edit.getByLabel("Time", { exact: true })).toHaveValue("13:07");
   await expect(edit.getByRole("combobox", { name: "Account", exact: true })).toHaveValue(/^acct_/);
   await expect(edit.getByRole("radio", { name: "Unnecessary" })).toBeChecked();
-  await edit.getByRole("combobox", { name: "Currency", exact: true }).selectOption("EUR");
+  await edit.getByRole("combobox", { name: "Currency", exact: true }).selectOption("IRT");
   await edit.getByLabel("Amount", { exact: true }).fill("14.67");
+  await expect(edit.getByLabel("Amount", { exact: true })).toHaveValue("14");
+  await edit.getByLabel("Amount", { exact: true }).fill("14670");
   await edit.getByRole("button", { name: "Save", exact: true }).click();
   await expect(edit.getByText("The transaction and account currencies must be compatible.")).toBeVisible();
   await edit.getByRole("combobox", { name: "Account", exact: true }).selectOption("");
@@ -62,8 +64,8 @@ test("edits date, account, money and classification and refreshes transaction fi
   await expect(count).toHaveText("0 transactions");
 
   await page.getByRole("button", { name: "Clear all", exact: true }).click();
-  await expect(row).toContainText("14.67");
-  await expect(row).toContainText("EUR");
+  await expect(row).toContainText("14,670");
+  await expect(row).toContainText("Toman");
   await row.click();
   await edit.getByRole("button", { name: "Delete", exact: true }).click();
   await edit.getByRole("button", { name: "Delete it?", exact: true }).click();
@@ -71,7 +73,7 @@ test("edits date, account, money and classification and refreshes transaction fi
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(count).toHaveText("1 transactions");
   await page.reload();
-  await expect(row).toContainText("14.67");
+  await expect(row).toContainText("14,670");
 });
 
 test("bottom sheet traps keyboard focus and returns it to its trigger", async ({ page }) => {

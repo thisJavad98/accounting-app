@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { dayKey, monthDays } from "./dates";
-import { formatMinorMoney, formatMoneyInput, jalaliToGregorian, parseAmount, parseMoney, toLatinDigits } from "./format";
+import { formatMinorMoney, formatMoneyInput, jalaliToGregorian, localizeDigits, parseAmount, parseMoney, toLatinDigits } from "./format";
 import { convertMoney, moneyToMinor, recordedAccountMovement, summarizeTransactions } from "./finance";
 import { computeBankInventories } from "./inventory";
 import { monthlyAverage, projectedReduction, transactionsInDays } from "./monthly-finance";
@@ -32,13 +32,19 @@ describe("exact financial reporting", () => {
     assert.equal(convertMoney(1100.1, "IRT", "IRR"), 11001);
     assert.equal(convertMoney(2, "USD", "EUR"), null);
     assert.equal(convertMoney(2, "USD", "IRT"), null);
-    assert.equal(parseMoney("۱٬۱۰۰٫۱", "IRT"), 1100.1);
+    assert.equal(parseMoney("۱٬۱۰۰٫۱", "IRT"), 0);
+    assert.equal(parseMoney("۱٬۱۰۰", "IRT"), 1100);
+    assert.equal(formatMinorMoney(BigInt(2511), "en", "IRT"), "251");
     assert.equal(parseMoney("١٢٫٣٤", "EUR"), 12.34);
     assert.equal(parseMoney("90071992547409.91", "EUR"), 0);
     assert.equal(parseMoney(formatMoneyInput("-10", "en", "IRT"), "IRT"), 0);
-    assert.equal(parseMoney(formatMoneyInput("1.11", "en", "IRT"), "IRT"), 0);
+    assert.equal(formatMoneyInput("1.11", "en", "IRT"), "1");
+    assert.equal(formatMoneyInput("1250000", "en", "IRR"), "1,250,000");
+    assert.equal(parseMoney("1.11", "IRT"), 0);
     assert.equal(parseAmount("-35"), 0);
     assert.equal(toLatinDigits("۱۲٣٤"), "1234");
+    assert.equal(localizeDigits("1.1.0", "fa"), "۱.۱.۰");
+    assert.equal(localizeDigits("۱۲۳۴", "en"), "1234");
     assert.equal(formatMinorMoney(BigInt("900719925474099199"), "en", "USD"), "9,007,199,254,740,991.99");
     assert.equal(formatMinorMoney(BigInt(-1), "en", "USD"), "-0.01");
   });
@@ -65,6 +71,10 @@ describe("exact financial reporting", () => {
     assert.equal(toman.expenses, 200.2);
     assert.equal(toman.count, 2);
     assert.equal(recordedAccountMovement(history, "test-usd", "IRT").get("USD"), BigInt(-4921));
+    const converted = summarizeTransactions(history, "USD", "IRT", 1000);
+    assert.equal(converted.length, 1);
+    assert.equal(converted[0].currency, "USD");
+    assert.equal(converted[0].expenses, 2.3);
 
     const before = summarizeTransactions(history, "IRT")[0];
     const after = summarizeTransactions(history.map((tx) => ({ ...tx, unnecessary: false })), "IRT")[0];

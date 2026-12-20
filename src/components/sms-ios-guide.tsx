@@ -2,7 +2,8 @@
 
 import { AppleLogo, CaretLeft, CaretRight, Check, ClipboardText, DownloadSimple, Flask, Lightning } from "@phosphor-icons/react";
 import { useState } from "react";
-import { formatNumber } from "@/lib/format";
+import { formatDateTime } from "@/lib/dates";
+import { formatNumber, localizeDigits } from "@/lib/format";
 import { CONNECTION_SAMPLE, newerShortcut, officialShortcut, readShortcutStatus, SHORTCUT_VERSION,
   shortcutOpensHomeScreen, SMS_IMPORT_PATH, subscribeShortcutStatus, testSmsConnection, writeShortcutStatus } from "@/lib/sms/connection";
 import { useEffect } from "react";
@@ -20,18 +21,16 @@ export function ShortcutSettingsStatus() {
   const status = useShortcutStatus();
   const { t, settings } = useStore();
   const guide = t.smsGuide;
-  const last = status.lastImport
-    ? new Intl.DateTimeFormat(settings.locale === "fa" ? "fa-IR" : "en", { dateStyle: "medium", timeStyle: "short" }).format(status.lastImport)
-    : guide.unset;
+  const last = status.lastImport ? formatDateTime(status.lastImport, settings.locale) : guide.unset;
   const { link, version } = officialShortcut;
 
   return (
     <div className="grid gap-3">
       <dl className="grid gap-2 text-xs">
         {[
-          [guide.blueprintVersion, SHORTCUT_VERSION],
-          [guide.savedVersion, status.version ?? guide.unset],
-          [guide.latestVersion, version ?? guide.unset],
+          [guide.blueprintVersion, localizeDigits(SHORTCUT_VERSION, settings.locale)],
+          [guide.savedVersion, status.version ? localizeDigits(status.version, settings.locale) : guide.unset],
+          [guide.latestVersion, version ? localizeDigits(version, settings.locale) : guide.unset],
           [guide.testStatus, status.test ? guide.results[status.test] : guide.unset],
           [guide.lastImport, last],
         ].map(([label, value]) => (
@@ -102,7 +101,7 @@ export function SmsIosGuide() {
             <button type="button" disabled className={primaryButton}><DownloadSimple size={20} aria-hidden />{g.get}</button>
           )}
           {version && (status.version === version
-            ? <p className="flex items-center gap-2 text-muted"><Check size={18} aria-hidden />{g.savedVersion} <bdi>{version}</bdi></p>
+            ? <p className="flex items-center gap-2 text-muted"><Check size={18} aria-hidden />{g.savedVersion} <bdi>{localizeDigits(version, settings.locale)}</bdi></p>
             : <button type="button" className={secondaryButton} onClick={() => writeShortcutStatus({ version })}>{g.selfReported}</button>)}
         </>}
         {stage === 1 && <>
@@ -114,8 +113,13 @@ export function SmsIosGuide() {
               </li>
             ))}
           </ol>
-          <ol className="grid list-decimal gap-2 ps-5">
-            {g.automation.map((step) => <li key={step}>{step}</li>)}
+          <ol className="grid gap-2">
+            {g.automation.map((step, index) => (
+              <li key={step} className="flex gap-2">
+                <span className="shrink-0 font-semibold tabular-nums">{formatNumber(index + 1, settings.locale)}.</span>
+                <span>{step}</span>
+              </li>
+            ))}
           </ol>
           <details className="rounded-xl bg-surface p-3">
             <summary className="cursor-pointer font-semibold">{g.versions}</summary>
@@ -126,7 +130,7 @@ export function SmsIosGuide() {
         {stage === 2 && <>
           <p>{g.testBody}</p>
           <p className="text-muted">{g.testHandoff}</p>
-          <pre className="whitespace-pre-wrap rounded-xl bg-surface p-3 text-start font-sans text-xs" dir="rtl">{CONNECTION_SAMPLE}</pre>
+          <pre className="whitespace-pre-wrap rounded-xl bg-surface p-3 text-start font-sans text-xs" dir="rtl">{localizeDigits(CONNECTION_SAMPLE, settings.locale)}</pre>
           {status.test && <p role="status" className="rounded-xl bg-brand-soft p-3 font-semibold text-brand-ink">{g.results[status.test]}</p>}
           <button type="button" className={primaryButton} onClick={() => writeShortcutStatus({ test: testSmsConnection(CONNECTION_SAMPLE) })}>{g.testRun}</button>
           <button type="button" className={secondaryButton} onClick={copySample}><ClipboardText size={18} aria-hidden />{g.testClipboard}</button>

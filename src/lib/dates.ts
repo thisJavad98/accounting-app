@@ -1,4 +1,4 @@
-import { jalaliToGregorian } from "./format";
+import { jalaliToGregorian, localizeDigits, toLatinDigits } from "./format";
 import type { Locale } from "./types";
 
 /** Day keys are local Gregorian `YYYY-MM-DD` strings, independent of display calendar. */
@@ -19,7 +19,7 @@ function formatter(locale: string, options: Intl.DateTimeFormatOptions) {
   return f;
 }
 
-const displayLocale = (locale: Locale) => (locale === "fa" ? "fa-IR-u-ca-persian" : "en-US");
+const displayLocale = (locale: Locale) => (locale === "fa" ? "fa-IR-u-ca-persian-nu-arabext" : "en-US");
 
 export function dayKey(date: Date): DayKey {
   const y = date.getFullYear();
@@ -130,4 +130,22 @@ export function formatTime(at: number, locale: Locale) {
     minute: "2-digit",
     hourCycle: "h23",
   }).format(new Date(at));
+}
+
+export function formatDateTime(at: number, locale: Locale) {
+  return formatter(locale === "fa" ? "fa-IR-u-ca-persian-nu-arabext" : "en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    hourCycle: "h23",
+  }).format(new Date(at));
+}
+
+/** Formats market update stamps such as ISO strings or `YYYY-MM-DD HH:MM:SS`. */
+export function formatMarketStamp(value: string, locale: Locale) {
+  const latin = toLatinDigits(value).trim();
+  const local = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(latin);
+  const at = local
+    ? new Date(+local[1], +local[2] - 1, +local[3], +local[4], +local[5], +(local[6] ?? 0)).getTime()
+    : Date.parse(latin);
+  return Number.isFinite(at) ? formatDateTime(at, locale) : localizeDigits(value, locale);
 }

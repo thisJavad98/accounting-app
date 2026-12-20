@@ -394,7 +394,7 @@ const fa = {
     ],
     currency: "واحد پول",
     currencyHelper:
-      "واحد نمایش عوض می‌شود، اما مبلغ و ارز اصلی هر تراکنش حفظ می‌شود. ریال و تومان فقط با تبدیل دقیق ۱۰ به ۱ نمایش داده می‌شوند.",
+      "واحد انتخاب‌شده در همهٔ دخل اعمال می‌شود. ریال و تومان با نسبت ۱۰ به ۱ تبدیل می‌شوند و دلار با قیمت روز دلار. مبلغ اصلی هر تراکنش عوض نمی‌شود.",
     smsTitle: "اتصال پیامک بانک",
     smsAndroid:
       "اندروید: متن پیامک را کپی کنید و در دخل از مسیر «افزودن ← از پیامک بانک» بچسبانید. اگر دخل هنوز در فهرست اشتراک‌گذاری دیده می‌شود، از روش کپی و چسباندن استفاده کنید.",
@@ -988,7 +988,7 @@ const en: Dictionary = {
     ],
     currency: "Currency",
     currencyHelper:
-      "Changing the display unit does not rewrite stored amounts. Rial and toman convert only with the exact 10-to-1 ratio.",
+      "The selected unit applies across Dakhl. Rial and toman convert at 10 to 1, and dollar uses today's dollar price. Each transaction keeps its original amount.",
     smsTitle: "Connect bank SMS",
     smsAndroid:
       "Android: copy the message and paste it in Dakhl under Add → From bank SMS. Use this method if an older installation still lists Dakhl in the share menu.",

@@ -1,4 +1,4 @@
-import { isIranianCurrency, minorToMoney, moneyToMinor, reportCurrency } from "./finance";
+import { displayMinor, isIranianCurrency, minorToMoney, moneyToMinor } from "./finance";
 import type { LivePrices } from "./tgju";
 import type { Currency } from "./types";
 
@@ -97,19 +97,31 @@ export function valueHolding(
   prices: LivePrices | null,
   displayCurrency: Currency = "IRT",
   priceCurrency: Currency = isIranianCurrency(displayCurrency) ? displayCurrency : "IRT",
+  irrPerUsd?: number | null,
 ): HoldingValuation {
   const original = holding.currency ?? (isIranianCurrency(displayCurrency) ? displayCurrency : "IRT");
-  const currency = reportCurrency(original, displayCurrency);
-  const minor = holding.costBasisMinor ?? moneyToMinor(holding.costBasis, original);
-  if (minor === null) throw new RangeError("Invalid asset cost");
-  const costMinor = BigInt(minor);
+  const stored = holding.costBasisMinor ?? moneyToMinor(holding.costBasis, original);
+  if (stored === null) throw new RangeError("Invalid asset cost");
+  const converted = displayMinor(BigInt(stored), original, displayCurrency, irrPerUsd);
+  const currency = converted.currency;
+  const costMinor = converted.minor;
   const rate = holding.kind === "gold" ? prices?.gold18 : holding.kind === "usd" ? prices?.usd : prices?.usdt;
   const compatible = priceCurrency === currency || (isIranianCurrency(priceCurrency) && isIranianCurrency(currency));
-  const rateMinor = compatible && rate && rate > 0 ? moneyToMinor(rate, priceCurrency) : null;
-  const valueMinor = holding.kind === "cash" ? costMinor : rateMinor === null ? null : multiplyMinor(holding.quantity, rateMinor);
+  const roundedRate = rate && rate > 0 ? roundRate(rate, priceCurrency) : null;
+  const rateMinor = compatible && roundedRate !== null ? moneyToMinor(roundedRate, priceCurrency) : null;
+  const priced = holding.kind === "cash" || rateMinor === null ? null : multiplyMinor(holding.quantity, rateMinor);
+  const valueMinor = holding.kind === "cash"
+    ? costMinor
+    : priced === null ? null : displayMinor(priced, priceCurrency, currency, irrPerUsd).minor;
   const profitMinor = valueMinor === null ? null : valueMinor - costMinor;
   const profitPct = costMinor > 0 && profitMinor !== null ? (Number(profitMinor) / Number(costMinor)) * 100 : null;
   return { holding, currency, costMinor, valueMinor, profitMinor, profitPct };
+}
+
+function roundRate(rate: number, currency: Currency): number {
+  const digits = currency === "USD" || currency === "EUR" ? 2 : currency === "IRT" ? 1 : 0;
+  const scale = 10 ** digits;
+  return Math.round(rate * scale) / scale;
 }
 
 export function summarizePortfolio(
@@ -117,8 +129,9 @@ export function summarizePortfolio(
   prices: LivePrices | null,
   displayCurrency: Currency = "IRT",
   priceCurrency?: Currency,
+  irrPerUsd?: number | null,
 ): PortfolioSummary {
-  const valued = holdings.map((holding) => valueHolding(holding, prices, displayCurrency, priceCurrency));
+  const valued = holdings.map((holding) => valueHolding(holding, prices, displayCurrency, priceCurrency, irrPerUsd));
   const grouped = new Map<Currency, PortfolioCurrencyTotal>();
   for (const item of valued) {
     const group = grouped.get(item.currency) ?? {

@@ -16,7 +16,8 @@ import {
 import { categoryLabel } from "@/lib/categories";
 import { summarizeTransactions } from "@/lib/finance";
 import { availableReportCurrencies, monthlyAverage, scopedMonthDetails, transactionsInDays } from "@/lib/monthly-finance";
-import { formatMinorMoney, formatNumber } from "@/lib/format";
+import { formatMinorMoney, formatNumber, localizeDigits } from "@/lib/format";
+import { useLivePrices } from "@/lib/use-live-prices";
 import { navigateWithRouter } from "@/lib/offline";
 import type { Currency } from "@/lib/types";
 import { AppLink } from "./app-link";
@@ -53,10 +54,11 @@ export function MonthView() {
   const isCurrentMonth = sameMonth(selectedDay, today, locale);
 
   const inMonth = useMemo(() => transactionsInDays(transactions, days[0], days[days.length - 1]), [days, transactions]);
-  const units = useMemo(() => availableReportCurrencies(inMonth, settings.currency), [inMonth, settings.currency]);
+  const { irrPerUsd } = useLivePrices(settings.currency);
+  const units = useMemo(() => availableReportCurrencies(inMonth, settings.currency, irrPerUsd), [inMonth, settings.currency, irrPerUsd]);
   const unit = preferredUnit && units.includes(preferredUnit) ? preferredUnit : units[0];
-  const data = useMemo(() => scopedMonthDetails(inMonth, unit), [inMonth, unit]);
-  const summary = useMemo(() => summarizeTransactions(data.entries, unit)[0], [data.entries, unit]);
+  const data = useMemo(() => scopedMonthDetails(inMonth, unit, irrPerUsd), [inMonth, unit, irrPerUsd]);
+  const summary = useMemo(() => summarizeTransactions(data.entries, unit, "IRT", irrPerUsd)[0], [data.entries, unit, irrPerUsd]);
   const spent = summary?.minor.expenses ?? BigInt(0);
   const received = summary?.minor.income ?? BigInt(0);
   const net = summary?.minor.net ?? BigInt(0);
@@ -226,7 +228,7 @@ export function MonthView() {
                       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                         <div className="flex items-baseline justify-between gap-2">
                           <span className="truncate text-sm font-semibold">
-                            {categoryLabel(category, t.categories, settings.customCategories)}
+                            {localizeDigits(categoryLabel(category, t.categories, settings.customCategories), locale)}
                           </span>
                           <Money value={total} currency={unit} className="text-sm font-bold" unitClassName="text-[10px] text-muted" />
                         </div>
@@ -240,7 +242,7 @@ export function MonthView() {
                             transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
                           />
                           <span className="shrink-0 text-xs text-muted tabular-nums">
-                            {formatNumber(Math.round(share * 100), locale)}%
+                            {formatNumber(Math.round(share * 100), locale)}{locale === "fa" ? "٪" : "%"}
                           </span>
                         </div>
                       </div>
@@ -309,7 +311,7 @@ export function MonthView() {
                                 item.allUnnecessary ? "text-muted" : item.title ? "" : "text-brand-ink"
                               }`}
                             >
-                              {item.title || t.day.untitled}
+                              {item.title ? localizeDigits(item.title, locale) : t.day.untitled}
                             </span>
                             <span className="text-xs text-muted">{t.month.times(formatNumber(item.count, locale))}</span>
                           </div>

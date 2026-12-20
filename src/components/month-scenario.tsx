@@ -52,7 +52,7 @@ export function MonthScenario({ summary, children }: { summary?: CurrencySummary
             {fa ? "درصد هدف کاهش هزینه‌های غیرضروری" : "Target reduction in avoidable spending"}
             <FieldSelect className="w-auto!" value={cutPercent} onChange={(event) => setCutPercent(Number(event.target.value) as typeof cutPercent)}>
               {([25, 50, 75, 100] as const).map((percent) => (
-                <option key={percent} value={percent}>{formatNumber(percent, settings.locale)}%</option>
+                <option key={percent} value={percent}>{formatNumber(percent, settings.locale)}{settings.locale === "fa" ? "٪" : "%"}</option>
               ))}
             </FieldSelect>
           </label>

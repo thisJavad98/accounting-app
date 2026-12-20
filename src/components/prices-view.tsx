@@ -14,6 +14,7 @@ import { AppLink } from "./app-link";
 import { Money } from "./money";
 import { useStore } from "./store";
 import { primaryButton, secondaryButton } from "./ui";
+import { formatDateTime, formatMarketStamp } from "@/lib/dates";
 import { formatNumber } from "@/lib/format";
 import type { Currency } from "@/lib/types";
 import type { LivePriceItem } from "@/lib/tgju";
@@ -63,7 +64,7 @@ function DetailCard({
         {Trend ? <Trend size={16} weight="bold" aria-hidden /> : null}
         <span className="text-sm font-bold tabular-nums">
           {item.direction === "down" ? "−" : item.direction === "up" ? "+" : ""}
-          {pct}٪
+          {pct}{locale === "fa" ? "٪" : "%"}
         </span>
         {item.change !== 0 && (
           <Money
@@ -76,7 +77,7 @@ function DetailCard({
       </div>
       {item.updatedAt && (
         <p className="text-[11px] text-faint">
-          {updatedLabel}: {item.updatedAt}
+          {updatedLabel}: {formatMarketStamp(item.updatedAt, locale)}
         </p>
       )}
     </section>
@@ -123,7 +124,7 @@ export function PricesView() {
           <p role="status" className="text-sm text-muted">
             {stale ? (locale === "fa" ? "قیمت‌های ذخیره‌شده" : "Last available prices") : (locale === "fa" ? "زمان دریافت قیمت‌ها" : "Prices retrieved")}
             {" · "}
-            {new Intl.DateTimeFormat(locale === "fa" ? "fa-IR" : "en-US", { dateStyle: "medium", timeStyle: "short" }).format(prices.fetchedAt)}
+            {formatDateTime(prices.fetchedAt, locale)}
           </p>
           <DetailCard
             title={t.prices.gold18}

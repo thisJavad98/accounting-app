@@ -215,7 +215,7 @@ export function validateSettings(input: unknown): Settings {
       !favoriteCategories.every((id) => isKnownCategory(id, customCategories))) {
     throw new RecordError("relationship");
   }
-  return { locale, currency, theme, customCategories, favoriteCategories };
+  return { locale, currency: currency === "EUR" ? "IRT" : currency, theme, customCategories, favoriteCategories };
 }
 
 export function validateRelationships(tx: Transaction, settings: Settings, accounts: ReadonlyMap<string, Account>) {

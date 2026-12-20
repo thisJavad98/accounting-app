@@ -3,6 +3,7 @@
 import { Prohibit } from "@phosphor-icons/react";
 import { formatTime } from "@/lib/dates";
 import { transactionCurrency } from "@/lib/finance";
+import { localizeDigits } from "@/lib/format";
 import type { Transaction } from "@/lib/types";
 import { CategoryIcon } from "./category-icon";
 import { Money } from "./money";
@@ -21,13 +22,14 @@ export function TransactionRow({
   const untitled = !tx.title;
   const balanceOnly = !!tx.smsBalanceOnly;
   const unnecessary = !balanceOnly && tx.kind === "expense" && !!tx.unnecessary;
-  const bank = tx.bank === tx.title ? "" : tx.bank;
-  const accountLabel = (id?: string) => accounts.find((account) => account.id === id)?.name ?? id;
+  const locale = settings.locale;
+  const bank = tx.bank === tx.title ? "" : localizeDigits(tx.bank, locale);
+  const accountLabel = (id?: string) => localizeDigits(accounts.find((account) => account.id === id)?.name ?? id ?? "", locale);
   const route =
     tx.kind === "transfer"
-      ? [accountLabel(tx.fromAccount), accountLabel(tx.toAccount)].filter(Boolean).join(settings.locale === "fa" ? " \u2190 " : " \u2192 ")
+      ? [accountLabel(tx.fromAccount), accountLabel(tx.toAccount)].filter(Boolean).join(locale === "fa" ? " \u2190 " : " \u2192 ")
       : accountLabel(tx.accountId);
-  const meta = [showTime ? formatTime(tx.at, settings.locale) : "", route || tx.note || bank]
+  const meta = [showTime ? formatTime(tx.at, locale) : "", route || localizeDigits(tx.note, locale) || bank]
     .filter(Boolean)
     .join("  |  ");
 
@@ -51,10 +53,10 @@ export function TransactionRow({
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className={`truncate font-semibold ${untitled ? "text-brand-ink" : ""}`} dir="auto">
-            {balanceOnly && untitled ? (settings.locale === "fa" ? "گزارش موجودی" : "Balance statement") : untitled ? t.day.untitled : tx.title}
+            {balanceOnly && untitled ? (locale === "fa" ? "گزارش موجودی" : "Balance statement") : untitled ? t.day.untitled : localizeDigits(tx.title, locale)}
           </span>
           {meta && <span className="truncate text-sm text-muted" dir="auto">{meta}</span>}
-          {unnecessary && <span className="text-xs font-medium text-brand-ink">{settings.locale === "fa" ? "غیرضروری" : "Unnecessary"}</span>}
+          {unnecessary && <span className="text-xs font-medium text-brand-ink">{locale === "fa" ? "غیرضروری" : "Unnecessary"}</span>}
         </span>
         <Money
           value={balanceOnly ? tx.balance ?? 0 : tx.amount}

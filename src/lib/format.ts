@@ -1,5 +1,5 @@
 import type { Currency, Locale } from "./types";
-import { currencyFractionDigits, moneyToMinor } from "./finance";
+import { currencyFractionDigits, displayFractionDigits, moneyToMinor } from "./finance";
 
 export function toLatinDigits(text: string): string {
   return text
@@ -8,11 +8,11 @@ export function toLatinDigits(text: string): string {
 }
 
 export function isIntegerCurrency(currency: Currency): boolean {
-  return currency === "IRR";
+  return displayFractionDigits(currency) === 0;
 }
 
 export function moneyFractionDigits(currency: Currency): number {
-  return currencyFractionDigits(currency);
+  return displayFractionDigits(currency);
 }
 
 /** Converts a Jalali (Persian) date to Gregorian [year, month, day]. */
@@ -51,14 +51,21 @@ export function toPersianDigits(text: string): string {
   return text.replace(/\d/g, (d) => String.fromCharCode(0x06f0 + Number(d)));
 }
 
+/** Shows Persian digits in the Persian UI and Latin digits in English. */
+export function localizeDigits(text: string, locale: Locale): string {
+  const latin = toLatinDigits(text);
+  return locale === "fa" ? toPersianDigits(latin) : latin;
+}
+
 /** Groups digits while preserving malformed or too-precise input for validation. */
 export function formatAmountInput(text: string, locale: Locale, maxFractionDigits = 2): string {
   const latin = toLatinDigits(text).replace(/٫/g, ".").replace(/[,٬ \u00a0\u202f]/g, "");
   if (!/^\d*(?:\.\d*)?$/.test(latin)) return text;
   const [whole, fraction] = latin.split(".");
-  if (fraction?.replace(/0+$/, "").length > maxFractionDigits) return text;
   const grouped = whole.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const out = fraction !== undefined && maxFractionDigits > 0
+  if (maxFractionDigits === 0) return locale === "fa" ? toPersianDigits(grouped) : grouped;
+  if (fraction?.replace(/0+$/, "").length > maxFractionDigits) return text;
+  const out = fraction !== undefined
     ? `${grouped}.${fraction.slice(0, maxFractionDigits)}`
     : grouped;
   return locale === "fa" ? toPersianDigits(out) : out;
@@ -95,9 +102,17 @@ export function formatMoney(value: number, locale: Locale, currency: Currency): 
 }
 
 export function formatMinorMoney(value: bigint, locale: Locale, currency: Currency): string {
-  const digits = currencyFractionDigits(currency);
+  const storageDigits = currencyFractionDigits(currency);
+  const digits = displayFractionDigits(currency);
   const wholeFormat = numberFormatter(locale, 0);
-  if (digits === 0) return wholeFormat.format(value);
+  if (digits === 0) {
+    if (storageDigits === 0) return wholeFormat.format(value);
+    const scale = BigInt(10 ** storageDigits);
+    const negative = value < BigInt(0);
+    const absolute = negative ? -value : value;
+    const rounded = (absolute + scale / BigInt(2)) / scale;
+    return wholeFormat.format(negative ? -rounded : rounded);
+  }
   const scale = BigInt(10 ** digits);
   const absolute = value < 0 ? -value : value;
   const whole = absolute / scale;
@@ -129,8 +144,8 @@ export function parseAmountInput(text: string, currency: Currency): number | nul
   const clean = decimalInput(text);
   if (clean === null) return null;
   const [whole, fraction = ""] = clean.split(".");
+  if (fraction.replace(/0+$/, "").length > displayFractionDigits(currency)) return null;
   const digits = currencyFractionDigits(currency);
-  if (fraction.replace(/0+$/, "").length > digits) return null;
   const minor = Number(`${whole}${fraction.slice(0, digits).padEnd(digits, "0")}`);
   const parsed = Number(clean);
   return Number.isSafeInteger(minor) && moneyToMinor(parsed, currency) === minor ? parsed : null;

@@ -1,5 +1,6 @@
 "use client";
 
+import { localizeDigits } from "@/lib/format";
 import { normalizeSearchText } from "@/lib/transaction-query";
 import type { Account } from "@/lib/types";
 import { useStore } from "./store";
@@ -28,7 +29,7 @@ export function AccountField({
   suggestions: { id: string; label: string }[];
   error?: string;
 }) {
-  const { t } = useStore();
+  const { t, settings } = useStore();
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor={id} className="text-sm font-semibold">
@@ -36,12 +37,12 @@ export function AccountField({
       </label>
       <input
         id={id}
-        value={suggestions.find((item) => item.id === value)?.label ?? value}
+        value={suggestions.find((item) => item.id === value)?.label ?? localizeDigits(value, settings.locale)}
         maxLength={40}
         autoComplete="off"
         dir="auto"
         placeholder={t.form.accountPlaceholder}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => onChange(localizeDigits(event.target.value, settings.locale))}
         aria-invalid={!!error}
         aria-describedby={error ? `${id}-error` : undefined}
         className={inputClass}

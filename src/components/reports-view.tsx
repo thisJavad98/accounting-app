@@ -6,6 +6,7 @@ import { todayKey, type DayKey } from "@/lib/dates";
 import type { CurrencySummary } from "@/lib/finance";
 import { summarizeMonthlyReports } from "@/lib/monthly-finance";
 import { formatNumber } from "@/lib/format";
+import { useLivePrices } from "@/lib/use-live-prices";
 import { AppLink } from "./app-link";
 import { Money } from "./money";
 import { useStore } from "./store";
@@ -19,9 +20,10 @@ export function ReportsView() {
   const Chevron = fa ? CaretLeft : CaretRight;
   const [selectedStart, setSelectedStart] = useState<DayKey | null>(null);
 
+  const { irrPerUsd } = useLivePrices(settings.currency);
   const months = useMemo(
-    () => summarizeMonthlyReports(transactions, today, locale, settings.currency),
-    [today, locale, transactions, settings.currency],
+    () => summarizeMonthlyReports(transactions, today, locale, settings.currency, irrPerUsd),
+    [today, locale, transactions, settings.currency, irrPerUsd],
   );
 
   const latest = months.find((month) => month.totals.length > 0);

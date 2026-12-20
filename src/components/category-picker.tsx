@@ -3,6 +3,7 @@
 import { Plus } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import { categoryLabel, orderedCategories } from "@/lib/categories";
+import { localizeDigits } from "@/lib/format";
 import type { CategoryId } from "@/lib/types";
 import { CategoryIcon } from "./category-icon";
 import { useStore } from "./store";
@@ -37,7 +38,7 @@ export function CategoryPicker({
         className={chipClass(value === id)}
       >
         <CategoryIcon category={id} size={18} />
-        {categoryLabel(id, t.categories, customs)}
+        {localizeDigits(categoryLabel(id, t.categories, customs), settings.locale)}
       </button>
     );
   }

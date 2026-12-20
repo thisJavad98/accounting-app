@@ -1,6 +1,7 @@
 "use client";
 
 import { TrendDown, TrendUp } from "@phosphor-icons/react";
+import { formatDateTime } from "@/lib/dates";
 import { formatNumber } from "@/lib/format";
 import type { PortfolioCurrencyTotal } from "@/lib/portfolio";
 import type { Currency } from "@/lib/types";
@@ -62,7 +63,7 @@ export function PortfolioRateStatus({ fetchedAt, stale }: { fetchedAt?: number; 
       {stale ? (fa ? "قیمت‌های ذخیره‌شده" : "Cached prices") : (fa ? "آخرین دریافت قیمت" : "Prices last fetched")}
       {" · "}
       <time dateTime={stamp.toISOString()}>
-        {new Intl.DateTimeFormat(fa ? "fa-IR" : "en-US", { dateStyle: "medium", timeStyle: "short" }).format(stamp)}
+        {formatDateTime(stamp.getTime(), settings.locale)}
       </time>
     </p>
   );

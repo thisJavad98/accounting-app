@@ -1,5 +1,5 @@
 import { addDays, dayKey, formatMonth, fromDayKey, monthParts, monthStart, shiftMonth, type DayKey } from "./dates";
-import { reportCurrency, summarizeTransactions, transactionCurrency, transactionMinor } from "./finance";
+import { displayMinor, reportCurrency, summarizeTransactions, transactionCurrency, transactionMinor } from "./finance";
 import type { CategoryId, Currency, Locale, Transaction } from "./types";
 
 export function transactionsInDays(transactions: readonly Transaction[], first: DayKey, last: DayKey) {
@@ -8,9 +8,9 @@ export function transactionsInDays(transactions: readonly Transaction[], first: 
   return transactions.filter((tx) => tx.at >= lower && tx.at < upper);
 }
 
-export function availableReportCurrencies(transactions: readonly Transaction[], preferred: Currency) {
+export function availableReportCurrencies(transactions: readonly Transaction[], preferred: Currency, irrPerUsd?: number | null) {
   const units = new Set(
-    transactions.filter((tx) => !tx.smsBalanceOnly).map((tx) => reportCurrency(transactionCurrency(tx), preferred)),
+    transactions.filter((tx) => !tx.smsBalanceOnly).map((tx) => reportCurrency(transactionCurrency(tx), preferred, irrPerUsd)),
   );
   const actual = [...units];
   if (actual.length === 0) return [preferred];
@@ -31,9 +31,9 @@ function greaterFirst(a: bigint, b: bigint) {
   return a === b ? 0 : a > b ? -1 : 1;
 }
 
-export function scopedMonthDetails(transactions: readonly Transaction[], currency: Currency) {
+export function scopedMonthDetails(transactions: readonly Transaction[], currency: Currency, irrPerUsd?: number | null) {
   const entries = transactions
-    .filter((tx) => !tx.smsBalanceOnly && reportCurrency(transactionCurrency(tx), currency) === currency)
+    .filter((tx) => !tx.smsBalanceOnly && reportCurrency(transactionCurrency(tx), currency, irrPerUsd) === currency)
     .sort((a, b) => b.at - a.at);
   const income = entries.filter((tx) => tx.kind === "income");
   const expenses = entries.filter((tx) => tx.kind === "expense");
@@ -47,7 +47,7 @@ export function scopedMonthDetails(transactions: readonly Transaction[], currenc
 
   for (const [day, list] of expensesByDay) {
     for (const tx of list) {
-      const minor = transactionMinor(tx);
+      const minor = displayMinor(transactionMinor(tx), transactionCurrency(tx), currency, irrPerUsd).minor;
       perDay.set(day, (perDay.get(day) ?? BigInt(0)) + minor);
       const key = tx.title.trim() || "\u0000";
       const entry = perTitle.get(key) ?? {
@@ -100,7 +100,7 @@ export function projectedReduction(markedExpenses: bigint, percent: 25 | 50 | 75
   return (markedExpenses * BigInt(percent) + BigInt(50)) / BigInt(100);
 }
 
-export function summarizeMonthlyReports(transactions: readonly Transaction[], today: DayKey, locale: Locale, currency: Currency) {
+export function summarizeMonthlyReports(transactions: readonly Transaction[], today: DayKey, locale: Locale, currency: Currency, irrPerUsd?: number | null) {
   const groups = new Map<DayKey, Transaction[]>();
   const monthByDay = new Map<DayKey, DayKey>();
 
@@ -129,6 +129,6 @@ export function summarizeMonthlyReports(transactions: readonly Transaction[], to
     start,
     label: formatMonth(start, locale),
     isCurrent: start === currentMonth,
-    totals: summarizeTransactions(entries, currency),
+    totals: summarizeTransactions(entries, currency, "IRT", irrPerUsd),
   }));
 }

@@ -11,10 +11,9 @@ import { useStore } from "./store";
 export function DailyPortfolioCard() {
   const { t, settings, holdings } = useStore();
   const Chevron = settings.locale === "fa" ? CaretLeft : CaretRight;
-  const priceCurrency = settings.currency === "IRR" ? "IRR" : "IRT";
-  const { prices, stale } = useLivePrices(priceCurrency);
-  const summary = useMemo(() => summarizePortfolio(holdings, prices, settings.currency, priceCurrency),
-    [holdings, prices, settings.currency, priceCurrency]);
+  const { prices, stale, irrPerUsd } = useLivePrices(settings.currency);
+  const summary = useMemo(() => summarizePortfolio(holdings, prices, settings.currency, settings.currency, irrPerUsd),
+    [holdings, prices, settings.currency, irrPerUsd]);
 
   return (
     <AppLink

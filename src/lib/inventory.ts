@@ -1,4 +1,4 @@
-import { minorToMoney, moneyToMinor, reportCurrency, transactionCurrency } from "./finance";
+import { displayMinor, minorToMoney, moneyToMinor, reportCurrency, transactionCurrency } from "./finance";
 import { findBank } from "./sms/banks";
 import { parseBankSmsBatch } from "./sms-parser";
 import type { Account, Currency, Transaction, TxKind } from "./types";
@@ -43,6 +43,7 @@ export function computeBankInventories(
   transactions: readonly Transaction[],
   display: Currency = "IRT",
   accounts: readonly Account[] = [],
+  irrPerUsd?: number | null,
 ): BankInventorySummary {
   const latest = new Map<string, { item: BankInventoryItem; group: string; identified: boolean }>();
   const knownGroups = new Set<string>();
@@ -56,9 +57,12 @@ export function computeBankInventories(
   for (const tx of transactions) {
     if (tx.balance === null) continue;
     const original = tx.balanceCurrency ?? transactionCurrency(tx);
-    const currency = reportCurrency(original, display);
-    const minor = tx.balanceMinor ?? moneyToMinor(tx.balance, original);
-    if (minor === null || !Number.isSafeInteger(minor)) continue;
+    const stored = tx.balanceMinor ?? moneyToMinor(tx.balance, original);
+    if (stored === null || !Number.isSafeInteger(stored)) continue;
+    const converted = displayMinor(BigInt(stored), original, display, irrPerUsd);
+    const currency = converted.currency;
+    const minor = Number(converted.minor);
+    if (!Number.isSafeInteger(minor)) continue;
     const bank = tx.bank.trim();
     const unit = reportCurrency(original, "IRT");
     const group = `${normalizeBankKey(bank, tx.id)}:${unit}`;
@@ -117,14 +121,14 @@ export type SmsInventoryPreview = {
   rawCount: number;
 };
 
-export function detectSmsInventoryPreview(raw: string, display: Currency): SmsInventoryPreview {
+export function detectSmsInventoryPreview(raw: string, display: Currency, irrPerUsd?: number | null): SmsInventoryPreview {
   const balances: SmsInventoryPreviewItem[] = [];
   if (!raw.trim()) return { items: balances, rawCount: 0 };
 
   parseBankSmsBatch(raw).forEach(({ parsed }, idx) => {
     if (parsed.balance === null) return;
     const original = parsed.balanceCurrency;
-    const currency = original ? reportCurrency(original, display) : null;
+    const currency = original ? reportCurrency(original, display, irrPerUsd) : null;
     const bank = parsed.bank.trim();
     const account = parsed.account;
     const reference = normalizeBankKey(bank, String(idx));
@@ -134,7 +138,9 @@ export function detectSmsInventoryPreview(raw: string, display: Currency): SmsIn
       account,
       title: (parsed.suggestedTitle || bank).trim(),
       amount: parsed.amount,
-      balance: currency && original ? minorToMoney(moneyToMinor(parsed.balance, original) ?? 0, currency) : parsed.balance,
+      balance: currency && original
+        ? minorToMoney(displayMinor(BigInt(moneyToMinor(parsed.balance, original) ?? 0), original, display, irrPerUsd).minor, currency)
+        : parsed.balance,
       currency,
       kind: parsed.kind,
       at: parsed.at,

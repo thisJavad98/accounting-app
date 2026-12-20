@@ -27,6 +27,7 @@ import {
   formatMoneyInput,
   formatNumber,
   isIntegerCurrency,
+  localizeDigits,
   newId,
   parseAmount,
   parseMoney,
@@ -335,7 +336,7 @@ function AddPortfolioSheet({
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-semibold text-muted">{t.portfolio.usdBuyRate}</span>
               <input
-                inputMode="decimal"
+                inputMode={isIntegerCurrency(currency) ? "numeric" : "decimal"}
                 className={inputClass}
                 value={usdRateText}
                 placeholder={
@@ -365,7 +366,7 @@ function AddPortfolioSheet({
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-semibold text-muted">{t.portfolio.usdtBuyRate}</span>
               <input
-                inputMode="decimal"
+                inputMode={isIntegerCurrency(currency) ? "numeric" : "decimal"}
                 className={inputClass}
                 value={usdtRateText}
                 placeholder={
@@ -441,9 +442,9 @@ function AddPortfolioSheet({
                 </label>
                 {(parseAmount(sootText) > 0 || parseAmount(gramsText) > 0) && (
                   <p className="text-xs text-muted">
-                    {t.portfolio.sootLabel(sootText || "0")}
+                    {t.portfolio.sootLabel(sootText || localizeDigits("0", locale))}
                     {" · "}
-                    {t.portfolio.gramsLabel(gramsText || "0")}
+                    {t.portfolio.gramsLabel(gramsText || localizeDigits("0", locale))}
                   </p>
                 )}
               </>
@@ -466,7 +467,7 @@ function AddPortfolioSheet({
 
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-semibold text-muted">{t.portfolio.note}</span>
-          <input className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} />
+          <input className={inputClass} value={note} onChange={(e) => setNote(localizeDigits(e.target.value, locale))} />
         </label>
 
         <button type="button" onClick={handleSave} disabled={saving} className={`${primaryButton} h-12 text-sm`}>
@@ -484,10 +485,9 @@ export function PortfolioView() {
   const ForwardChevron = locale === "fa" ? CaretLeft : CaretRight;
 
   const [addOpen, setAddOpen] = useState(false);
-  const priceCurrency = settings.currency === "IRR" ? "IRR" : "IRT";
-  const { prices, stale } = useLivePrices(priceCurrency);
-  const summary = useMemo(() => summarizePortfolio(holdings, prices, settings.currency, priceCurrency),
-    [holdings, prices, settings.currency, priceCurrency]);
+  const { prices, stale, irrPerUsd } = useLivePrices(settings.currency);
+  const summary = useMemo(() => summarizePortfolio(holdings, prices, settings.currency, settings.currency, irrPerUsd),
+    [holdings, prices, settings.currency, irrPerUsd]);
 
   async function handleDelete(id: string) {
     const confirmed = window.confirm(locale === "fa" ? "این دارایی حذف شود؟" : "Delete this holding?");
@@ -607,7 +607,7 @@ export function PortfolioView() {
                           )}
                         </span>
                         {holding.note && (
-                          <span className="truncate text-xs text-faint">{holding.note}</span>
+                          <span className="truncate text-xs text-faint">{localizeDigits(holding.note, locale)}</span>
                         )}
                       </div>
                     </div>
@@ -664,7 +664,7 @@ export function PortfolioView() {
             key="add-portfolio"
             locale={locale}
             prices={stale ? null : prices}
-            priceCurrency={priceCurrency}
+            priceCurrency={settings.currency}
             onClose={() => setAddOpen(false)}
             onSave={saveHolding}
           />

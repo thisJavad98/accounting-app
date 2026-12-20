@@ -3,6 +3,7 @@
 import { CalendarBlank, CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { useState } from "react";
 import { formatDateInput, parseDateInput } from "@/lib/date-input";
+import { localizeDigits } from "@/lib/format";
 import {
   addDays,
   formatDayLong,
@@ -46,7 +47,7 @@ export function TransactionDateField({ id, label, value, onChange, locale, error
           placeholder={fa ? "۱۴۰۵/۰۱/۰۱" : "YYYY-MM-DD"}
           autoComplete="off"
           maxLength={10}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => onChange(localizeDigits(event.target.value, locale))}
           aria-invalid={!!error}
           aria-describedby={error ? `${id}-error` : undefined}
           className={`${inputClass} ${fa ? "pl-11" : "pr-11"} text-start tabular-nums`}

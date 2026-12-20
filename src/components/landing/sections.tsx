@@ -356,7 +356,7 @@ export function PortfolioShowcase({ copy, locale }: { copy: LandingCopy; locale:
                   <TrendDown size={14} weight="bold" aria-hidden />
                 )}
                 {totalProfit >= 0 ? "+" : "−"}
-                {formatNumber(Math.abs(profitPct), locale)}٪
+                {formatNumber(Math.abs(profitPct), locale)}{locale === "fa" ? "٪" : "%"}
               </span>
             </div>
 

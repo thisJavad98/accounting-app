@@ -47,9 +47,9 @@ test("clipboard import requires review, preserves rial fields and deduplicates a
 
   const confirmation = page.getByRole("dialog", { name: "Bank SMS received" });
   await expect(confirmation).toBeVisible();
-  await expect(confirmation.getByLabel("Amount", { exact: true })).toHaveValue("12505");
+  await expect(confirmation.getByLabel("Amount", { exact: true })).toHaveValue("12,505");
   await expect(confirmation.getByRole("combobox", { name: "Currency", exact: true })).toHaveValue("IRR");
-  await expect(confirmation.getByLabel("Balance", { exact: true })).toHaveValue("44005");
+  await expect(confirmation.getByLabel("Balance", { exact: true })).toHaveValue("44,005");
   await expect(confirmation.getByRole("combobox", { name: "Balance currency", exact: true })).toHaveValue("IRR");
   await expect(confirmation.getByLabel("Date", { exact: true })).toHaveValue("2026-03-03");
   await expect(confirmation.getByLabel("Time", { exact: true })).toHaveValue("14:39");
@@ -102,7 +102,7 @@ test("the iPhone guide tests the offline-capable import path without writing rec
   await page.getByRole("button", { name: "Read SMS", exact: true }).click();
   let dialog = page.getByRole("dialog", { name: "Bank SMS received" });
   await expect(dialog.getByText("Bank Mellat", { exact: true })).toBeVisible();
-  await expect(dialog.getByLabel("Amount", { exact: true })).toHaveValue("2600000");
+  await expect(dialog.getByLabel("Amount", { exact: true })).toHaveValue("2,600,000");
   await dialog.getByRole("button", { name: "Reject" }).click();
   await expect(dialog).toBeHidden();
   await page.reload();

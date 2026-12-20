@@ -58,21 +58,22 @@ function financeValue(page: Page, label: string) {
 }
 
 test("monthly reports separate currencies and preserve actuals after classification", async ({ page }) => {
+  await page.route(/\/api\/prices\?/, (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
   await importFixture(page);
   await page.goto("/app/reports/2026-09-01");
   await expect(page.getByRole("heading", { name: "Expense reduction scenario" })).toBeVisible();
-  await expect(financeValue(page, "Actual expenses")).toHaveText(/251\.1\s*Toman/i);
-  await expect(financeValue(page, "Recorded net cash flow")).toHaveText(/1,248\.9/i);
+  await expect(financeValue(page, "Actual expenses")).toHaveText(/251\s*Toman/i);
+  await expect(financeValue(page, "Recorded net cash flow")).toHaveText(/1,249/i);
   await expect(financeValue(page, "Hypothetical savings")).toHaveText(/^0\s*Toman$/);
   await expect(page.getByText("Synthetic salary", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Unnecessary", exact: true }).click();
 
-  await expect(financeValue(page, "Actual expenses")).toHaveText(/251\.1/i);
-  await expect(financeValue(page, "Recorded net cash flow")).toHaveText(/1,248\.9/i);
-  await expect(financeValue(page, "Hypothetical savings")).toHaveText(/251\.1/i);
+  await expect(financeValue(page, "Actual expenses")).toHaveText(/251/);
+  await expect(financeValue(page, "Recorded net cash flow")).toHaveText(/1,249/i);
+  await expect(financeValue(page, "Hypothetical savings")).toHaveText(/251/);
   await expect(financeValue(page, "Scenario net cash flow")).toHaveText(/1,500/i);
   await page.getByLabel("Target reduction in avoidable spending").selectOption("50");
-  await expect(page.getByText("Projected reduction in a similar month").locator("..")).toContainText("125.6");
+  await expect(page.getByText("Projected reduction in a similar month").locator("..")).toContainText("126");
   await expect(page.getByRole("button", { name: /delete .*unnecessary/i })).toHaveCount(0);
 
   await page.getByLabel("Report currency").selectOption("USD");
@@ -80,7 +81,7 @@ test("monthly reports separate currencies and preserve actuals after classificat
   await expect(financeValue(page, "Recorded net cash flow")).toHaveText(/-15\.07/i);
   await expect(page.getByText("Synthetic foreign expense", { exact: true })).toBeVisible();
   await page.reload();
-  await expect(financeValue(page, "Hypothetical savings")).toHaveText(/251\.1/i);
+  await expect(financeValue(page, "Hypothetical savings")).toHaveText(/251/);
 });
 
 test("portfolio reports cash and quoted assets separately from unavailable valuations", async ({ page }) => {
@@ -106,7 +107,7 @@ test("portfolio reports cash and quoted assets separately from unavailable valua
   });
   await importFixture(page);
   await page.goto("/app/reports/savings");
-  await expect(page.getByText("Total savings value", { exact: true }).locator("..")).toContainText("1,000,500.6");
+  await expect(page.getByText("Total savings value", { exact: true }).locator("..")).toContainText("1,000,500");
   await expect(page.getByText("A compatible price is unavailable for some holdings.")).toBeVisible();
   await expect(page.getByText("Price unavailable", { exact: true })).toBeVisible();
   await expect(page.getByText("Prices last fetched", { exact: false })).toBeVisible();

@@ -9,6 +9,7 @@ import {
   isCustomCategoryId,
   orderedCategories,
 } from "@/lib/categories";
+import { localizeDigits } from "@/lib/format";
 import { navigateWithRouter } from "@/lib/offline";
 import type { CategoryId } from "@/lib/types";
 import { AppLink } from "./app-link";
@@ -113,7 +114,7 @@ export function CategoriesSettingsView() {
     nameRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [fromTx]);
 
-  const labelOf = (id: CategoryId) => categoryLabel(id, t.categories, customs);
+  const labelOf = (id: CategoryId) => localizeDigits(categoryLabel(id, t.categories, customs), settings.locale);
 
   function goBackToTx() {
     const restored = cancelCategoryReturn();
@@ -199,7 +200,7 @@ export function CategoriesSettingsView() {
             placeholder={copy.createPlaceholder}
             aria-invalid={nameError}
             onChange={(event) => {
-              setName(event.target.value);
+              setName(localizeDigits(event.target.value, settings.locale));
               setNameError(false);
             }}
             className={inputClass}

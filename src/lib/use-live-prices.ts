@@ -89,20 +89,45 @@ function subscribe(listener: () => void) {
 const getSnapshot = () => state;
 const getServerSnapshot = () => INITIAL;
 
-function toToman(prices: LivePrices): LivePrices {
-  const convert = (quote: LivePriceItem) => ({ ...quote, value: quote.value / 10, change: quote.change / 10 });
+function scalePrices(prices: LivePrices, scale: number): LivePrices {
+  const convert = (quote: LivePriceItem) => ({ ...quote, value: quote.value * scale, change: quote.change * scale });
   return {
     ...prices,
-    usd: prices.usd / 10, usdt: prices.usdt / 10, gold18: prices.gold18 / 10,
+    usd: prices.usd * scale, usdt: prices.usdt * scale, gold18: prices.gold18 * scale,
     usdItem: convert(prices.usdItem), usdtItem: convert(prices.usdtItem), gold18Item: convert(prices.gold18Item),
     ticker: prices.ticker.map((entry) => entry.format === "app" ? { ...entry, item: convert(entry.item) } : entry),
   };
 }
 
-export function useLivePrices(currency: Currency): PricesState & { currency: "IRR" | "IRT"; refresh: () => void } {
+function roundQuote(quote: LivePriceItem, digits: number): LivePriceItem {
+  const scale = 10 ** digits;
+  return { ...quote, value: Math.round(quote.value * scale) / scale, change: Math.round(quote.change * scale) / scale };
+}
+
+function roundPrices(prices: LivePrices, digits: number): LivePrices {
+  return {
+    ...prices,
+    usd: roundQuote(prices.usdItem, digits).value,
+    usdt: roundQuote(prices.usdtItem, digits).value,
+    gold18: roundQuote(prices.gold18Item, digits).value,
+    usdItem: roundQuote(prices.usdItem, digits),
+    usdtItem: roundQuote(prices.usdtItem, digits),
+    gold18Item: roundQuote(prices.gold18Item, digits),
+    ticker: prices.ticker.map((entry) => entry.format === "app" ? { ...entry, item: roundQuote(entry.item, digits) } : entry),
+  };
+}
+
+function toDisplayPrices(prices: LivePrices, currency: Currency): LivePrices {
+  if (currency === "IRR") return roundPrices(prices, 0);
+  if (currency === "USD") return prices.usd > 0 ? roundPrices(scalePrices(prices, 1 / prices.usd), 2) : prices;
+  return roundPrices(scalePrices(prices, 0.1), 0);
+}
+
+export function useLivePrices(currency: Currency): PricesState & { currency: Currency; irrPerUsd: number | null; refresh: () => void } {
   const shared = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const localCurrency = currency === "IRR" ? "IRR" : "IRT";
-  const prices = useMemo(() => shared.prices && localCurrency === "IRT" ? toToman(shared.prices) : shared.prices, [localCurrency, shared.prices]);
+  const display = currency === "EUR" ? "IRT" : currency;
+  const prices = useMemo(() => shared.prices ? toDisplayPrices(shared.prices, display) : shared.prices, [display, shared.prices]);
+  const irrPerUsd = shared.prices?.usd ?? null;
 
   useEffect(() => {
     const check = () => { if (document.visibilityState === "visible") void load(); };
@@ -119,5 +144,5 @@ export function useLivePrices(currency: Currency): PricesState & { currency: "IR
       window.removeEventListener("offline", offline);
     };
   }, []);
-  return { ...shared, prices, currency: localCurrency, refresh };
+  return { ...shared, prices, currency: display, irrPerUsd, refresh };
 }

@@ -34,7 +34,7 @@ export function readLegacySettings(cookies: Record<string, string>): Settings {
   return {
     locale: cookies.dk_lang === "en" ? "en" : "fa",
     theme: cookies.dk_theme === "light" || cookies.dk_theme === "dark" ? cookies.dk_theme : "system",
-    currency: isCurrency(cookies.dk_cur) ? cookies.dk_cur : "IRT",
+    currency: isCurrency(cookies.dk_cur) && cookies.dk_cur !== "EUR" ? cookies.dk_cur : "IRT",
     customCategories,
     favoriteCategories: parseFavoriteCategories(cookies.dk_fav, customCategories),
   };

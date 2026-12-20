@@ -14,6 +14,7 @@ import {
 } from "@/lib/dates";
 import { summarizeTransactions } from "@/lib/finance";
 import { formatNumber } from "@/lib/format";
+import { useLivePrices } from "@/lib/use-live-prices";
 import { AppLink } from "./app-link";
 import { BankInventoryCard } from "./bank-inventory-card";
 import { DailyPortfolioCard } from "./daily-portfolio-card";
@@ -68,9 +69,10 @@ export function DayView() {
     [transactions],
   );
 
+  const { irrPerUsd } = useLivePrices(settings.currency);
   const totals = useMemo(
-    () => summarizeTransactions(dayTxs, settings.currency),
-    [dayTxs, settings.currency],
+    () => summarizeTransactions(dayTxs, settings.currency, "IRT", irrPerUsd),
+    [dayTxs, settings.currency, irrPerUsd],
   );
   const [listWindow, setListWindow] = useState({ day: selectedDay, limit: 50 });
   const listLimit = listWindow.day === selectedDay ? listWindow.limit : 50;

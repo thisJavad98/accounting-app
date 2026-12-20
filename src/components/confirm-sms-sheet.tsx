@@ -5,7 +5,7 @@ import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { formatDateInput, formatTimeInput, parseLocalTimestamp } from "@/lib/date-input";
 import { dayKey, formatDayLong } from "@/lib/dates";
 import { convertMoney, currencies, isIranianCurrency } from "@/lib/finance";
-import { newId, parseAmountInput } from "@/lib/format";
+import { formatAmountInput, formatMoney, formatMoneyInput, isIntegerCurrency, localizeDigits, newId, parseAmountInput } from "@/lib/format";
 import type { SmsReview } from "@/lib/sms-intake";
 import type { Account, CategoryId, Currency, Transaction, TxKind } from "@/lib/types";
 import { bankIcon, findBank } from "@/lib/sms/banks";
@@ -37,12 +37,20 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
   const statedDay = review.missingDate ? "" : formatDateInput(dayKey(new Date(tx.at)), locale);
   const [date, setDate] = useState(statedDay);
   const [time, setTime] = useState(review.clock ?? "");
-  const [currency, setCurrency] = useState<Currency | "">(review.missingCurrency ? "" : tx.originalCurrency ?? "");
-  const [amount, setAmount] = useState(review.ambiguousAmount ? "" : String(tx.amount));
-  const [balance, setBalance] = useState(tx.balance === null ? "" : String(tx.balance));
-  const [balanceCurrency, setBalanceCurrency] = useState<Currency | "">(review.missingBalanceCurrency ? "" : tx.balanceCurrency ?? "");
+  const initialCurrency = review.missingCurrency ? "" : tx.originalCurrency ?? "";
+  const initialBalanceCurrency = review.missingBalanceCurrency ? "" : tx.balanceCurrency ?? "";
+  const [currency, setCurrency] = useState<Currency | "">(initialCurrency);
+  const [amount, setAmount] = useState(() => {
+    if (review.ambiguousAmount) return "";
+    return initialCurrency ? formatMoney(tx.amount, locale, initialCurrency) : formatAmountInput(String(tx.amount), locale, 0);
+  });
+  const [balance, setBalance] = useState(() => {
+    if (tx.balance === null) return "";
+    return initialBalanceCurrency ? formatMoney(tx.balance, locale, initialBalanceCurrency) : formatAmountInput(String(tx.balance), locale, 0);
+  });
+  const [balanceCurrency, setBalanceCurrency] = useState<Currency | "">(initialBalanceCurrency);
   const [kind, setKind] = useState<TxKind | "">(review.missingKind ? "" : tx.kind);
-  const [bank, setBank] = useState(tx.bank);
+  const [bank, setBank] = useState(() => localizeDigits(tx.bank, locale));
   const [accountId, setAccountId] = useState(tx.accountId ?? "");
   const [accountName, setAccountName] = useState("");
   const [fromAccount, setFromAccount] = useState("");
@@ -51,11 +59,11 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
   const smart = t.smartSms;
   const definition = findBank(bank);
   const icon = definition && bankIcon(definition);
-  const knownAccounts = accounts.map((account) => ({ id: account.id, label: account.name }));
+  const knownAccounts = accounts.map((account) => ({ id: account.id, label: localizeDigits(account.name, locale) }));
   const currentAmount = parseValue(amount, currency, false);
   const toman = currency === "IRR" && currentAmount !== null ? convertMoney(currentAmount, "IRR", "IRT") : null;
-  const [title, setTitle] = useState(tx.title || (review.balanceOnly ? copy.balanceOnly : ""));
-  const [note, setNote] = useState(tx.note);
+  const [title, setTitle] = useState(() => localizeDigits(tx.title || (review.balanceOnly ? copy.balanceOnly : ""), locale));
+  const [note, setNote] = useState(() => localizeDigits(tx.note, locale));
   const [category, setCategory] = useState<CategoryId>(tx.category);
   const [separate, setSeparate] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -157,10 +165,13 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
         {review.availableBalance !== null && review.availableBalanceCurrency && (
           <div className="flex flex-wrap justify-between gap-2 text-sm text-muted">
             <p>{smart.available} <Money value={review.availableBalance} currency={review.availableBalanceCurrency} /></p>
-            {(String(review.availableBalance) !== balance || review.availableBalanceCurrency !== balanceCurrency) && (
+            {(parseValue(balance, review.availableBalanceCurrency, true) !== review.availableBalance || review.availableBalanceCurrency !== balanceCurrency) && (
               <button type="button" className="font-semibold text-brand-ink underline underline-offset-2" onClick={() => {
-                setBalance(String(review.availableBalance));
-                setBalanceCurrency(review.availableBalanceCurrency ?? "");
+                const available = review.availableBalance;
+                const unit = review.availableBalanceCurrency;
+                if (available === null || !unit) return;
+                setBalance(formatMoney(available, locale, unit));
+                setBalanceCurrency(unit);
               }}>{smart.useAvailable}</button>
             )}
           </div>
@@ -193,7 +204,7 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
             <div className="grid grid-cols-2 gap-3">
               <label className="grid gap-1.5 text-sm font-semibold">
                 {t.form.amount}
-                <input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" dir="ltr" className={inputClass} />
+                <input value={amount} onChange={(event) => setAmount(currency ? formatMoneyInput(event.target.value, locale, currency) : formatAmountInput(event.target.value, locale, 0))} inputMode={!currency || isIntegerCurrency(currency) ? "numeric" : "decimal"} dir="ltr" className={inputClass} />
               </label>
               <label className="grid gap-1.5 text-sm font-semibold">
                 {t.settings.currency}
@@ -205,7 +216,7 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
             </div>
           </>
         )}
-        {review.missingDate && review.writtenDate && <p className="text-sm text-muted">{smart.dateAsWritten} <bdi>{review.writtenDate}</bdi></p>}
+        {review.missingDate && review.writtenDate && <p className="text-sm text-muted">{smart.dateAsWritten} <bdi>{localizeDigits(review.writtenDate, locale)}</bdi></p>}
         <TransactionDateField id={`${ids}-date`} label={copy.date} value={date} locale={locale} onChange={setDate} />
         <div className="grid gap-3">
           <TransactionTimeField id={`${ids}-time`} label={t.form.when} value={time} locale={locale} onChange={setTime} />
@@ -225,11 +236,11 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
         </div>
         <label className="grid gap-1.5 text-sm font-semibold">
           {t.form.bank}
-          <input value={bank} onChange={(event) => setBank(event.target.value)} maxLength={60} placeholder={copy.bankUnknown} className={inputClass} />
+          <input value={bank} onChange={(event) => setBank(localizeDigits(event.target.value, locale))} maxLength={60} placeholder={copy.bankUnknown} className={inputClass} />
         </label>
-        {tx.smsAccountSuffix && <p className="text-sm text-muted">{copy.accountEnding} <bdi>{tx.smsAccountSuffix}</bdi></p>}
+        {tx.smsAccountSuffix && <p className="text-sm text-muted">{copy.accountEnding} <bdi>{localizeDigits(tx.smsAccountSuffix, locale)}</bdi></p>}
         {review.cardSuffix && review.cardSuffix !== tx.smsAccountSuffix && (
-          <p className="text-sm text-muted">{smart.cardEnding} <bdi>{review.cardSuffix}</bdi></p>
+          <p className="text-sm text-muted">{smart.cardEnding} <bdi>{localizeDigits(review.cardSuffix, locale)}</bdi></p>
         )}
         {review.accountAmbiguous && <p className="text-sm text-brand-ink">{smart.accountConflict}</p>}
         {(accounts.length > 0 || tx.balance !== null || balance.length > 0) && (
@@ -237,7 +248,7 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
             {t.form.account}
             <FieldSelect value={accountId} onChange={(event) => setAccountId(event.target.value)}>
               <option value="">{copy.choose}</option>
-              {accounts.map((account) => <option value={account.id} key={account.id}>{account.name}</option>)}
+              {accounts.map((account) => <option value={account.id} key={account.id}>{localizeDigits(account.name, locale)}</option>)}
               <option value="new-account">{smart.newAccount}</option>
             </FieldSelect>
           </label>
@@ -245,14 +256,14 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
         {accountId === "new-account" && (
           <label className="grid gap-1.5 text-sm font-semibold">
             {smart.accountName}
-            <input value={accountName} onChange={(event) => setAccountName(event.target.value)} maxLength={60} className={inputClass} />
+            <input value={accountName} onChange={(event) => setAccountName(localizeDigits(event.target.value, locale))} maxLength={60} className={inputClass} />
           </label>
         )}
         {!!balance.trim() && !accountId && <p className="text-sm text-muted">{review.balanceOnly ? smart.accountRequired : smart.unassigned}</p>}
         <div className="grid grid-cols-2 gap-3">
           <label className="grid gap-1.5 text-sm font-semibold">
             {t.form.balance}
-            <input value={balance} onChange={(event) => setBalance(event.target.value)} placeholder="—" inputMode="decimal" dir="ltr" className={inputClass} />
+            <input value={balance} onChange={(event) => setBalance(balanceCurrency ? formatMoneyInput(event.target.value, locale, balanceCurrency) : formatAmountInput(event.target.value, locale, 0))} placeholder="—" inputMode={!balanceCurrency || isIntegerCurrency(balanceCurrency) ? "numeric" : "decimal"} dir="ltr" className={inputClass} />
           </label>
           <label className="grid gap-1.5 text-sm font-semibold">
             {copy.balanceCurrency}
@@ -264,15 +275,15 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
         </div>
         <div className="grid gap-1.5 text-sm">
           <label htmlFor={`${ids}-title`} className="font-semibold">{t.form.titleLabel}</label>
-          <input id={`${ids}-title`} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={60} className={inputClass} />
+          <input id={`${ids}-title`} value={title} onChange={(event) => setTitle(localizeDigits(event.target.value, locale))} maxLength={60} className={inputClass} />
           {recentTitles.length > 0 && (
             <div className="no-scrollbar flex gap-2 overflow-x-auto pt-1" aria-label={t.form.recent}>
               {recentTitles.map((item) => (
-                <button key={item.title} type="button" className={chipClass(title.trim() === item.title)} onClick={() => {
-                  setTitle(item.title);
+                <button key={item.title} type="button" className={chipClass(title.trim() === localizeDigits(item.title, locale))} onClick={() => {
+                  setTitle(localizeDigits(item.title, locale));
                   setCategory(item.category);
                 }}>
-                  {item.title}
+                  {localizeDigits(item.title, locale)}
                 </button>
               ))}
             </div>
@@ -280,7 +291,7 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
         </div>
         <label className="grid gap-1.5 text-sm font-semibold">
           {t.form.noteLabel}
-          <textarea value={note} onChange={(event) => setNote(event.target.value)} rows={2} maxLength={160} className={`${inputClass} resize-none leading-relaxed`} />
+          <textarea value={note} onChange={(event) => setNote(localizeDigits(event.target.value, locale))} rows={2} maxLength={160} className={`${inputClass} resize-none leading-relaxed`} />
         </label>
         {!review.balanceOnly && <CategoryPicker value={category} onChange={setCategory} />}
         {error && <p role="alert" className="text-sm font-semibold text-danger">{error}</p>}

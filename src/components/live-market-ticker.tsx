@@ -4,6 +4,7 @@ import { TrendDown, TrendUp } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import { Money } from "./money";
 import { useStore } from "./store";
+import { formatDateTime } from "@/lib/dates";
 import { formatNumber } from "@/lib/format";
 import type { Currency } from "@/lib/types";
 import type { TickerEntry, TickerId } from "@/lib/tgju";
@@ -55,7 +56,7 @@ function TickerChip({
         {Icon ? <Icon size={12} weight="bold" aria-hidden /> : null}
         <span>
           {item.direction === "down" ? "−" : item.direction === "up" ? "+" : ""}
-          {pct}٪
+          {pct}{locale === "fa" ? "٪" : "%"}
         </span>
       </span>
     </div>
@@ -86,9 +87,9 @@ export function LiveMarketTicker() {
   return (
     <div className="sticky top-0 z-20 border-b border-line bg-bg/95 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
       {stale && prices && (
-        <p className="px-4 pt-1 text-[11px] text-muted">
+        <p className="px-4 pt-1 text-[11px] text-muted text-center">
           {locale === "fa" ? "قیمت ذخیره‌شده" : "Last available prices"} {"· "}
-          {new Intl.DateTimeFormat(locale === "fa" ? "fa-IR" : "en-US", { dateStyle: "short", timeStyle: "short" }).format(prices.fetchedAt)}
+          {formatDateTime(prices.fetchedAt, locale)}
         </p>
       )}
       <div className="relative overflow-hidden" dir="ltr">

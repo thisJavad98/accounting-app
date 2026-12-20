@@ -7,7 +7,8 @@ import { allCategoryIds, categoryLabel } from "@/lib/categories";
 import { formatDateInput, parseDateInput } from "@/lib/date-input";
 import { dayKey, formatDayLong } from "@/lib/dates";
 import { minorToMoney, moneyToMinor, summarizeTransactions } from "@/lib/finance";
-import { formatNumber, parseAmountInput } from "@/lib/format";
+import { useLivePrices } from "@/lib/use-live-prices";
+import { formatMoney, formatMoneyInput, formatNumber, isIntegerCurrency, localizeDigits, parseAmountInput } from "@/lib/format";
 import { dictionaries } from "@/lib/i18n";
 import {
   indexTransactions, queryTransactions, TRANSACTION_CURRENCIES,
@@ -91,7 +92,8 @@ export function TransactionSearchView() {
 
   const index = useMemo(() => indexTransactions(transactions, settings, accounts, dictionaries), [transactions, settings, accounts]);
   const results = useMemo(() => queryTransactions(index.entries, { ...active, query: deferredQuery, sort }), [index, active, deferredQuery, sort]);
-  const totals = useMemo(() => summarizeTransactions(results, currency), [results, currency]);
+  const { irrPerUsd } = useLivePrices(currency);
+  const totals = useMemo(() => summarizeTransactions(results, currency, "IRT", irrPerUsd), [results, currency, irrPerUsd]);
   const lastPage = Math.max(0, Math.ceil(results.length / PAGE_SIZE) - 1);
   const currentPage = Math.min(page, lastPage);
   const start = currentPage * PAGE_SIZE;
@@ -100,18 +102,18 @@ export function TransactionSearchView() {
   const types = { expense: t.form.expense, income: t.form.income, transfer: t.form.transfer, balance: words.balance };
   const classifications = { necessary: words.necessary, unnecessary: words.unnecessary };
   const sources = { manual: words.manual, sms: words.sms, receipt: words.receipt, legacy: words.legacy };
-  const categoryName = (id: string) => categoryLabel(id, t.categories, settings.customCategories);
+  const categoryName = (id: string) => localizeDigits(categoryLabel(id, t.categories, settings.customCategories), locale);
   const amountLabel = (label: string, minor: number | undefined) => {
     if (minor === undefined || !active.currency) return "";
-    return `${label} ${formatNumber(minorToMoney(minor, active.currency), locale)} ${t.currencies[active.currency]}`;
+    return `${label} ${formatMoney(minorToMoney(minor, active.currency), locale, active.currency)} ${t.currencies[active.currency]}`;
   };
   const indicators = [
     active.from && `${words.from} ${formatDateInput(active.from, locale)}`,
     active.through && `${words.through} ${formatDateInput(active.through, locale)}`,
     amountLabel(words.minimum, active.minimum), amountLabel(words.maximum, active.maximum),
     active.kind && types[active.kind], active.category && categoryName(active.category),
-    active.bank && (index.banks.find((option) => option.key === active.bank)?.label ?? active.bank),
-    active.account && (index.accounts.find((option) => option.key === active.account)?.label ?? active.account.split(":").at(-1)),
+    active.bank && localizeDigits(index.banks.find((option) => option.key === active.bank)?.label ?? active.bank, locale),
+    active.account && localizeDigits(index.accounts.find((option) => option.key === active.account)?.label ?? active.account.split(":").at(-1) ?? "", locale),
     active.source && sources[active.source], active.classification && classifications[active.classification],
   ].filter(Boolean);
 
@@ -184,7 +186,7 @@ export function TransactionSearchView() {
         <label htmlFor={`${ids}-query`} className="text-sm font-semibold">{words.search}</label>
         <div className="relative">
           <MagnifyingGlass size={19} aria-hidden className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-muted" />
-          <input id={`${ids}-query`} type="search" placeholder={words.placeholder} value={query} autoComplete="off" maxLength={160} className={`${inputClass} ps-11`} onChange={(event) => { setQuery(event.target.value); setPage(0); }} />
+          <input id={`${ids}-query`} type="search" placeholder={words.placeholder} value={query} autoComplete="off" maxLength={160} className={`${inputClass} ps-11`} onChange={(event) => { setQuery(localizeDigits(event.target.value, locale)); setPage(0); }} />
         </div>
       </div>
 
@@ -204,7 +206,7 @@ export function TransactionSearchView() {
             {(["minimum", "maximum"] as const).map((field) => (
               <div key={field} className="min-w-0">
                 <Field label={words[field]}>
-                  <input value={draft[field]} onChange={(event) => change(field, event.target.value)} inputMode="decimal" dir="auto" className={inputClass} aria-invalid={!!errors[field]} aria-describedby={errors[field] ? `${ids}-${field}-error` : undefined} />
+                  <input value={draft[field]} onChange={(event) => change(field, formatMoneyInput(event.target.value, locale, draft.currency))} inputMode={isIntegerCurrency(draft.currency) ? "numeric" : "decimal"} dir="auto" className={inputClass} aria-invalid={!!errors[field]} aria-describedby={errors[field] ? `${ids}-${field}-error` : undefined} />
                 </Field>
                 {errors[field] && <p id={`${ids}-${field}-error`} className="mt-1 text-sm text-danger">{errors[field]}</p>}
               </div>
@@ -226,7 +228,7 @@ export function TransactionSearchView() {
             <Field key={field} label={t.form[field]}>
               <FieldSelect value={draft[field]} onChange={(event) => change(field, event.target.value)}>
                 <option value="">{words.any}</option>
-                {(field === "bank" ? index.banks : index.accounts).map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+                {(field === "bank" ? index.banks : index.accounts).map(({ key, label }) => <option key={key} value={key}>{localizeDigits(label, locale)}</option>)}
               </FieldSelect>
             </Field>
           ))}

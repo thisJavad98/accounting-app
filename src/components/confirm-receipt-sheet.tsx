@@ -5,7 +5,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { formatDateInput, formatTimeInput, parseLocalTimestamp } from "@/lib/date-input";
 import { dayKey, formatDayLong } from "@/lib/dates";
 import { currencies } from "@/lib/finance";
-import { formatMoney, formatMoneyInput, parseAmountInput, toLatinDigits, toPersianDigits } from "@/lib/format";
+import { formatAmountInput, formatMoney, formatMoneyInput, isIntegerCurrency, parseAmountInput, toLatinDigits, toPersianDigits } from "@/lib/format";
 import type { ReceiptReview } from "@/lib/receipt";
 import type { CategoryId, Currency, Locale, Transaction, TxKind } from "@/lib/types";
 import { CategoryPicker } from "./category-picker";
@@ -103,7 +103,7 @@ export function ConfirmReceiptSheet({ tx, review, old }: { tx: Transaction; revi
         <div className="grid grid-cols-2 gap-3">
           <label className="grid gap-1.5 text-sm font-semibold">
             {t.form.amount}
-            <input value={amount} onChange={(event) => setAmount(currency ? formatMoneyInput(event.target.value, locale, currency) : localizeDigits(event.target.value, locale))} inputMode="decimal" dir="ltr" className={inputClass} />
+            <input value={amount} onChange={(event) => setAmount(currency ? formatMoneyInput(event.target.value, locale, currency) : formatAmountInput(event.target.value, locale, 0))} inputMode={!currency || isIntegerCurrency(currency) ? "numeric" : "decimal"} dir="ltr" className={inputClass} />
           </label>
           <label className="grid gap-1.5 text-sm font-semibold">
             {t.settings.currency}
@@ -136,7 +136,7 @@ export function ConfirmReceiptSheet({ tx, review, old }: { tx: Transaction; revi
               {review.items.map((item) => (
                 <li key={`${item.title}-${item.amount}`} className="flex justify-between gap-3">
                   <span>{localizeDigits(item.title, locale)}</span>
-                  <span dir="ltr">{localizeDigits(String(item.amount), locale)}</span>
+                  <span dir="ltr">{formatMoney(item.amount, locale, currency || tx.originalCurrency || "IRT")}</span>
                 </li>
               ))}
             </ul>

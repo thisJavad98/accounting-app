@@ -1,13 +1,23 @@
 import type { CategoryId, Currency, Transaction } from "./types";
 
-export const currencies = ["IRT", "IRR", "USD", "EUR"] as const satisfies readonly Currency[];
+export const currencies = ["IRT", "IRR", "USD"] as const satisfies readonly Currency[];
 
 export const isIranianCurrency = (currency: Currency) => currency === "IRT" || currency === "IRR";
 
 const precision = { IRR: 0, IRT: 1, USD: 2, EUR: 2 } satisfies Record<Currency, number>;
+const displayPrecision = { IRR: 0, IRT: 0, USD: 2, EUR: 2 } satisfies Record<Currency, number>;
 
 export function currencyFractionDigits(currency: Currency): number {
   return precision[currency];
+}
+
+/** Rial and toman show and accept whole units. Only dollar keeps decimals. */
+export function displayFractionDigits(currency: Currency): number {
+  return displayPrecision[currency];
+}
+
+export function normalizeDisplayCurrency(currency: Currency): Currency {
+  return currency === "EUR" ? "IRT" : currency;
 }
 
 /** Parse the decimal representation, avoiding multiplication of binary fractions. */
@@ -35,10 +45,74 @@ export function transactionCurrency(tx: Transaction, legacyCurrency: Currency = 
   return tx.originalCurrency ?? legacyCurrency;
 }
 
-/** Preference controls presentation of Iranian money without translating foreign values. */
-export function reportCurrency(original: Currency, display?: Currency): Currency {
-  if (!display || !isIranianCurrency(original)) return original;
-  return isIranianCurrency(display) ? display : "IRT";
+function rateMinor(irrPerUsd?: number | null): bigint | null {
+  if (irrPerUsd == null || !Number.isFinite(irrPerUsd) || irrPerUsd <= 0) return null;
+  const rounded = Math.round(irrPerUsd);
+  return rounded > 0 ? BigInt(rounded) : null;
+}
+
+function divRound(numerator: bigint, denominator: bigint): bigint {
+  const negative = numerator < BigInt(0);
+  const absolute = negative ? -numerator : numerator;
+  const rounded = (absolute + denominator / BigInt(2)) / denominator;
+  return negative ? -rounded : rounded;
+}
+
+/** Iranian minor units are already rial. Dollar minor units are cents. */
+function toRialMinor(minor: bigint, currency: Currency, irrPerUsd?: number | null): bigint | null {
+  if (currency === "IRR" || currency === "IRT") return minor;
+  if (currency !== "USD") return null;
+  const rate = rateMinor(irrPerUsd);
+  return rate === null ? null : divRound(minor * rate, BigInt(100));
+}
+
+function fromRialMinor(rial: bigint, currency: Currency, irrPerUsd?: number | null): bigint | null {
+  if (currency === "IRR" || currency === "IRT") return rial;
+  if (currency !== "USD") return null;
+  const rate = rateMinor(irrPerUsd);
+  return rate === null ? null : divRound(rial * BigInt(100), rate);
+}
+
+export function convertMinor(
+  minor: bigint,
+  from: Currency,
+  to: Currency,
+  irrPerUsd?: number | null,
+): bigint | null {
+  if (from === to) return minor;
+  const rial = toRialMinor(minor, from, irrPerUsd);
+  return rial === null ? null : fromRialMinor(rial, to, irrPerUsd);
+}
+
+export function convertDisplayMoney(
+  value: number,
+  from: Currency,
+  to: Currency,
+  irrPerUsd?: number | null,
+): number | null {
+  const minor = moneyToMinor(value, from);
+  if (minor === null) return null;
+  const converted = convertMinor(BigInt(minor), from, to, irrPerUsd);
+  return converted === null ? null : minorToMoney(converted, to);
+}
+
+/** Settings choose the unit shown across the app. Stored amounts stay in their original currency. */
+export function reportCurrency(original: Currency, display?: Currency, irrPerUsd?: number | null): Currency {
+  if (!display) return original;
+  const target = normalizeDisplayCurrency(display);
+  if (original === target) return target;
+  return convertMinor(BigInt(0), original, target, irrPerUsd) === null ? original : target;
+}
+
+export function displayMinor(
+  minor: bigint,
+  from: Currency,
+  display: Currency | undefined,
+  irrPerUsd?: number | null,
+): { currency: Currency; minor: bigint } {
+  const currency = reportCurrency(from, display, irrPerUsd);
+  if (currency === from) return { currency, minor };
+  return { currency, minor: convertMinor(minor, from, currency, irrPerUsd) ?? minor };
 }
 
 export function transactionMinor(tx: Transaction, legacyCurrency: Currency = "IRT"): bigint {
@@ -75,6 +149,7 @@ export function summarizeTransactions(
   transactions: readonly Transaction[],
   displayCurrency?: Currency,
   legacyCurrency: Currency = "IRT",
+  irrPerUsd?: number | null,
 ): CurrencySummary[] {
   const groups = new Map<Currency, {
     count: number;
@@ -89,8 +164,10 @@ export function summarizeTransactions(
   }>();
   for (const tx of transactions) {
     if (tx.smsBalanceOnly) continue;
-    const currency = reportCurrency(transactionCurrency(tx, legacyCurrency), displayCurrency);
-    const minor = transactionMinor(tx, legacyCurrency);
+    const original = transactionCurrency(tx, legacyCurrency);
+    const converted = displayMinor(transactionMinor(tx, legacyCurrency), original, displayCurrency, irrPerUsd);
+    const currency = converted.currency;
+    const minor = converted.minor;
     const group = groups.get(currency) ?? {
       count: 0,
       income: zero,
@@ -148,6 +225,7 @@ export function recordedAccountMovement(
   transactions: readonly Transaction[],
   accountId: string,
   displayCurrency?: Currency,
+  irrPerUsd?: number | null,
 ): ReadonlyMap<Currency, bigint> {
   const movement = new Map<Currency, bigint>();
   for (const tx of transactions) {
@@ -156,9 +234,9 @@ export function recordedAccountMovement(
       ? Number(tx.toAccount === accountId) - Number(tx.fromAccount === accountId)
       : tx.accountId === accountId ? (tx.kind === "income" ? 1 : -1) : 0;
     if (sign === 0) continue;
-    const currency = reportCurrency(transactionCurrency(tx), displayCurrency);
-    const minor = transactionMinor(tx) * BigInt(sign);
-    movement.set(currency, (movement.get(currency) ?? zero) + minor);
+    const converted = displayMinor(transactionMinor(tx), transactionCurrency(tx), displayCurrency, irrPerUsd);
+    const minor = converted.minor * BigInt(sign);
+    movement.set(converted.currency, (movement.get(converted.currency) ?? zero) + minor);
   }
   return movement;
 }

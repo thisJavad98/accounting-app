@@ -23,7 +23,8 @@ import {
 } from "@/lib/dates";
 import { summarizeTransactions } from "@/lib/finance";
 import { availableReportCurrencies, scopedMonthDetails, transactionsInDays } from "@/lib/monthly-finance";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, localizeDigits } from "@/lib/format";
+import { useLivePrices } from "@/lib/use-live-prices";
 import type { Currency } from "@/lib/types";
 import { CategoryIcon } from "./category-icon";
 import { Money } from "./money";
@@ -66,10 +67,11 @@ export function ReportDetailView({ monthParam }: { monthParam: string }) {
   const [tab, setTab] = useState<"all" | "titles" | "unnecessary">("all");
   const [preferredUnit, setPreferredUnit] = useState<Currency | null>(null);
   const inMonth = useMemo(() => transactionsInDays(transactions, days[0], days[days.length - 1]), [transactions, days]);
-  const units = useMemo(() => availableReportCurrencies(inMonth, settings.currency), [inMonth, settings.currency]);
+  const { irrPerUsd } = useLivePrices(settings.currency);
+  const units = useMemo(() => availableReportCurrencies(inMonth, settings.currency, irrPerUsd), [inMonth, settings.currency, irrPerUsd]);
   const unit = preferredUnit && units.includes(preferredUnit) ? preferredUnit : units[0];
-  const data = useMemo(() => scopedMonthDetails(inMonth, unit), [inMonth, unit]);
-  const summary = useMemo(() => summarizeTransactions(data.entries, unit)[0], [data.entries, unit]);
+  const data = useMemo(() => scopedMonthDetails(inMonth, unit, irrPerUsd), [inMonth, unit, irrPerUsd]);
+  const summary = useMemo(() => summarizeTransactions(data.entries, unit, "IRT", irrPerUsd)[0], [data.entries, unit, irrPerUsd]);
   const activeTab = tab === "unnecessary" && data.unnecessaryIds.length === 0 ? "all" : tab;
 
   function goMonth(direction: 1 | -1) {
@@ -245,7 +247,7 @@ export function ReportDetailView({ monthParam }: { monthParam: string }) {
                           item.allUnnecessary ? "text-muted" : item.title ? "" : "text-brand-ink"
                         }`}
                       >
-                        {item.title || t.day.untitled}
+                        {item.title ? localizeDigits(item.title, locale) : t.day.untitled}
                       </span>
                       <span className="text-xs text-muted">{t.month.times(formatNumber(item.count, locale))}</span>
                     </div>

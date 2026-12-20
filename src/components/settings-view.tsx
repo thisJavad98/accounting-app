@@ -37,7 +37,7 @@ import { useStore } from "./store";
 import { chipClass, dangerButton, secondaryButton } from "./ui";
 
 const LOCALES: Locale[] = ["fa", "en"];
-const CURRENCIES: Currency[] = ["IRT", "IRR", "USD", "EUR"];
+const CURRENCIES: Currency[] = ["IRT", "IRR", "USD"];
 const THEMES: { value: Theme; icon: Icon }[] = [
   { value: "system", icon: Desktop },
   { value: "light", icon: Sun },
