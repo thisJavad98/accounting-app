@@ -5,9 +5,9 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { formatDateInput, formatTimeInput, parseLocalTimestamp } from "@/lib/date-input";
 import { dayKey, formatDayLong } from "@/lib/dates";
 import { currencies } from "@/lib/finance";
-import { formatMoney, formatMoneyInput, localizeDigits, parseAmountInput } from "@/lib/format";
+import { formatMoney, formatMoneyInput, parseAmountInput, toLatinDigits, toPersianDigits } from "@/lib/format";
 import type { ReceiptReview } from "@/lib/receipt";
-import type { CategoryId, Currency, Transaction, TxKind } from "@/lib/types";
+import type { CategoryId, Currency, Locale, Transaction, TxKind } from "@/lib/types";
 import { CategoryPicker } from "./category-picker";
 import { FieldSelect } from "./field-select";
 import { Sheet } from "./sheet";
@@ -15,6 +15,11 @@ import { useStore } from "./store";
 import { TransactionDateField } from "./transaction-date-field";
 import { TransactionTimeField } from "./transaction-time-field";
 import { dangerButton, inputClass, primaryButton } from "./ui";
+
+function localizeDigits(text: string, locale: Locale) {
+  const latin = toLatinDigits(text);
+  return locale === "fa" ? toPersianDigits(latin) : latin;
+}
 
 export function ConfirmReceiptSheet({ tx, review, old }: { tx: Transaction; review: ReceiptReview; old?: boolean }) {
   const { t, settings, confirmReceipt, rejectReceipt } = useStore();
