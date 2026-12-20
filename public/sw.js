@@ -1,4 +1,4 @@
-const CACHE = "dakhl-shell-1.5-smart-sms";
+const CACHE = "dakhl-shell-1.5-smart-sms-pwa";
 const SHELL = [
   "/app",
   "/app/transactions",

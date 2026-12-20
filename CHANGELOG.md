@@ -8,6 +8,7 @@
 - Block exact repeat imports in IndexedDB and distinguish same-amount transactions with different observed references. Provide a locally editable redacted sample for unsupported format reports.
 - Add a private, offline-capable SMS import route, bilingual iPhone setup, and a synthetic connection test. The [owner’s Shortcut blueprint](docs/DAKHL_IOS_SHORTCUT.md) includes iCloud publication and release configuration.
 - Document the configured public Shortcut share and keep every physical iPhone and Message Automation row marked untested until a device run is recorded.
+- Prepare Shortcut 1.1 so Message Automation opens the installed Home Screen app through `webapp://`. The installed app offers a tap-to-read clipboard prompt because iOS drops the import path. The current public share remains 1.0.0 until a verified 1.1.0 iCloud link is published.
 - Preserve the existing ledger, IndexedDB schema, backup versions, theme and navigation.
 
 

@@ -4,9 +4,9 @@ Copy a bank message and choose **Add → From bank SMS** in Dakhl. Paste directl
 
 ## iPhone
 
-Open **Settings → iPhone setup guide**. Production currently offers the official **Dakhl SMS** iCloud link, then walks through the personal Message Automation and a synthetic connection test. The sample test checks local parsing. It does not prove that the Shortcut or Message Automation ran on an iPhone. The fallback works without a Shortcut. Copy the text in Messages, open Dakhl from the Home Screen, and paste into the import form. Safari and Home Screen Dakhl may have separate local ledgers. Physical device status is in [docs/IOS_DEVICE_QA.md](docs/IOS_DEVICE_QA.md).
+Open **Settings → iPhone setup guide**. Add Dakhl to the Home Screen from `/app` first. Shortcut **1.1.0** copies accepted text to the local clipboard and opens the installed Home Screen app with `webapp://accounting-app-lemon-nine.vercel.app/app`. iOS ignores any path on that scheme, so Dakhl then offers **Read the SMS**. The current public share is still **1.0.0** and opens Safari until a verified 1.1.0 iCloud link is published. The sample test checks local parsing. It does not prove that the Shortcut or Message Automation ran on an iPhone. The fallback works without a Shortcut. Copy the text in Messages, open Dakhl from the Home Screen, and paste into the import form. Safari and Home Screen Dakhl may have separate local ledgers. Physical device status is in [docs/IOS_DEVICE_QA.md](docs/IOS_DEVICE_QA.md).
 
-The owner’s workflow, sharing steps, and configuration are in the [Dakhl SMS Shortcut blueprint](docs/DAKHL_IOS_SHORTCUT.md). The Shortcut opens this fixed route after copying accepted text to the local clipboard.
+The owner’s workflow, sharing steps, and configuration are in the [Dakhl SMS Shortcut blueprint](docs/DAKHL_IOS_SHORTCUT.md). Manual Safari import still uses this fixed HTTPS route:
 
 ```text
 https://accounting-app-lemon-nine.vercel.app/app/sms-import

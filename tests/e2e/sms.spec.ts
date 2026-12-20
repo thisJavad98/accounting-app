@@ -77,7 +77,12 @@ test("the iPhone guide tests the offline-capable import path without writing rec
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/app/settings/sms-ios");
   await expect(page.getByRole("heading", { name: "Connect bank SMS to Dakhl" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Get the Dakhl Shortcut" })).toBeDisabled();
+  const installLink = page.getByRole("link", { name: "Get the Dakhl Shortcut" });
+  if (await installLink.count()) {
+    await expect(installLink).toHaveAttribute("href", /^https:\/\/www\.icloud\.com\/shortcuts\/[a-f0-9]{32}$/);
+  } else {
+    await expect(page.getByRole("button", { name: "Get the Dakhl Shortcut" })).toBeDisabled();
+  }
   await page.getByRole("button", { name: /Create the Automation/ }).click();
   await expect(page.getByText(/both must match/)).toBeVisible();
   await page.getByRole("button", { name: /Test the import/ }).click();

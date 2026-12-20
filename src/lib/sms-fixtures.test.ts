@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { smsFixtures } from "../../tests/fixtures/sms/v1";
 import { analyzeBankSms, MAX_SMS_LENGTH, parseBankSmsBatch } from "./sms-parser";
 import { findBank, iranianBanks } from "./sms/banks";
-import { CONNECTION_SAMPLE, newerShortcut, shortcutConfig, testSmsConnection } from "./sms/connection";
+import { CONNECTION_SAMPLE, newerShortcut, shortcutConfig, shortcutOpensHomeScreen, testSmsConnection } from "./sms/connection";
+import { PWA_OPEN_URL } from "./site";
 import { redactSmsExample } from "./sms/redact";
 
 for (const fixture of smsFixtures) {
@@ -46,6 +47,11 @@ test("accepts only configured iCloud share links and compares semantic versions"
   assert.equal(newerShortcut("1.11.0", "1.9.9"), true);
   assert.equal(newerShortcut("1.9.0", "1.9.9"), false);
   assert.equal(newerShortcut("2.0.0", "2.0.0"), false);
+  assert.equal(shortcutOpensHomeScreen("1.0.0"), false);
+  assert.equal(shortcutOpensHomeScreen("1.1.0"), true);
+  assert.equal(shortcutOpensHomeScreen(null), false);
+  assert.equal(PWA_OPEN_URL, "webapp://accounting-app-lemon-nine.vercel.app/app");
+  assert.equal(PWA_OPEN_URL.includes("sms"), false);
 });
 
 test("bounds malformed messages and keeps rejection isolated within a batch", () => {

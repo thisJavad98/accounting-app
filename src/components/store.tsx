@@ -16,6 +16,7 @@ import { hasSeenOnboarding, ONBOARDING_TOUR_HASH } from "@/lib/onboarding";
 import { type PortfolioHolding } from "@/lib/portfolio";
 import { intakeSms, type PreparedSms } from "@/lib/sms-intake";
 import { consumeSmsHandover } from "@/lib/sms-handover";
+import { isStandaloneApp } from "@/lib/standalone";
 import { hasConnectionMarker, testSmsConnection, writeShortcutStatus } from "@/lib/sms/connection";
 import { MAX_SMS_LENGTH } from "@/lib/sms-parser";
 import { isCustomCategoryId, newCustomCategoryId, parseFavoriteCategories } from "@/lib/categories";
@@ -136,6 +137,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const channel = useRef<BroadcastChannel>(null);
   const refreshId = useRef(0);
   const smsBusy = useRef(false);
+  const pasteOfferDismissed = useRef(false);
 
   const settings = snapshot?.settings ?? appearance;
   const transactions = snapshot?.transactions ?? EMPTY;
@@ -269,25 +271,45 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!ready) return;
-    const check = () => {
+    const check = (offerStandalonePaste = false) => {
       const incoming = consumeSmsHandover();
-      if (!incoming) return;
-      if (incoming.type === "fragment") {
-        void receiveSms(incoming.raw, "legacy-link").then((opened) => { if (!opened) setSheet({ type: "sms" }); });
-      } else {
-        setSheet((current) => current?.type === "confirm" ? current : { type: "paste" });
-        if (incoming.type === "legacy-query") notify(t.sms.legacyLink);
-        if (incoming.type === "invalid") notify(t.sms.readFailed, "error");
+      if (incoming) {
+        if (incoming.type === "fragment") {
+          void receiveSms(incoming.raw, "legacy-link").then((opened) => { if (!opened) setSheet({ type: "sms" }); });
+        } else {
+          setSheet((current) => current?.type === "confirm" ? current : { type: "paste" });
+          if (incoming.type === "legacy-query") notify(t.sms.legacyLink);
+          if (incoming.type === "invalid") notify(t.sms.readFailed, "error");
+        }
+        return;
+      }
+      // webapp:// opens the installed PWA at its start URL and drops any path.
+      // Offer the clipboard read after a tap; iOS will not allow a silent paste.
+      if (offerStandalonePaste && isStandaloneApp() && hasSeenOnboarding() && !pasteOfferDismissed.current) {
+        setSheet((current) => current ?? { type: "paste" });
       }
     };
-    const onVisible = () => { if (document.visibilityState === "visible") check(); };
-    const events = ["pageshow", "popstate", "hashchange", "focus"] as const;
-    for (const name of events) window.addEventListener(name, check);
+    const onVisible = () => {
+      if (document.visibilityState === "hidden") {
+        pasteOfferDismissed.current = false;
+        return;
+      }
+      check(true);
+    };
+    const onPageShow = () => check(true);
+    const onPassive = () => check(false);
+    window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("popstate", onPassive);
+    window.addEventListener("hashchange", onPassive);
+    window.addEventListener("focus", onPassive);
     document.addEventListener("visibilitychange", onVisible);
-    const timer = window.setTimeout(check, 0);
+    const timer = window.setTimeout(() => check(true), 0);
     return () => {
       window.clearTimeout(timer);
-      for (const name of events) window.removeEventListener(name, check);
+      window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("popstate", onPassive);
+      window.removeEventListener("hashchange", onPassive);
+      window.removeEventListener("focus", onPassive);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [notify, ready, receiveSms, t.sms.legacyLink, t.sms.readFailed]);
@@ -336,7 +358,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, [notify, runMutation, t]);
 
-  const closeSheet = useCallback(() => setSheet(null), []);
+  const closeSheet = useCallback(() => {
+    setSheet((current) => {
+      if (current?.type === "paste") pasteOfferDismissed.current = true;
+      return null;
+    });
+  }, []);
   const dismissToast = useCallback(() => setToast(null), []);
 
   const value = useMemo<StoreValue>(() => {

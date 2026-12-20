@@ -363,7 +363,7 @@ const fa = {
     smsAndroid:
       "اندروید: متن پیامک را کپی کنید و در دخل از مسیر «افزودن ← از پیامک بانک» بچسبانید. اگر دخل هنوز در فهرست اشتراک‌گذاری دیده می‌شود، از روش کپی و چسباندن استفاده کنید.",
     smsIos:
-      "آیفون: با برنامه Shortcuts، پیامک بانک را در کلیپ‌بورد دستگاه کپی کنید و دخل را برای بررسی باز کنید.",
+      "آیفون: با برنامه Shortcuts، پیامک بانک را در کلیپ‌بورد دستگاه کپی کنید و دخل نصب‌شده روی صفحهٔ اصلی را برای بررسی باز کنید.",
     smsIosGuide: "راهنمای اتصال آیفون",
     smsIosGuideHint: "راه‌اندازی چسباندن خصوصی از Shortcuts",
     smsAuto:
@@ -374,7 +374,7 @@ const fa = {
     installButton: "نصب دخل",
     installed: "دخل روی این دستگاه نصب شده است.",
     installIos:
-      "در سافاری دکمه «اشتراک‌گذاری» را بزنید و «افزودن به صفحه اصلی» را انتخاب کنید.",
+      "از صفحهٔ دخل در سافاری دکمه «اشتراک‌گذاری» را بزنید و «افزودن به صفحه اصلی» را انتخاب کنید. گزینهٔ باز شدن به‌صورت برنامه را روشن بگذارید.",
     installOther:
       "از منوی مرورگر گزینه «نصب برنامه» یا «افزودن به صفحه اصلی» را انتخاب کنید.",
     offlineReady:
@@ -439,8 +439,9 @@ const fa = {
     get: "دریافت میان‌بر دخل",
     update: "به‌روزرسانی میان‌بر",
     pending: "لینک رسمی میان‌بر هنوز تنظیم نشده است. ورود با کپی و چسباندن آماده است.",
-    requirements: "برنامهٔ Shortcuts و آیفونی با گزینهٔ اتوماسیون Message لازم است.",
-    install: "لینک iCloud را باز کنید و در Shortcuts گزینهٔ Add Shortcut را بزنید.",
+    requirements: "اول دخل را از صفحهٔ /app به صفحهٔ اصلی آیفون اضافه کنید. سپس Shortcuts و اتوماسیون Message لازم است.",
+    install: "لینک iCloud را باز کنید و در Shortcuts گزینهٔ Add Shortcut را بزنید. میان‌بر نسخهٔ ۱.۱ برنامهٔ نصب‌شده را باز می‌کند، نه سافاری.",
+    installPublishedSafari: "لینک فعلی میان‌بر نسخهٔ منتشرشده را نصب می‌کند و هنوز سافاری را باز می‌کند. نسخهٔ ۱.۱ برنامهٔ صفحهٔ اصلی را باز می‌کند؛ تا انتشار لینک تازه، همین لینک فعلی در دسترس است.",
     selfReported: "خودم نصب میان‌بر را تأیید کردم",
     savedVersion: "نسخهٔ اعلام‌شده توسط شما",
     latestVersion: "آخرین نسخهٔ منتشرشده",
@@ -463,7 +464,7 @@ const fa = {
     testBody: "با متن ساختگی، شناسایی بانک، تاریخ و تبدیل ریال به تومان را آزمایش کنید. این نمونه در حساب‌ها یا تراکنش‌ها ذخیره نمی‌شود.",
     testRun: "آزمایش نمونه",
     testClipboard: "کپی نمونه و باز کردن ورودی",
-    testHandoff: "برای آزمایش خود میان‌بر، نمونه را در اجرای دستی Dakhl SMS به آن بدهید و سپس در دخل «چسباندن از کلیپ‌بورد» را بزنید.",
+    testHandoff: "برای آزمایش خود میان‌بر، نمونه را در اجرای دستی Dakhl SMS به آن بدهید. باید دخلِ صفحهٔ اصلی باز شود؛ سپس «خواندن پیامک» را بزنید.",
     results: {
       success: "آزمایش ورود موفق بود. بانک ملت، تاریخ و مبلغ ۲۶۰٬۰۰۰ تومان درست خوانده شد.",
       partial: "بخشی از نمونه خوانده شد. متن نمونه را دوباره بررسی کنید.",
@@ -474,7 +475,7 @@ const fa = {
       ["نصب یا به‌روزرسانی", "لینک iCloud را در آیفون باز کنید و پیش‌نمایش میان‌بر را در Shortcuts بررسی کنید. اگر نسخهٔ تازه با نام دیگری نصب شد، Run Shortcut را دوباره روی آن تنظیم کنید."],
       ["اتوماسیون اجرا نمی‌شود", "در Automation بررسی کنید تریگر Message فعال است و متن یا فرستنده با شرط شما تطابق دارد. ورودی Run Shortcut باید Content پیام باشد."],
       ["دسترسی به کلیپ‌بورد", "در پیام مجوز iOS، چسباندن را در صورت تمایل تأیید کنید. می‌توانید پیامک را در کادر متن هم دستی بچسبانید."],
-      ["Safari یا گوشی قفل است", "اگر Safari باز شد، پیام را در برنامهٔ نصب‌شده از صفحهٔ اصلی بچسبانید تا در دفتر همان برنامه ثبت شود. اگر گوشی قفل است، پس از باز کردن قفل پیامک را دستی کپی کنید."],
+      ["سافاری باز می‌شود یا گوشی قفل است", "دخل را از صفحهٔ /app به صفحهٔ اصلی اضافه کنید و میان‌بر را به نسخهٔ ۱.۱ به‌روز کنید. اگر هنوز سافاری باز شد، پیام را در دخلِ صفحهٔ اصلی بچسبانید. اگر گوشی قفل است، پس از باز کردن قفل پیامک را دستی کپی کنید."],
       ["قالب پیامک خوانده نمی‌شود", "متن کامل را وارد کنید. اگر مبلغ یا حساب مشخص نیست، آن را با گردش حساب بررسی و در فرم اصلاح کنید."],
       ["مبلغ یا واحد متفاوت است", "واحد را با متن بانک تطبیق دهید و در فرم اصلاح کنید. هر ۱۰ ریال برابر یک تومان است."],
       ["پیامک تکراری است", "پیام یکسان دوباره ذخیره نمی‌شود. اگر تراکنش دیگری با همان مبلغ دارید، تاریخ و شمارهٔ پیگیری را بررسی کنید."],
@@ -920,7 +921,7 @@ const en: Dictionary = {
     smsAndroid:
       "Android: copy the message and paste it in Dakhl under Add → From bank SMS. Use this method if an older installation still lists Dakhl in the share menu.",
     smsIos:
-      "iPhone: use Shortcuts to copy matching bank messages to your local clipboard and open Dakhl for review.",
+      "iPhone: use Shortcuts to copy matching bank messages to your local clipboard and open the Home Screen Dakhl app for review.",
     smsIosGuide: "iPhone setup guide",
     smsIosGuideHint: "Set up private clipboard import with Shortcuts",
     smsAuto:
@@ -930,7 +931,7 @@ const en: Dictionary = {
       "Add Dakhl to your Home Screen, then open it once online to prepare for offline use.",
     installButton: "Install Dakhl",
     installed: "Dakhl is installed on this device.",
-    installIos: "In Safari, tap Share, then choose Add to Home Screen.",
+    installIos: "On the Dakhl app page in Safari, tap Share, then Add to Home Screen. Leave Open as Web App turned on.",
     installOther:
       "Open the browser menu and choose Install app or Add to Home Screen.",
     offlineReady:
@@ -993,8 +994,9 @@ const en: Dictionary = {
     get: "Get the Dakhl Shortcut",
     update: "Update Shortcut",
     pending: "The official Shortcut link is pending. Manual copy and paste is available.",
-    requirements: "You’ll need Shortcuts and an iPhone with the Message automation trigger.",
-    install: "Open the iCloud link and tap Add Shortcut in Shortcuts.",
+    requirements: "First add Dakhl to the Home Screen from /app. Then you’ll need Shortcuts and the Message automation trigger.",
+    install: "Open the iCloud link and tap Add Shortcut in Shortcuts. Version 1.1 opens the installed Home Screen app, not Safari.",
+    installPublishedSafari: "The current public link installs the published Shortcut and still opens Safari. Version 1.1 opens the Home Screen app; until that share is published, this current link is the one available.",
     selfReported: "I confirm I installed this version",
     savedVersion: "Version you reported",
     latestVersion: "Latest published version",
@@ -1017,7 +1019,7 @@ const en: Dictionary = {
     testBody: "Use a synthetic message to check the bank, date and rial-to-toman conversion. The sample leaves transactions and balances untouched.",
     testRun: "Test with sample",
     testClipboard: "Copy sample and open import",
-    testHandoff: "To test the Shortcut itself, pass the sample to Dakhl SMS in a manual run, then tap Paste from clipboard in Dakhl.",
+    testHandoff: "To test the Shortcut itself, pass the sample to Dakhl SMS in a manual run. Home Screen Dakhl should open; then tap Read the SMS.",
     results: {
       success: "Import test passed. Dakhl read Bank Mellat, the date and 260,000 tomans.",
       partial: "Part of the sample was recognized. Check the example and try again.",
@@ -1028,7 +1030,7 @@ const en: Dictionary = {
       ["Installation or update", "Open the iCloud link on iPhone and review the preview in Shortcuts. If an update installs with a different name, reselect it in Run Shortcut."],
       ["Automation does not run", "Check that the Message trigger is enabled and that the message matches your sender or phrase. Pass its Content to Run Shortcut."],
       ["Clipboard permission", "Allow pasting when iOS asks, or paste the message directly into the text field."],
-      ["Safari opens or the phone is locked", "Paste into Home Screen Dakhl to save in that installation’s ledger. If the phone is locked, unlock it and copy the message manually."],
+      ["Safari opens or the phone is locked", "Add Dakhl to the Home Screen from /app and update the Shortcut to version 1.1. If Safari still opens, paste into Home Screen Dakhl. If the phone is locked, unlock it and copy the message manually."],
       ["Unsupported message or missing details", "Paste the complete message. Compare the amount and account with your bank statement and correct the form."],
       ["Wrong amount or currency", "Check the currency in the bank message and correct it in the form. Ten rials equal one toman."],
       ["Duplicate message", "Dakhl blocks the same message from saving twice. Check the time and reference for a separate payment with the same amount."],

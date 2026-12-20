@@ -4,7 +4,7 @@ import { AppleLogo, CaretLeft, CaretRight, Check, ClipboardText, DownloadSimple,
 import { useState } from "react";
 import { formatNumber } from "@/lib/format";
 import { CONNECTION_SAMPLE, newerShortcut, officialShortcut, readShortcutStatus, SHORTCUT_VERSION,
-  SMS_IMPORT_PATH, subscribeShortcutStatus, testSmsConnection, writeShortcutStatus } from "@/lib/sms/connection";
+  shortcutOpensHomeScreen, SMS_IMPORT_PATH, subscribeShortcutStatus, testSmsConnection, writeShortcutStatus } from "@/lib/sms/connection";
 import { useEffect } from "react";
 import { AppLink } from "./app-link";
 import { useStore } from "./store";
@@ -95,7 +95,7 @@ export function SmsIosGuide() {
         </h2>
         {stage === 0 && <>
           <p className="text-muted">{g.requirements}</p>
-          <p>{link ? g.install : g.pending}</p>
+          <p>{link ? (shortcutOpensHomeScreen(version) ? g.install : g.installPublishedSafari) : g.pending}</p>
           {link ? (
             <a href={link} rel="noreferrer" className={primaryButton}><DownloadSimple size={20} aria-hidden />{g.get}</a>
           ) : (

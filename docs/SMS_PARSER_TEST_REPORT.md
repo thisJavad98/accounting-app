@@ -23,10 +23,10 @@ The benchmark isolates normalization, parsing and batch segmentation on a warm l
 | Production build | Passed | Passed |
 | ESLint | Passed | Passed |
 | TypeScript | Passed | Passed |
-| Unit suite | 75 passed | 348 passed |
+| Unit suite | 75 passed | 349 passed |
 | Browser suite, Chromium and Pixel 7 | 18 passed | 20 passed |
 
-The 2026-12-20 re-run used Node v22.23.4: lint, typecheck, 348 unit tests, production build with 22 routes, and 20 Playwright tests all passed. Production Chromium also loaded the Persian and English iPhone guides and the configured Shortcut install link. Physical Safari, Home Screen, Shortcut installation and Message Automation remain **UNTESTED**; see the [iPhone device checklist](IOS_DEVICE_QA.md).
+The 2026-12-20 re-run used Node v22.23.4: lint, typecheck, 349 unit tests, production build with 22 routes, and 20 Playwright tests all passed. A local Chromium check also loaded the Persian and English iPhone guides, confirmed the current public Shortcut link, and confirmed that a standalone launch offers **Read the SMS**. Physical Safari, Home Screen, Shortcut installation and Message Automation remain **UNTESTED**; see the [iPhone device checklist](IOS_DEVICE_QA.md).
 
 ## Fixture metrics
 

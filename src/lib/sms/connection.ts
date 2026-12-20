@@ -1,7 +1,7 @@
 import { parseBankSms } from "../sms-parser";
 
 export const SMS_IMPORT_PATH = "/app/sms-import";
-export const SHORTCUT_VERSION = "1.0.0";
+export const SHORTCUT_VERSION = "1.1.0";
 export const CONNECTION_MARKER = "DAKHL SMS TEST";
 export const CONNECTION_SAMPLE = "بانک ملت\nبرداشت: ۲٬۶۰۰٬۰۰۰ ریال\nحساب: ****۰۰۰۰\n۱۴۰۵/۰۱/۰۱ ۱۰:۳۰\n" + CONNECTION_MARKER;
 export function hasConnectionMarker(raw: string) {
@@ -25,6 +25,10 @@ export const officialShortcut = shortcutConfig(
   process.env.NEXT_PUBLIC_DAKHL_SHORTCUT_URL,
   process.env.NEXT_PUBLIC_DAKHL_SHORTCUT_VERSION,
 );
+
+export function shortcutOpensHomeScreen(version: string | null) {
+  return !!version && !newerShortcut("1.1.0", version);
+}
 
 export function newerShortcut(latest: string, current: string): boolean {
   const versions = [latest, current].map((version) => version.split(".").map(Number));
