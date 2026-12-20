@@ -7,6 +7,7 @@ import { consumeSmsHandover } from "@/lib/sms-handover";
 import { Bento } from "./bento";
 import { Hero } from "./hero";
 import { LandingNav } from "./nav";
+import { NewFeatures } from "./new-features";
 import {
   BankMarquee,
   FinalCta,
@@ -32,6 +33,7 @@ export function Landing() {
       <LandingNav copy={copy} locale={locale} />
       <main>
         <Hero copy={copy} locale={locale} />
+        <NewFeatures copy={copy} locale={locale} />
         <SmsStory copy={copy} />
         <SavingsShowcase copy={copy} locale={locale} />
         <PortfolioShowcase copy={copy} locale={locale} />

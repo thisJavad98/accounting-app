@@ -1,4 +1,4 @@
-const CACHE = "dakhl-shell-1.5-smart-sms-pwa";
+const CACHE = "dakhl-shell-2026-12-20-release-notes";
 const SHELL = [
   "/app",
   "/app/transactions",
@@ -49,6 +49,10 @@ async function installShell() {
 
 self.addEventListener("install", (event) => {
   event.waitUntil(installShell());
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {

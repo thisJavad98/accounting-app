@@ -9,8 +9,41 @@ const fa = {
   switchTo: "English",
   hero: {
     title: "پیامک بانک می‌آید، حساب‌تان مرتب می‌شود.",
-    body: "دخل پیامک بانک را می‌خواند، خرج‌ها را مرتب می‌کند، پس‌انداز نقد و طلا و دلار و تتر را با قیمت زنده بازار می‌سنجد و آخر ماه نشان می‌دهد چقدر از حقوق‌تان را می‌توانید نگه دارید.",
+    body: "دخل پیامک بانک و عکس رسید را می‌خواند، خرج‌ها را با واحد پول خودتان نشان می‌دهد و آخر ماه می‌گوید چقدر می‌توانید نگه دارید.",
     notification: { from: "بلو", text: "برداشت ۲,۶۰۰,۰۰۰ ریال از حساب شما" },
+  },
+  fresh: {
+    title: "تازه‌های دخل",
+    body: "رسید را عکس بگیرید، واحد پول را یک‌بار انتخاب کنید، و بعد از هر به‌روزرسانی تغییرات را ببینید.",
+    receipt: {
+      title: "از روی رسید ثبت کنید",
+      body: "عکس رسید کارت‌به‌کارت، فیش کارتخوان یا فاکتور فروشگاه را انتخاب کنید. مبلغ و تاریخ خوانده می‌شود و شما پیش از ثبت آن‌ها را بررسی می‌کنید. تصویر در دفتر ذخیره نمی‌شود.",
+      sample: "نمونه رسید",
+      review: "بررسی پیش از ثبت",
+      amount: "مبلغ",
+      amountValue: "۱٬۲۵۰٬۰۰۰ ریال",
+      date: "تاریخ",
+      dateValue: "۲۹ آذر ۱۴۰۵، ۱۴:۳۹",
+      confirm: "تأیید و ثبت",
+    },
+    currency: {
+      title: "یک واحد پول برای کل دخل",
+      body: "در تنظیمات تومان، ریال یا دلار را انتخاب کنید. همه مبلغ‌ها همان واحد را نشان می‌دهند. ریال و تومان اعشار ندارند.",
+      recorded: "مبلغ ثبت‌شده",
+      recordedValue: "۱٬۲۵۰٬۰۰۰ ریال",
+      toman: "تومان",
+      rial: "ریال",
+      dollar: "دلار",
+      tomanValue: "۱۲۵٬۰۰۰",
+      rialValue: "۱٬۲۵۰٬۰۰۰",
+      dollarValue: "۰٫۴۴",
+      dollarHint: "نمونه با قیمت فرضی دلار",
+    },
+    updates: {
+      title: "تغییر هر نسخه را ببینید",
+      body: "بعد از به‌روزرسانی، فهرست تغییرات تمام‌صفحه باز می‌شود. دکمه به‌روزرسانی برنامه، دخل را در مرورگر، صفحه اصلی و اندروید تازه می‌کند.",
+      action: "به‌روزرسانی برنامه",
+    },
   },
   story: {
     title: "یک پیامک، شش جواب",
@@ -143,7 +176,7 @@ const fa = {
   steps: {
     title: "سه حرکت، یک ماه مرتب",
     items: [
-      { title: "بفرستید", body: "پیامک بانک را کپی کنید و در دخل بچسبانید. مبلغ، بانک و تاریخ از متن خوانده می‌شود و می‌توانید پیش از ثبت آن‌ها را بررسی کنید." },
+      { title: "ثبت کنید", body: "پیامک بانک را بچسبانید یا عکس رسید را انتخاب کنید. مبلغ و تاریخ خوانده می‌شود و پیش از ثبت آن‌ها را بررسی می‌کنید." },
       { title: "بنویسید", body: "یک عنوان کوتاه و دلیل پرداخت بنویسید. پیشنهادها از خرج‌های قبلی خودتان می‌آیند." },
       { title: "پس‌انداز کنید", body: "خرج‌های غیرضروری را کم کنید، نقد و طلا و دلار و تتر را ثبت کنید و با قیمت زنده بازار سود و زیان‌تان را ببینید." },
     ],
@@ -161,8 +194,41 @@ const en: LandingCopy = {
   switchTo: "فارسی",
   hero: {
     title: "Your bank texts you. Your books update.",
-    body: "Dakhl reads each bank SMS, organizes spending, tracks cash, gold, dollar, and Tether savings against live market prices, and helps you keep more of your salary at month-end.",
+    body: "Dakhl reads bank SMS and receipt photos, shows every amount in your chosen currency, and helps you keep more of your salary at month-end.",
     notification: { from: "Blu Bank", text: "IRR 2,600,000 debited from your account" },
+  },
+  fresh: {
+    title: "New in Dakhl",
+    body: "Photograph a receipt, pick one currency, and see what changed after each update.",
+    receipt: {
+      title: "Log a payment from a receipt",
+      body: "Choose a card-to-card screenshot, POS slip, or store invoice. Amount and date are read, and you review them before anything is saved. The image is not stored in the ledger.",
+      sample: "Sample receipt",
+      review: "Review before saving",
+      amount: "Amount",
+      amountValue: "1,250,000 rial",
+      date: "Date",
+      dateValue: "20 Dec 2026, 14:39",
+      confirm: "Confirm and save",
+    },
+    currency: {
+      title: "One currency for all of Dakhl",
+      body: "Choose toman, rial, or dollar in settings. Every amount follows that unit. Rial and toman stay whole numbers.",
+      recorded: "Recorded amount",
+      recordedValue: "1,250,000 rial",
+      toman: "Toman",
+      rial: "Rial",
+      dollar: "Dollar",
+      tomanValue: "125,000",
+      rialValue: "1,250,000",
+      dollarValue: "0.44",
+      dollarHint: "Sample using an illustrative dollar price",
+    },
+    updates: {
+      title: "See what each version changed",
+      body: "After an update, a full-screen list of changes opens. The update button refreshes Dakhl in the browser, on the Home Screen, and in the Android app.",
+      action: "Update the app",
+    },
   },
   story: {
     title: "One SMS, six answers",
@@ -205,7 +271,7 @@ const en: LandingCopy = {
   },
   portfolio: {
     eyebrow: "New · Savings & live market prices",
-    title: "Cash, gold, dollars, or Tether — see today’s value and your P/L.",
+    title: "Cash, gold, dollars, or Tether: see today’s value and your P/L.",
     body: "Log savings in gold soot/grams, USD, Tether, or cash. A live ticker for gold, coin, dollar, and USDT slides across the top, and you see value plus profit or loss in the moment.",
     cta: "Open savings",
     tickerBadge: "LIVE",
@@ -295,12 +361,12 @@ const en: LandingCopy = {
   steps: {
     title: "Three moves, one tidy month",
     items: [
-      { title: "Paste a message", body: "Copy a bank SMS and paste it into Dakhl. Review the amount, bank and date before you save." },
+      { title: "Record it", body: "Paste a bank SMS or choose a receipt photo. Review the amount and date before you save." },
       { title: "Note", body: "Add a short title and why you paid. Suggestions come from your own past entries." },
       { title: "Save", body: "Cut unnecessary buys, log cash, gold, dollars, and Tether, and track P/L against live market prices." },
     ],
   },
-  final: { title: "Start with your next bank SMS.", body: "Free, no sign-up — spending and savings on this phone." },
+  final: { title: "Start with your next bank SMS.", body: "Free, no sign-up. Spending and savings stay on this phone." },
   footer: "Your data is stored only in this browser.",
 };
 

@@ -8,7 +8,7 @@
 /*
   Shape system: surfaces rounded-2xl (16px), bottom sheets 24px top corners,
   inputs rounded-xl (12px), every button / chip is a full pill.
-  Z-index scale: nav 30, sheet 40, toast 50.
+  Z-index scale: nav 30, sheet 40, toast 50, release notes 60.
 */
 
 :root {

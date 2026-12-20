@@ -15,6 +15,8 @@ test("first launch shows onboarding and can switch theme and language", async ({
   await page.goto("/app");
   await expect(page.getByRole("heading", { name: /You control what you record/ })).toBeVisible();
   await page.getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Dakhl was updated" })).toBeVisible();
+  await page.getByRole("button", { name: "Got it", exact: true }).click();
   await page.goto("/app/settings");
   await page.getByRole("button", { name: "Dark", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -31,7 +33,10 @@ test("legacy cookie records migrate once and survive reload", async ({ page, con
     { name: "dk_tn", value: "1", url: baseURL! },
     { name: "dk_t0", value: payload, url: baseURL! },
   ]);
-  await page.addInitScript(() => localStorage.setItem("dakhl:onboarding:v1", "1"));
+  await page.addInitScript(() => {
+    localStorage.setItem("dakhl:onboarding:v1", "1");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-20-receipt-currency");
+  });
   await page.goto("/app/transactions");
   await expect(page.getByText("Synthetic bread", { exact: true })).toBeVisible();
   await page.reload();
@@ -40,7 +45,10 @@ test("legacy cookie records migrate once and survive reload", async ({ page, con
 
 test("exported backup restores the same synthetic totals after a merge", async ({ page, context, baseURL }) => {
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
-  await page.addInitScript(() => localStorage.setItem("dakhl:onboarding:v1", "1"));
+  await page.addInitScript(() => {
+    localStorage.setItem("dakhl:onboarding:v1", "1");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-20-receipt-currency");
+  });
   await page.goto("/app");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: /Add manually/ }).click();

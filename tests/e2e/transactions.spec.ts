@@ -2,7 +2,10 @@ import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ context, page, baseURL }) => {
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
-  await page.addInitScript(() => localStorage.setItem("dakhl:onboarding:v1", "1"));
+  await page.addInitScript(() => {
+    localStorage.setItem("dakhl:onboarding:v1", "1");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-20-receipt-currency");
+  });
   await page.goto("/app");
 });
 

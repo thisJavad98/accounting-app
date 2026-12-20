@@ -418,6 +418,10 @@ const fa = {
     offlineNotReady:
       "برای فعال شدن حالت آفلاین، یک‌بار با اینترنت برنامه را باز کنید.",
     offlineNow: "الان آفلاین هستید.",
+    updateApp: "به‌روزرسانی برنامه",
+    updateAppBusy: "در حال به‌روزرسانی…",
+    updateAppHint: "آخرین نسخه دخل را می‌گیرد و برنامه را تازه می‌کند. روی وب، صفحه اصلی و برنامه اندروید همین کار انجام می‌شود.",
+    updateAppOffline: "برای به‌روزرسانی به اینترنت وصل شوید.",
     copy: "کپی",
     copied: "کپی شد",
     storage: "ذخیره‌سازی",
@@ -593,6 +597,11 @@ const fa = {
     EUR: "یورو",
   } satisfies Record<Currency, string>,
   languages: { fa: "فارسی", en: "English" } satisfies Record<Locale, string>,
+  releaseNotes: {
+    title: "دخل به‌روز شد",
+    body: "این تغییرات در نسخه فعلی آمده است. برای دیدن آخرین نسخه، برنامه را به‌روز کنید.",
+    later: "متوجه شدم",
+  },
   loading: "در حال بارگذاری",
   close: "بستن",
 };
@@ -1010,6 +1019,10 @@ const en: Dictionary = {
       "Ready for offline: you opened the app online once and its pages are cached.",
     offlineNotReady: "Open the app once online to enable offline use.",
     offlineNow: "You are offline now.",
+    updateApp: "Update the app",
+    updateAppBusy: "Updating…",
+    updateAppHint: "Fetches the latest Dakhl and refreshes the app. This works for the website, Home Screen, and Android app.",
+    updateAppOffline: "Connect to the internet to update.",
     copy: "Copy",
     copied: "Copied",
     storage: "Storage",
@@ -1179,6 +1192,11 @@ const en: Dictionary = {
   },
   currencies: { IRT: "Toman", IRR: "IRR", USD: "USD", EUR: "EUR" },
   languages: { fa: "فارسی", en: "English" },
+  releaseNotes: {
+    title: "Dakhl was updated",
+    body: "These changes are in the current version. Update the app to load the latest version.",
+    later: "Got it",
+  },
   loading: "Loading",
   close: "Close",
 };

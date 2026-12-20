@@ -35,6 +35,7 @@ import { LogoMark } from "./logo";
 import { installPrompt } from "./service-worker";
 import { useStore } from "./store";
 import { chipClass, dangerButton, secondaryButton } from "./ui";
+import { UpdateAppButton } from "./update-app-button";
 
 const LOCALES: Locale[] = ["fa", "en"];
 const CURRENCIES: Currency[] = ["IRT", "IRR", "USD"];
@@ -90,6 +91,10 @@ function InstallCard() {
         ) : (
           <p className="text-sm leading-relaxed text-muted">{ios ? t.settings.installIos : t.settings.installOther}</p>
         ))}
+      <div className="flex flex-col gap-2">
+        <p className="text-sm leading-relaxed text-muted">{t.settings.updateAppHint}</p>
+        <UpdateAppButton className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-brand px-5 text-sm font-bold text-on-brand active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45" />
+      </div>
     </div>
   );
 }

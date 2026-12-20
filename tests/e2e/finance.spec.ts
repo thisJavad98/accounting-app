@@ -5,6 +5,13 @@ import type { Transaction } from "../../src/lib/types";
 
 test.use({ serviceWorkers: "block" });
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("dakhl:onboarding:v1", "1");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-20-receipt-currency");
+  });
+});
+
 const at = new Date(2026, 8, 15, 12).getTime();
 const fixtureEntry: Transaction = {
   id: "synthetic-expense",

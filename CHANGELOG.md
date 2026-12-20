@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased · Release notes and currency display
+
+- Show a full-screen list of user-facing changes after each production update.
+- Add an update button that checks the service worker and reloads Dakhl on the website, Home Screen, and Android TWA.
+- Apply the settings currency across the app, keep rial and toman as whole grouped amounts, and convert dollar with the daily price.
+- Present receipt import, settings currency, and in-app update notes on the landing page.
+
 ## Unreleased · Receipt OCR
 
 - Add an independent Rust receipt engine with a local HTTP API, quality gate, and Persian/Latin OCR.

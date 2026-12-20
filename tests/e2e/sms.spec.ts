@@ -25,6 +25,7 @@ test("clipboard import requires review, preserves rial fields and deduplicates a
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL }]);
   await context.addInitScript((text) => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-20-receipt-currency");
     Object.defineProperty(navigator, "clipboard", {
       value: {
         readText: async () => {
@@ -73,7 +74,10 @@ test("clipboard import requires review, preserves rial fields and deduplicates a
 
 test("the iPhone guide tests the offline-capable import path without writing records", async ({ context, page, baseURL }) => {
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
-  await page.addInitScript(() => window.localStorage.setItem("dakhl:onboarding:v1", "1"));
+  await page.addInitScript(() => {
+    localStorage.setItem("dakhl:onboarding:v1", "1");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-20-receipt-currency");
+  });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/app/settings/sms-ios");
   await expect(page.getByRole("heading", { name: "Connect bank SMS to Dakhl" })).toBeVisible();

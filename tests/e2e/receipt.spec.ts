@@ -12,7 +12,10 @@ async function openReceipt(page: import("@playwright/test").Page) {
 
 test("receipt import requires review, saves after confirm, and rejects duplicates", async ({ context, page, baseURL }) => {
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
-  await page.addInitScript(() => localStorage.setItem("dakhl:onboarding:v1", "1"));
+  await page.addInitScript(() => {
+    localStorage.setItem("dakhl:onboarding:v1", "1");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-20-receipt-currency");
+  });
   await page.goto("/app");
 
   await openReceipt(page);
@@ -44,7 +47,10 @@ test("receipt import requires review, saves after confirm, and rejects duplicate
 
 test("Persian receipt review shows extracted fields before save", async ({ context, page, baseURL }) => {
   await context.addCookies([{ name: "dk_lang", value: "fa", url: baseURL! }]);
-  await page.addInitScript(() => localStorage.setItem("dakhl:onboarding:v1", "1"));
+  await page.addInitScript(() => {
+    localStorage.setItem("dakhl:onboarding:v1", "1");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-20-receipt-currency");
+  });
   await page.goto("/app");
 
   await page.getByRole("button", { name: "افزودن", exact: true }).click();
@@ -70,7 +76,10 @@ test("Persian receipt review shows extracted fields before save", async ({ conte
 
 test("failed receipts are not saved", async ({ context, page, baseURL }) => {
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
-  await page.addInitScript(() => localStorage.setItem("dakhl:onboarding:v1", "1"));
+  await page.addInitScript(() => {
+    localStorage.setItem("dakhl:onboarding:v1", "1");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-20-receipt-currency");
+  });
   await page.goto("/app");
   await openReceipt(page);
   const sheet = page.getByRole("dialog", { name: "Payment receipt" });
