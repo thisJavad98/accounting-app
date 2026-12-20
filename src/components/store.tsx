@@ -254,7 +254,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const deleteBalance = useCallback(async (id: string, expectedVersion?: number | null) => {
     const cleared = await runMutation((db) => clearReportedBalance(db, id, expectedVersion));
     if (!cleared?.value) return false;
-    const { previous, removed } = cleared.value;
+    const { previous, removedIds } = cleared.value;
+    const removed = new Set(removedIds);
     setToast({
       id: ++toastId.current,
       message: t.toast.deleted,
@@ -262,16 +263,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       actionLabel: fa ? "بازگردانی" : "Undo",
       action: () => {
         void runMutation(async (db) => {
-          if (removed) await saveRecords(db, [previous], undefined, "undo");
-          else {
+          const deleted = previous.filter((record) => removed.has(record.id));
+          if (deleted.length) await saveRecords(db, deleted, undefined, "undo");
+          for (const record of previous) {
+            if (removed.has(record.id)) continue;
             await saveReportedBalance(db, {
-              id: previous.id,
-              balance: previous.balance ?? 0,
-              balanceCurrency: previous.balanceCurrency ?? previous.originalCurrency ?? settings.currency,
-              at: previous.at,
-              accountId: previous.accountId,
-              bank: previous.bank,
-              title: previous.title,
+              id: record.id,
+              balance: record.balance ?? 0,
+              balanceCurrency: record.balanceCurrency ?? record.originalCurrency ?? settings.currency,
+              at: record.at,
+              accountId: record.accountId,
+              bank: record.bank,
+              title: record.title,
             });
           }
         }).then((saved) => { if (saved) notify(t.toast.saved); });

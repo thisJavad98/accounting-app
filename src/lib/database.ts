@@ -2,6 +2,7 @@ import { isKnownCategory, parseFavoriteCategories } from "./categories";
 import { clearMigratedCookies, legacyCookies, prepareLegacy, type MigrationIssue } from "./legacy-data";
 import { DEFAULT_SETTINGS, ledgerTotals, RecordError, validateAccount, validateHolding, validateRelationships, validateSettings, validateTransaction } from "./records";
 import type { PortfolioHolding } from "./portfolio";
+import { reportedBalanceKey } from "./inventory";
 import type { Account, CategoryId, Currency, Settings, Transaction } from "./types";
 
 export const DB_NAME = "dakhl";
@@ -337,28 +338,42 @@ export function saveReportedBalance(db: IDBDatabase, input: ReportedBalanceInput
   });
 }
 
-/** Removes only the reported balance. A spending or income record stays in the ledger. */
+/** Removes the displayed reported balance and the older observations hidden behind the same account row. */
 export function clearReportedBalance(db: IDBDatabase, id: string, expectedVersion?: number | null) {
-  return run(db, ["transactions"], "readwrite", async (tx) => {
+  return run(db, ["transactions", "accounts"], "readwrite", async (tx) => {
     const store = tx.objectStore("transactions");
-    const previous: Transaction | undefined = await result(store.get(id));
+    const [previous, transactions, accounts] = await Promise.all([
+      result(store.get(id)) as Promise<Transaction | undefined>,
+      all<Transaction>(tx, "transactions"),
+      all<Account>(tx, "accounts"),
+    ]);
     if (!previous || previous.balance === null) throw new RecordError("missing");
     if (expectedVersion !== undefined && (previous.updatedAt ?? null) !== expectedVersion) {
       throw new RecordError("conflict");
     }
-    if (previous.smsBalanceOnly) {
-      store.delete(id);
-      return { previous, removed: true as const };
+    const key = reportedBalanceKey(previous, accounts);
+    const group = key
+      ? transactions.filter((record) => record.balance !== null && reportedBalanceKey(record, accounts) === key)
+      : [previous];
+    const cleared: Transaction[] = [];
+    const removedIds: string[] = [];
+    for (const record of group) {
+      cleared.push(record);
+      if (record.smsBalanceOnly) {
+        store.delete(record.id);
+        removedIds.push(record.id);
+        continue;
+      }
+      const next = validateTransaction({
+        ...record,
+        balance: null,
+        balanceMinor: undefined,
+        balanceCurrency: undefined,
+        updatedAt: nextUpdatedAt(record),
+      });
+      await result(store.put(next));
     }
-    const record = validateTransaction({
-      ...previous,
-      balance: null,
-      balanceMinor: undefined,
-      balanceCurrency: undefined,
-      updatedAt: nextUpdatedAt(previous),
-    });
-    await result(store.put(record));
-    return { previous, removed: false as const };
+    return { previous: cleared, removedIds };
   });
 }
 

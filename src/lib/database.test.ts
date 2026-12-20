@@ -4,8 +4,9 @@ import { afterEach, describe, it } from "node:test";
 import { deflateSync } from "fflate";
 import {
   classifyExpenses, clearReportedBalance, deleteRecord, mergeRestore, migrateLegacy, openDatabase, readDatabase,
-  readMigrationRecovery, saveRecords, saveReportedBalance,
+  readMigrationRecovery, saveAccount, saveRecords, saveReportedBalance,
 } from "./database";
+import { computeBankInventories } from "./inventory";
 import { ledgerTotals } from "./records";
 import type { Transaction } from "./types";
 
@@ -255,18 +256,87 @@ describe("reported balances", () => {
     assert.equal(attached.balance, 2500);
 
     const cleared = await clearReportedBalance(db, "spend-1", attached.updatedAt);
-    assert.equal(cleared.removed, false);
+    assert.deepEqual(cleared.removedIds, []);
     const kept = (await readDatabase(db)).transactions.find((tx) => tx.id === "spend-1")!;
     assert.equal(kept.amount, 12.5);
     assert.equal(kept.balance, null);
     assert.equal((await readDatabase(db)).transactions.some((tx) => tx.id === "balance-1"), true);
 
     const removed = await clearReportedBalance(db, "balance-1", created.updatedAt);
-    assert.equal(removed.removed, true);
+    assert.deepEqual(removed.removedIds, ["balance-1"]);
     const remaining = (await readDatabase(db)).transactions;
     assert.equal(remaining.length, 1);
     assert.equal(remaining[0].id, "spend-1");
     assert.equal(remaining[0].amount, 12.5);
+    db.close();
+  });
+
+  it("removes every hidden balance for the same account so the list and total drop", async () => {
+    const db = await freshDb();
+    await migrateLegacy(db, "");
+    await saveAccount(db, { id: "acct-mellat", name: "ملت", bank: "ملت", currency: "IRT" });
+    await saveAccount(db, { id: "acct-other", name: "ملی", bank: "ملی", currency: "IRT" });
+    await saveRecords(db, [sample("spend-1", {
+      amount: 12.5,
+      originalCurrency: "IRT",
+      accountId: "acct-mellat",
+      bank: "ملت",
+    })], undefined, "add");
+    const older = await saveReportedBalance(db, {
+      id: "balance-old",
+      balance: 10000,
+      balanceCurrency: "IRT",
+      at: Date.UTC(2026, 2, 21, 8),
+      accountId: "acct-mellat",
+      bank: "ملت",
+      title: "ملت",
+    });
+    const newer = await saveReportedBalance(db, {
+      id: "balance-new",
+      balance: 25000,
+      balanceCurrency: "IRT",
+      at: Date.UTC(2026, 2, 21, 9),
+      accountId: "acct-mellat",
+      bank: "ملت",
+      title: "ملت",
+    });
+    await saveReportedBalance(db, {
+      id: "balance-other",
+      balance: 7000,
+      balanceCurrency: "IRT",
+      at: Date.UTC(2026, 2, 21, 10),
+      accountId: "acct-other",
+      bank: "ملی",
+      title: "ملی",
+    });
+    const spend = (await readDatabase(db)).transactions.find((tx) => tx.id === "spend-1")!;
+    await saveReportedBalance(db, {
+      id: "spend-1",
+      expectedVersion: spend.updatedAt,
+      balance: 25000,
+      balanceCurrency: "IRT",
+      at: spend.at,
+    });
+
+    const before = await readDatabase(db);
+    const shown = computeBankInventories(before.transactions, "IRT", before.accounts);
+    assert.equal(shown.items.find((item) => item.accountId === "acct-mellat")?.balance, 25000);
+    assert.equal(shown.totals.get("IRT"), BigInt(320000));
+
+    const cleared = await clearReportedBalance(db, "spend-1");
+    assert.equal(cleared.removedIds.includes("balance-old"), true);
+    assert.equal(cleared.removedIds.includes("balance-new"), true);
+    const after = await readDatabase(db);
+    const kept = after.transactions.find((tx) => tx.id === "spend-1")!;
+    assert.equal(kept.amount, 12.5);
+    assert.equal(kept.balance, null);
+    assert.equal(after.transactions.some((tx) => tx.id === "balance-old" || tx.id === "balance-new"), false);
+    assert.equal(after.transactions.some((tx) => tx.id === "balance-other"), true);
+    const summary = computeBankInventories(after.transactions, "IRT", after.accounts);
+    assert.equal(summary.items.some((item) => item.accountId === "acct-mellat"), false);
+    assert.equal(summary.totals.get("IRT"), BigInt(70000));
+    assert.equal(older.smsBalanceOnly, true);
+    assert.equal(newer.smsBalanceOnly, true);
     db.close();
   });
 });

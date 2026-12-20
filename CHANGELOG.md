@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased · Reported balance deletion
+
+- Remove a reported account balance from the balances list and from the total, including older hidden observations for that same account.
+- Keep the related income, expense, or transfer amount unchanged when that balance is removed.
+
 ## Unreleased · Reported balances and bottom navigation
 
 - Add, edit, and delete a reported account balance without changing income, expense, or transfer amounts.

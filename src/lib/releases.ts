@@ -15,6 +15,25 @@ export type ReleaseNote = {
 /** Newest production release first. Add a new entry whenever production ships user-facing changes. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: "2026-12-21-balance-delete",
+    date: { fa: "۳۰ آذر ۱۴۰۵", en: "21 December 2026" },
+    title: { fa: "حذف مانده حساب", en: "Deleting an account balance" },
+    items: [
+      {
+        fa: "با حذف مانده، آن حساب از فهرست مانده‌ها برداشته می‌شود.",
+        en: "Deleting a balance removes that account from the balances list.",
+      },
+      {
+        fa: "عدد همان مانده از جمع آخرین مانده‌ها کم می‌شود.",
+        en: "The same amount is subtracted from the latest balances total.",
+      },
+      {
+        fa: "تراکنش‌های مربوط به آن حساب سر جایشان می‌مانند.",
+        en: "Transactions for that account stay in the ledger.",
+      },
+    ],
+  },
+  {
     id: "2026-12-21-balances-nav",
     date: { fa: "۳۰ آذر ۱۴۰۵", en: "21 December 2026" },
     title: { fa: "مانده حساب و دکمه افزودن", en: "Account balances and the add button" },

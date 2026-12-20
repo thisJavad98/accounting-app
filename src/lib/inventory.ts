@@ -38,6 +38,44 @@ export function normalizeBankKey(bank: string, fallbackId: string): string {
   return cleaned || `unknown-${fallbackId}`;
 }
 
+function matchingAccountIds(accounts: readonly Account[]) {
+  const matchingAccounts = new Map<string, string | undefined>();
+  for (const account of accounts) {
+    if (!account.bank || !account.identifier) continue;
+    const signature = `${normalizeBankKey(account.bank, account.id)}:${reportCurrency(account.currency, "IRT")}:${account.identifier}`;
+    matchingAccounts.set(signature, matchingAccounts.has(signature) ? undefined : account.id);
+  }
+  return matchingAccounts;
+}
+
+/** Inventory row that a reported balance belongs to. Older observations of the same row stay hidden until this one is removed. */
+export function reportedBalanceKey(tx: Transaction, accounts: readonly Account[] = [], matchingAccounts = matchingAccountIds(accounts)): string | null {
+  if (tx.balance === null) return null;
+  const original = tx.balanceCurrency ?? transactionCurrency(tx);
+  const bank = tx.bank.trim();
+  const unit = reportCurrency(original, "IRT");
+  const group = `${normalizeBankKey(bank, tx.id)}:${unit}`;
+  const suffix = tx.smsAccountSuffix;
+  const sign = bank && suffix ? `${group}:${suffix}` : "";
+  const accountId = tx.accountId ?? (!tx.smsImportMethod ? matchingAccounts.get(sign) : undefined);
+  return accountId ? `account:${accountId}:${unit}`
+    : tx.smsImportMethod ? `unassigned:${tx.id}` : sign ? `sms:${sign}` : group;
+}
+
+function observationTime(tx: Transaction) {
+  return tx.smsImportMethod ? tx.at : tx.smsAt ?? tx.at;
+}
+
+function isNewerObservation(candidate: Transaction, current: Transaction) {
+  const candidateAt = observationTime(candidate);
+  const currentAt = observationTime(current);
+  if (candidateAt !== currentAt) return candidateAt > currentAt;
+  const candidateUpdated = candidate.updatedAt ?? candidateAt;
+  const currentUpdated = current.updatedAt ?? currentAt;
+  if (candidateUpdated !== currentUpdated) return candidateUpdated > currentUpdated;
+  return candidate.id > current.id;
+}
+
 /** Keep the latest observation per identified account, falling back to one unresolved observation per bank. */
 export function computeBankInventories(
   transactions: readonly Transaction[],
@@ -45,14 +83,9 @@ export function computeBankInventories(
   accounts: readonly Account[] = [],
   irrPerUsd?: number | null,
 ): BankInventorySummary {
-  const latest = new Map<string, { item: BankInventoryItem; group: string; identified: boolean }>();
+  const latest = new Map<string, { item: BankInventoryItem; group: string; identified: boolean; source: Transaction }>();
   const knownGroups = new Set<string>();
-  const matchingAccounts = new Map<string, string | undefined>();
-  for (const account of accounts) {
-    if (!account.bank || !account.identifier) continue;
-    const signature = `${normalizeBankKey(account.bank, account.id)}:${reportCurrency(account.currency, "IRT")}:${account.identifier}`;
-    matchingAccounts.set(signature, matchingAccounts.has(signature) ? undefined : account.id);
-  }
+  const matchingAccounts = matchingAccountIds(accounts);
 
   for (const tx of transactions) {
     if (tx.balance === null) continue;
@@ -69,16 +102,17 @@ export function computeBankInventories(
     const suffix = tx.smsAccountSuffix;
     const sign = bank && suffix ? `${group}:${suffix}` : "";
     const accountId = tx.accountId ?? (!tx.smsImportMethod ? matchingAccounts.get(sign) : undefined);
-    const key = accountId ? `account:${accountId}:${unit}`
-      : tx.smsImportMethod ? `unassigned:${tx.id}` : sign ? `sms:${sign}` : group;
+    const key = reportedBalanceKey(tx, accounts, matchingAccounts);
+    if (!key) continue;
     const identified = !!(accountId || (!tx.smsImportMethod && sign));
     if (identified) knownGroups.add(group);
-    const at = tx.smsImportMethod ? tx.at : tx.smsAt ?? tx.at;
-    const previous = latest.get(key)?.item;
-    if (previous && (previous.at > at || (previous.at === at && previous.id >= tx.id))) continue;
+    const at = observationTime(tx);
+    const previous = latest.get(key);
+    if (previous && !isNewerObservation(tx, previous.source)) continue;
     latest.set(key, {
       group,
       identified,
+      source: tx,
       item: {
         id: tx.id,
         bankKey: key,
