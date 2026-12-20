@@ -22,8 +22,9 @@ These checks do **not** replace the physical rows below.
 
 | Check | Result on 2026-12-20 |
 | --- | --- |
-| Production Persian and English guide at `/app/settings/sms-ios` | Passed in Chromium |
+| Production Persian and English guide at `/app/settings/sms-ios` | Passed in Chromium after `252e12b` |
 | Install control uses the configured iCloud URL | Passed |
+| Guide states that the current public 1.0.0 share still opens Safari | Passed |
 | Guide does not declare Message Automation installed or successful | Passed |
 | Apple public record names the share **Dakhl SMS**, signing `APPROVED` | Passed |
 | Published 1.0.0 unsigned graph copies locally and opens `/app/sms-import` with no SMS in the URL | Inspected; not an iPhone run |
