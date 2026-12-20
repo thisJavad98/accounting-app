@@ -80,15 +80,21 @@ export function previewBackup(json: string, legacyCurrency: Currency): BackupPre
   const byAccount = new Map(accounts.map((account) => [account.id, account]));
   const holdings = list(header.holdings, "holdings", (item) => validateHolding(item));
   const fingerprints = new Set<string>();
+  const receiptFingerprints = new Set<string>();
   const transactions = list(header.transactions, "transactions", (item) => {
     const row = validateTransaction(item);
     validateRelationships(row, settings, byAccount);
     return row;
   });
   for (const [index, row] of transactions.entries()) {
-    if (!row.smsFingerprint) continue;
-    if (fingerprints.has(row.smsFingerprint)) throw new BackupError("duplicates", `transactions #${index + 1}`);
-    fingerprints.add(row.smsFingerprint);
+    if (row.smsFingerprint) {
+      if (fingerprints.has(row.smsFingerprint)) throw new BackupError("duplicates", `transactions #${index + 1}`);
+      fingerprints.add(row.smsFingerprint);
+    }
+    if (row.receiptFingerprint) {
+      if (receiptFingerprints.has(row.receiptFingerprint)) throw new BackupError("duplicates", `transactions #${index + 1}`);
+      receiptFingerprints.add(row.receiptFingerprint);
+    }
   }
   return { version, exportedAt, data: { settings, accounts, transactions, holdings } };
 }

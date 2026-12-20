@@ -56,6 +56,21 @@ describe("backup, restore preview and CSV", () => {
     assert.throws(() => previewBackup(JSON.stringify({ app: "other", version: 2 }), "IRT"), (error: unknown) => error instanceof BackupError && error.code === "unsupported");
   });
 
+  it("round-trips a receipt transaction without requiring a new backup version", () => {
+    const receipt: Transaction = {
+      ...expense,
+      id: "receipt-1",
+      source: "receipt",
+      originalCurrency: "IRR",
+      amount: 1250000,
+      receiptFingerprint: "e".repeat(64),
+    };
+    const preview = previewBackup(exportBackup({ settings, accounts: [], holdings: [], transactions: [receipt] }), "IRT");
+    assert.equal(preview.version, 2);
+    assert.equal(preview.data.transactions[0].source, "receipt");
+    assert.equal(preview.data.transactions[0].receiptFingerprint, receipt.receiptFingerprint);
+  });
+
   it("writes UTF-8 CSV with escaped Persian text and formula protection", () => {
     const csv = transactionCsv([expense], settings, []);
     assert.equal(csv.startsWith("\uFEFF"), true);

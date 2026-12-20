@@ -1,6 +1,6 @@
 # دخل | Dakhl
 
-Mobile-first personal accounting in Persian and English. Paste a bank SMS, review the extracted fields, and keep a local ledger of income, expenses, transfers, balances, and savings. There is no backend and no account: financial records stay in this browser's IndexedDB.
+Mobile-first personal accounting in Persian and English. Paste a bank SMS or read a receipt image, review the extracted fields, and keep a local ledger of income, expenses, transfers, balances, and savings. There is no remote ledger and no account: financial records stay in this browser's IndexedDB.
 
 Live: [accounting-app-lemon-nine.vercel.app](https://accounting-app-lemon-nine.vercel.app) (landing page), with the app itself at [`/app`](https://accounting-app-lemon-nine.vercel.app/app).
 
@@ -35,9 +35,23 @@ Browsers cannot read SMS directly. Dakhl uses on-device pasted SMS and offers an
 
 The SMS is parsed in the browser. Amount, currency, income or expense, bank, balance, date and time (Jalali or Gregorian), account digits, a suggested title, and a category are extracted when the message contains them. Nothing is saved until you confirm. Exact duplicate SMS imports are rejected; similar payments are offered for review.
 
+## Receipt images
+
+Add → From a receipt sends a JPEG, PNG, or WebP image to the same-origin `/api/receipts/extract` proxy. The proxy forwards the image to the independent engine in [`receipt-engine/`](receipt-engine/). The image and OCR text are not stored in IndexedDB or backups. Nothing is saved until you confirm. If the engine is offline, Dakhl offers manual entry and the rest of the app stays available.
+
+Run the engine locally:
+
+```bash
+cd receipt-engine
+python3 scripts/download-models.py
+cargo run --release -- serve --bind 127.0.0.1:8787
+```
+
+Set `RECEIPT_ENGINE_URL` if the engine is not on `http://127.0.0.1:8787`. Set `RECEIPT_ENGINE_TOKEN` when the engine requires a bearer token. Accuracy percentages are not claimed until a gold set of real receipts is measured.
+
 ## Storage
 
-Financial records live in the IndexedDB database `dakhl` (schema version 1). Language and appearance remain in `dk_lang` and `dk_theme` cookies so the first paint can set locale and theme. Existing cookie ledgers (`dk_tn`, `dk_t0..t2`, `dk_sav`, and related preference cookies) migrate automatically on first V1.5 launch. See [DATA_MODEL.md](DATA_MODEL.md) and [BACKUP_FORMAT.md](BACKUP_FORMAT.md).
+Financial records live in the IndexedDB database `dakhl` (schema version 2). Language and appearance remain in `dk_lang` and `dk_theme` cookies so the first paint can set locale and theme. Existing cookie ledgers (`dk_tn`, `dk_t0..t2`, `dk_sav`, and related preference cookies) migrate automatically on first V1.5 launch. See [DATA_MODEL.md](DATA_MODEL.md) and [BACKUP_FORMAT.md](BACKUP_FORMAT.md).
 
 ## Android TWA for Cafe Bazaar
 

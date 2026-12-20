@@ -48,7 +48,7 @@ const copy = {
   fa: {
     title: "تراکنش‌ها", search: "جست‌وجوی تراکنش‌ها", placeholder: "عنوان، دسته، حساب یا مبلغ", filters: "فیلترها",
     from: "از تاریخ", through: "تا تاریخ", minimum: "کمترین مبلغ", maximum: "بیشترین مبلغ", unit: "واحد فیلتر مبلغ",
-    source: "منبع ثبت", manual: "دستی", sms: "پیامک", legacy: "قدیمی یا نامشخص", balance: "گزارش موجودی",
+    source: "منبع ثبت", manual: "دستی", sms: "پیامک", receipt: "رسید", legacy: "قدیمی یا نامشخص", balance: "گزارش موجودی",
     classification: "نوع هزینه", necessary: "ضروری", unnecessary: "غیرضروری", any: "همه", apply: "اعمال فیلترها",
     clear: "پاک کردن همه", sort: "مرتب‌سازی", newest: "جدیدترین", oldest: "قدیمی‌ترین", highest: "بیشترین مبلغ", lowest: "کمترین مبلغ",
     group: "مبالغ به تفکیک ارز مرتب شده‌اند.", count: "تراکنش", empty: "تراکنشی پیدا نشد.", emptyLedger: "هنوز تراکنشی ثبت نشده است.",
@@ -60,7 +60,7 @@ const copy = {
   en: {
     title: "Transactions", search: "Search transactions", placeholder: "Title, category, account, or amount", filters: "Filters",
     from: "From date", through: "Through date", minimum: "Minimum amount", maximum: "Maximum amount", unit: "Amount filter currency",
-    source: "Source", manual: "Manual", sms: "SMS", legacy: "Legacy or unknown", balance: "Balance statement",
+    source: "Source", manual: "Manual", sms: "SMS", receipt: "Receipt", legacy: "Legacy or unknown", balance: "Balance statement",
     classification: "Expense classification", necessary: "Necessary", unnecessary: "Unnecessary", any: "All", apply: "Apply filters",
     clear: "Clear all", sort: "Sort by", newest: "Newest first", oldest: "Oldest first", highest: "Highest amount", lowest: "Lowest amount",
     group: "Amounts are sorted within each currency.", count: "transactions", empty: "No matching transactions.", emptyLedger: "No transactions yet.",
@@ -99,7 +99,7 @@ export function TransactionSearchView() {
   const visible = results.slice(start, end);
   const types = { expense: t.form.expense, income: t.form.income, transfer: t.form.transfer, balance: words.balance };
   const classifications = { necessary: words.necessary, unnecessary: words.unnecessary };
-  const sources = { manual: words.manual, sms: words.sms, legacy: words.legacy };
+  const sources = { manual: words.manual, sms: words.sms, receipt: words.receipt, legacy: words.legacy };
   const categoryName = (id: string) => categoryLabel(id, t.categories, settings.customCategories);
   const amountLabel = (label: string, minor: number | undefined) => {
     if (minor === undefined || !active.currency) return "";

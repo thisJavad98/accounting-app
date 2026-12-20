@@ -63,7 +63,7 @@ export function validateTransaction(input: unknown, fallbackCurrency?: Currency)
   const kind = raw.kind;
   if (kind !== "income" && kind !== "expense" && kind !== "transfer") throw new RecordError("invalid");
   const source = raw.source ?? (fallbackCurrency ? "legacy" : undefined);
-  if (source !== "manual" && source !== "sms" && source !== "legacy") throw new RecordError("invalid");
+  if (source !== "manual" && source !== "sms" && source !== "receipt" && source !== "legacy") throw new RecordError("invalid");
   if (raw.unnecessary !== undefined && typeof raw.unnecessary !== "boolean") throw new RecordError("invalid");
   if (raw.smsBalanceOnly !== undefined && typeof raw.smsBalanceOnly !== "boolean") throw new RecordError("invalid");
   const [amount, amountMinor] = money(raw.amount, originalCurrency, raw.amountMinor);
@@ -104,6 +104,18 @@ export function validateTransaction(input: unknown, fallbackCurrency?: Currency)
   if (smsAccountSuffix !== undefined && (source !== "sms" || !/^\d{4}$/.test(smsAccountSuffix))) {
     throw new RecordError("invalid");
   }
+  const receiptFingerprint = optionalText(raw.receiptFingerprint, 64);
+  const receiptTrackingFingerprint = optionalText(raw.receiptTrackingFingerprint, 64);
+  const receiptAccountSuffix = optionalText(raw.receiptAccountSuffix, 4);
+  if (receiptFingerprint !== undefined && (source !== "receipt" || !/^[a-f0-9]{64}$/.test(receiptFingerprint))) {
+    throw new RecordError("invalid");
+  }
+  if (receiptTrackingFingerprint !== undefined && (source !== "receipt" || !/^[a-f0-9]{64}$/.test(receiptTrackingFingerprint))) {
+    throw new RecordError("invalid");
+  }
+  if (receiptAccountSuffix !== undefined && (source !== "receipt" || !/^\d{4}$/.test(receiptAccountSuffix))) {
+    throw new RecordError("invalid");
+  }
 
   return {
     id: text(raw.id, 256, true),
@@ -131,6 +143,9 @@ export function validateTransaction(input: unknown, fallbackCurrency?: Currency)
     smsAccountSuffix,
     smsAt: optionalTimestamp(raw.smsAt),
     smsBalanceOnly: raw.smsBalanceOnly,
+    receiptFingerprint,
+    receiptTrackingFingerprint,
+    receiptAccountSuffix,
     unnecessary: kind === "expense" && raw.unnecessary === true ? true : undefined,
     accountId: optionalText(raw.accountId, 256) || undefined,
     fromAccount: kind === "transfer" ? optionalText(raw.fromAccount, 256) : undefined,

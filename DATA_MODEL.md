@@ -1,6 +1,6 @@
 # Dakhl data model
 
-Dakhl stores financial records in the browser IndexedDB database `dakhl`, schema version `1`. There is no remote ledger.
+Dakhl stores financial records in the browser IndexedDB database `dakhl`, schema version `2`. There is no remote ledger.
 
 ## Object stores
 
@@ -13,7 +13,7 @@ Dakhl stores financial records in the browser IndexedDB database `dakhl`, schema
 
 ### Transaction indexes
 
-`at`, `kind`, `category`, `bank`, `accountId`, `source`, and unique `smsFingerprint`.
+`at`, `kind`, `category`, `bank`, `accountId`, `source`, unique `smsFingerprint`, and unique `receiptFingerprint`.
 
 ## Transaction
 
@@ -32,11 +32,13 @@ Defined in `src/lib/types.ts` and validated in `src/lib/records.ts`.
 | `bank` | Bank name when known. |
 | `accountId` | Optional linked account. |
 | `balance`, `balanceMinor`, `balanceCurrency` | Bank-reported remaining balance, if any. |
-| `source` | `manual`, `sms`, or `legacy`. |
+| `source` | `manual`, `sms`, `receipt`, or `legacy`. |
 | `unnecessary` | Expense classification only. Does not change `amount`. |
 | `fromAccount`, `toAccount` | Transfer endpoints. |
 | `smsFingerprint` | SHA-256 of the normalized SMS. Unique when present. |
 | `smsAccountSuffix`, `smsAt`, `smsBalanceOnly`, `importedAt` | SMS import metadata. Edits keep these fields. |
+| `receiptFingerprint` | SHA-256 derived from the receipt image hash. Unique when present. The image itself is not stored. |
+| `receiptTrackingFingerprint`, `receiptAccountSuffix` | Optional receipt duplicate hints. OCR text is not stored. |
 | `createdAt`, `updatedAt` | Record timestamps. `updatedAt` is the optimistic concurrency token. |
 
 Balance-only SMS records use `kind: "transfer"`, `amount: 0`, and `smsBalanceOnly: true`. They update reported inventory and do not count as income or expense.

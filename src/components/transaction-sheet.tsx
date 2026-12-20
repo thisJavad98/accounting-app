@@ -195,7 +195,7 @@ export function TransactionSheet({
   const [saving, setSaving] = useState(false);
   const ids = useId();
 
-  const fromBank = !!existing && !existing.title && (existing.source === "sms" || !!existing.bank);
+  const fromBank = !!existing && !existing.title && (existing.source === "sms" || existing.source === "receipt" || !!existing.bank);
   const heading = fromBank ? t.form.newSms : existing ? t.form.editTx : t.form.newTx;
 
   const recentTitles = useMemo(() => {

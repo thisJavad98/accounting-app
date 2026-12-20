@@ -5,7 +5,7 @@ import type { PortfolioHolding } from "./portfolio";
 import type { Account, CategoryId, Settings, Transaction } from "./types";
 
 export const DB_NAME = "dakhl";
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 export type FinancialData = {
   transactions: Transaction[];
@@ -36,14 +36,22 @@ export function openDatabase(factory: IDBFactory = indexedDB, name = DB_NAME): P
   return new Promise((resolve, reject) => {
     const opening = factory.open(name, DB_VERSION);
     let blocked = false;
-    opening.onupgradeneeded = () => {
+    opening.onupgradeneeded = (event) => {
       const db = opening.result;
-      const records = db.createObjectStore("transactions", { keyPath: "id" });
-      for (const key of ["at", "kind", "category", "bank", "accountId", "source"]) records.createIndex(key, key);
-      records.createIndex("smsFingerprint", "smsFingerprint", { unique: true });
-      db.createObjectStore("accounts", { keyPath: "id" });
-      db.createObjectStore("holdings", { keyPath: "id" });
-      db.createObjectStore("metadata");
+      if (event.oldVersion < 1) {
+        const records = db.createObjectStore("transactions", { keyPath: "id" });
+        for (const key of ["at", "kind", "category", "bank", "accountId", "source"]) records.createIndex(key, key);
+        records.createIndex("smsFingerprint", "smsFingerprint", { unique: true });
+        records.createIndex("receiptFingerprint", "receiptFingerprint", { unique: true });
+        db.createObjectStore("accounts", { keyPath: "id" });
+        db.createObjectStore("holdings", { keyPath: "id" });
+        db.createObjectStore("metadata");
+        return;
+      }
+      const records = opening.transaction!.objectStore("transactions");
+      if (!records.indexNames.contains("receiptFingerprint")) {
+        records.createIndex("receiptFingerprint", "receiptFingerprint", { unique: true });
+      }
     };
     opening.onblocked = () => {
       blocked = true;
@@ -233,6 +241,9 @@ export function saveRecords(db: IDBDatabase, records: Transaction[], attachedAcc
           importedAt: previous.importedAt,
           smsAt: previous.smsAt,
           smsBalanceOnly: previous.smsBalanceOnly,
+          receiptFingerprint: previous.receiptFingerprint,
+          receiptTrackingFingerprint: previous.receiptTrackingFingerprint,
+          receiptAccountSuffix: previous.receiptAccountSuffix,
           balance: previous.balance,
           balanceMinor: previous.balanceMinor,
           balanceCurrency: previous.balanceCurrency,
@@ -243,6 +254,10 @@ export function saveRecords(db: IDBDatabase, records: Transaction[], attachedAcc
       validateRelationships(record, settings ?? DEFAULT_SETTINGS, accounts);
       if (record.smsFingerprint) {
         const other = await result(store.index("smsFingerprint").getKey(record.smsFingerprint));
+        if (other !== undefined && other !== record.id) throw new RecordError("duplicate");
+      }
+      if (record.receiptFingerprint) {
+        const other = await result(store.index("receiptFingerprint").getKey(record.receiptFingerprint));
         if (other !== undefined && other !== record.id) throw new RecordError("duplicate");
       }
       await result(store.put(record));
@@ -383,8 +398,9 @@ export function mergeRestore(db: IDBDatabase, backup: RestoreData): Promise<Rest
       validateRelationships(record, settings, accounts);
       const existing: Transaction | undefined = await result(txStore.get(record.id));
       const duplicateSms = record.smsFingerprint ? await result(txStore.index("smsFingerprint").getKey(record.smsFingerprint)) : undefined;
+      const duplicateReceipt = record.receiptFingerprint ? await result(txStore.index("receiptFingerprint").getKey(record.receiptFingerprint)) : undefined;
       if (existing) skip(existing, record);
-      else if (duplicateSms !== undefined) summary.skipped++;
+      else if (duplicateSms !== undefined || duplicateReceipt !== undefined) summary.skipped++;
       else {
         txStore.add(record);
         summary.added++;

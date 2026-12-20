@@ -37,6 +37,13 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# receipt engine
+/receipt-engine/target
+/receipt-engine/models/*.onnx
+/receipt-engine/models/*.yml
+/receipt-engine/models/*.txt
+!/receipt-engine/models/.gitkeep
+
 # vercel
 .vercel
 

@@ -28,7 +28,7 @@ Produced by Settings → Download backup.
 ```
 
 - `exportedAt` is an ISO-8601 timestamp.
-- Records use the V1.5 data model in [DATA_MODEL.md](DATA_MODEL.md).
+- Records use the data model in [DATA_MODEL.md](DATA_MODEL.md). Receipt imports may include `source: "receipt"` and optional receipt fingerprints. Images and OCR text are not part of the backup.
 - `migration` is optional metadata from the cookie-to-IndexedDB upgrade.
 
 ## Version 1 (legacy)

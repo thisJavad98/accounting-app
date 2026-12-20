@@ -1,0 +1,30 @@
+[package]
+name = "receipt-engine"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.92"
+description = "Independent receipt OCR and field-extraction engine for Dakhl"
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", features = ["multipart"] }
+bytes = "1"
+clap = { version = "4", features = ["derive"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+ndarray = "0.17"
+ort = { version = "=2.0.0-rc.15", default-features = true }
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "sync"] }
+tower-http = { version = "0.6", features = ["limit"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4"] }
+
+[profile.release]
+lto = true
+codegen-units = 1

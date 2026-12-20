@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased · Receipt OCR
+
+- Add an independent Rust receipt engine with a local HTTP API, quality gate, and Persian/Latin OCR.
+- Read bank screenshots, POS photos, and store invoices, then require review before saving.
+- Keep receipt images and OCR text out of IndexedDB and backups. Exact duplicate receipt images are rejected.
+- Proxy extraction through same-origin `/api/receipts/extract` so the existing CSP stays in place.
+- Compress receipt photos before upload and keep the hosted engine behind a server-side token.
+
 ## Unreleased · Smart SMS
 
 - Expand bank-name detection to Iranian institutions, digital brands and merged banks. The coverage report distinguishes header detection, documented layouts and issuer verification.

@@ -4,7 +4,9 @@ import { AnimatePresence } from "motion/react";
 import { usePathname } from "next/navigation";
 import { AddChooser } from "./add-chooser";
 import { CalendarSheet } from "./calendar-sheet";
+import { ConfirmReceiptSheet } from "./confirm-receipt-sheet";
 import { ConfirmSmsSheet } from "./confirm-sms-sheet";
+import { ReceiptSheet } from "./receipt-sheet";
 import { FeatureTour } from "./feature-tour";
 import { Onboarding } from "./onboarding";
 import { SmsPasteSheet } from "./sms-paste-sheet";
@@ -22,6 +24,10 @@ export function Sheets() {
     <AnimatePresence>
       {sheet?.type === "add" && <AddChooser key="add" />}
       {sheet?.type === "sms" && <SmsSheet key="sms" text={sheet.text} />}
+      {sheet?.type === "receipt" && <ReceiptSheet key="receipt" />}
+      {sheet?.type === "confirm-receipt" && (
+        <ConfirmReceiptSheet key={`confirm-receipt-${sheet.tx.id}`} tx={sheet.tx} review={sheet.review} old={sheet.old} />
+      )}
       {sheet?.type === "paste" && <SmsPasteSheet key="paste" />}
       {sheet?.type === "calendar" && <CalendarSheet key="calendar" />}
       {sheet?.type === "confirm" && (

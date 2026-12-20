@@ -3,7 +3,7 @@ export type Currency = "IRT" | "IRR" | "USD" | "EUR";
 /** `transfer` moves money between the user's own accounts and never counts as spending or income. */
 export type TxKind = "expense" | "income" | "transfer";
 export type SmsImportMethod = "paste" | "clipboard" | "shortcut" | "legacy-link";
-export type TransactionSource = "manual" | "sms" | "legacy";
+export type TransactionSource = "manual" | "sms" | "receipt" | "legacy";
 
 export type Account = {
   id: string;
@@ -64,6 +64,9 @@ export type Transaction = {
   smsAccountSuffix?: string;
   smsAt?: number;
   smsBalanceOnly?: boolean;
+  receiptFingerprint?: string;
+  receiptTrackingFingerprint?: string;
+  receiptAccountSuffix?: string;
   /** Marked by the user in the month-end report as an unnecessary buy to cut/save. */
   unnecessary?: boolean;
   /** Transfers only: the account the money left. */

@@ -15,6 +15,7 @@ import { legacyCookies, readLegacySettings, writeAppearance } from "@/lib/legacy
 import { hasSeenOnboarding, ONBOARDING_TOUR_HASH } from "@/lib/onboarding";
 import { type PortfolioHolding } from "@/lib/portfolio";
 import { intakeSms, type PreparedSms } from "@/lib/sms-intake";
+import { intakeReceipt, parseReceiptExtract, type PreparedReceipt } from "@/lib/receipt";
 import { consumeSmsHandover } from "@/lib/sms-handover";
 import { isStandaloneApp } from "@/lib/standalone";
 import { hasConnectionMarker, testSmsConnection, writeShortcutStatus } from "@/lib/sms/connection";
@@ -46,10 +47,12 @@ export type Sheet =
   | { type: "onboarding" }
   | { type: "feature-tour" }
   | { type: "sms"; text?: string }
+  | { type: "receipt" }
   | { type: "paste" }
   | { type: "calendar" }
   | { type: "tx"; id: string | null; kind?: TxKind; category?: CategoryId; draft?: TxSheetDraft }
   | ({ type: "confirm"; old?: boolean; extra?: PreparedSms[] } & PreparedSms)
+  | ({ type: "confirm-receipt"; old?: boolean } & PreparedReceipt)
   | null;
 
 export type CategoryReturn = {
@@ -106,6 +109,9 @@ type StoreValue = {
   receiveSms: (raw: string, method?: SmsImportMethod) => Promise<boolean>;
   confirmSms: (tx: Transaction, account?: Account) => Promise<boolean>;
   rejectSms: () => void;
+  receiveReceipt: (image: Blob, filename?: string) => Promise<"ok" | "duplicate" | "engine" | "lowQuality" | "rejected" | "unreadable">;
+  confirmReceipt: (tx: Transaction) => Promise<boolean>;
+  rejectReceipt: () => void;
 };
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -339,6 +345,50 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [pathname, ready, sheet, transactions.length]);
 
+  const receiveReceipt = useCallback(async (image: Blob, filename = "receipt.jpg") => {
+    const body = new FormData();
+    body.set("image", image, filename);
+    try {
+      const response = await fetch("/api/receipts/extract", { method: "POST", body });
+      if (response.status === 503) return "engine";
+      const payload = parseReceiptExtract(await response.json().catch(() => null));
+      if (!payload) return response.ok ? "unreadable" : "engine";
+      const incoming = await intakeReceipt(payload, settings.currency, transactions, accounts);
+      if (incoming.status === "engine") return "engine";
+      if (incoming.status === "lowQuality") return "lowQuality";
+      if (incoming.status === "rejected") return "rejected";
+      if (incoming.status === "unreadable") return "unreadable";
+      if (incoming.status === "duplicate") {
+        setSelectedDay(dayKey(new Date(incoming.tx.at)));
+        setSheet(null);
+        notify(t.receipt.duplicate);
+        return "duplicate";
+      }
+      setSheet({ type: "confirm-receipt", tx: incoming.tx, review: incoming.review, old: incoming.status === "old" });
+      return "ok";
+    } catch {
+      return "engine";
+    }
+  }, [accounts, notify, settings.currency, t.receipt.duplicate, transactions]);
+
+  const confirmReceipt = useCallback(async (tx: Transaction) => {
+    let duplicate = false;
+    const saved = await runMutation(async (db) => {
+      try {
+        return await saveRecords(db, [tx], undefined, "add");
+      } catch (error) {
+        if (!isRecordError(error, "duplicate")) throw error;
+        duplicate = true;
+        return [];
+      }
+    });
+    if (!saved) return false;
+    setSelectedDay(dayKey(new Date(tx.at)));
+    setSheet(null);
+    notify(duplicate ? t.confirmReceipt.duplicate : t.toast.saved);
+    return true;
+  }, [notify, runMutation, t]);
+
   const confirmSms = useCallback(async (tx: Transaction, account?: Account) => {
     let duplicate = false;
     const saved = await runMutation(async (db) => {
@@ -375,10 +425,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       t, settings, transactions, selectedDay, sheet, toast, categoryReturn, setSelectedDay, notify, dismissToast,
       accounts, holdings: snapshot?.holdings ?? EMPTY,
       migration: snapshot?.migration ?? null,
-      openSheet: setSheet, closeSheet, saveTransaction, deleteTransaction, receiveSms, confirmSms,
+      openSheet: setSheet, closeSheet, saveTransaction, deleteTransaction, receiveSms, confirmSms, receiveReceipt, confirmReceipt,
       rejectSms: () => {
         setSheet(advanceSms);
         notify(t.confirmSms.rejected);
+      },
+      rejectReceipt: () => {
+        setSheet(null);
+        notify(t.confirmReceipt.rejected);
       },
       beginCategoryReturn: (returnTo) => {
         setCategoryReturn(returnTo);
@@ -451,7 +505,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, [accounts,
     t, settings, transactions, selectedDay, sheet, toast, categoryReturn, snapshot, notify, dismissToast,
-    closeSheet, saveTransaction, deleteTransaction, receiveSms, confirmSms, runMutation,
+    closeSheet, saveTransaction, deleteTransaction, receiveSms, confirmSms, receiveReceipt, confirmReceipt, runMutation,
   ]);
 
   if (failure && !ready) {

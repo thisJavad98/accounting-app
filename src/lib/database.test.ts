@@ -150,6 +150,20 @@ describe("IndexedDB ledger", () => {
     db.close();
   });
 
+  it("rejects an exact receipt fingerprint duplicate and keeps the image out of the record", async () => {
+    const db = await freshDb();
+    await migrateLegacy(db, "");
+    const first = sample("receipt-1", { source: "receipt", receiptFingerprint: "d".repeat(64), originalCurrency: "IRR", amount: 1250000 });
+    const same = sample("receipt-2", { source: "receipt", receiptFingerprint: "d".repeat(64), originalCurrency: "IRR", amount: 1250000 });
+    await saveRecords(db, [first], undefined, "add");
+    await assert.rejects(() => saveRecords(db, [same], undefined, "add"));
+    const [saved] = (await readDatabase(db)).transactions;
+    assert.equal(saved.source, "receipt");
+    assert.equal(saved.receiptFingerprint, first.receiptFingerprint);
+    assert.equal("image" in saved, false);
+    db.close();
+  });
+
   it("merges a backup without duplicating existing ids or changing totals of kept rows", async () => {
     const db = await freshDb();
     await migrateLegacy(db, "");
