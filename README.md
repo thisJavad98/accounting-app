@@ -27,7 +27,7 @@ npm run benchmark
 
 ## Getting bank SMS into the app
 
-Browsers cannot read SMS directly. Dakhl V1.5 uses on-device paste and clipboard import. See [SMS_INTEGRATION.md](SMS_INTEGRATION.md).
+Browsers cannot read SMS directly. Dakhl uses on-device pasted SMS and offers an iPhone Shortcut setup guide. See [SMS_INTEGRATION.md](SMS_INTEGRATION.md).
 
 - **Paste**: tap Add, then From bank SMS, and paste the text (or use the clipboard button).
 - **Android**: copy the bank message, then paste it in Dakhl. The V1.5 web manifest and Android TWA omit the old share target so message text is not placed in a URL.

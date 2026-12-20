@@ -87,6 +87,16 @@ export function validateTransaction(input: unknown, fallbackCurrency?: Currency)
   }
 
   const smsFingerprint = optionalText(raw.smsFingerprint, 64);
+  const importMethod = raw.smsImportMethod;
+  if (importMethod !== undefined && (source !== "sms" ||
+    (importMethod !== "paste" && importMethod !== "clipboard" && importMethod !== "shortcut" && importMethod !== "legacy-link"))) {
+    throw new RecordError("invalid");
+  }
+  function smsDigest(input: unknown) {
+    const value = optionalText(input, 64);
+    if (value !== undefined && (source !== "sms" || !/^[a-f0-9]{64}$/.test(value))) throw new RecordError("invalid");
+    return value;
+  }
   const smsAccountSuffix = optionalText(raw.smsAccountSuffix, 4);
   if (smsFingerprint !== undefined && (source !== "sms" || !/^[a-f0-9]{64}$/.test(smsFingerprint))) {
     throw new RecordError("invalid");
@@ -114,6 +124,10 @@ export function validateTransaction(input: unknown, fallbackCurrency?: Currency)
     updatedAt: optionalTimestamp(raw.updatedAt),
     importedAt: optionalTimestamp(raw.importedAt),
     smsFingerprint,
+    smsImportMethod: importMethod,
+    smsReferenceFingerprint: smsDigest(raw.smsReferenceFingerprint),
+    smsTrackingFingerprint: smsDigest(raw.smsTrackingFingerprint),
+    smsIdentifierFingerprint: smsDigest(raw.smsIdentifierFingerprint),
     smsAccountSuffix,
     smsAt: optionalTimestamp(raw.smsAt),
     smsBalanceOnly: raw.smsBalanceOnly,

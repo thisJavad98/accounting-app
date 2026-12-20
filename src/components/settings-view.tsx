@@ -1,5 +1,6 @@
 "use client";
 
+import { ShortcutSettingsStatus } from "./sms-ios-guide";
 import {
   AppleLogo,
   BookOpen,
@@ -299,6 +300,7 @@ export function SettingsView() {
             </span>
             <CaretRight size={18} weight="bold" className="shrink-0 text-faint rtl:rotate-180" aria-hidden />
           </AppLink>
+          <ShortcutSettingsStatus />
         </div>
       </Section>
 

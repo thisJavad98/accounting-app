@@ -1,4 +1,5 @@
 import { minorToMoney, moneyToMinor, reportCurrency, transactionCurrency } from "./finance";
+import { findBank } from "./sms/banks";
 import { parseBankSmsBatch } from "./sms-parser";
 import type { Account, Currency, Transaction, TxKind } from "./types";
 
@@ -22,6 +23,8 @@ export type BankInventorySummary = {
 };
 
 export function normalizeBankKey(bank: string, fallbackId: string): string {
+  const registered = findBank(bank);
+  if (registered) return registered.id;
   const cleaned = bank
     .trim()
     .toLowerCase()
@@ -61,11 +64,12 @@ export function computeBankInventories(
     const group = `${normalizeBankKey(bank, tx.id)}:${unit}`;
     const suffix = tx.smsAccountSuffix;
     const sign = bank && suffix ? `${group}:${suffix}` : "";
-    const accountId = tx.accountId ?? matchingAccounts.get(sign);
-    const key = accountId ? `account:${accountId}:${unit}` : sign ? `sms:${sign}` : group;
-    const identified = !!(accountId || sign);
+    const accountId = tx.accountId ?? (!tx.smsImportMethod ? matchingAccounts.get(sign) : undefined);
+    const key = accountId ? `account:${accountId}:${unit}`
+      : tx.smsImportMethod ? `unassigned:${tx.id}` : sign ? `sms:${sign}` : group;
+    const identified = !!(accountId || (!tx.smsImportMethod && sign));
     if (identified) knownGroups.add(group);
-    const at = tx.smsAt ?? tx.at;
+    const at = tx.smsImportMethod ? tx.at : tx.smsAt ?? tx.at;
     const previous = latest.get(key)?.item;
     if (previous && (previous.at > at || (previous.at === at && previous.id >= tx.id))) continue;
     latest.set(key, {
@@ -88,7 +92,7 @@ export function computeBankInventories(
 
   const totals = new Map<Currency, bigint>();
   for (const { group, item, identified } of latest.values()) {
-    if (!identified && (!item.bank || knownGroups.has(group))) continue;
+    if (!identified && (!item.bank || knownGroups.has(group) || item.bankKey.startsWith("unassigned:"))) continue;
     totals.set(item.currency, (totals.get(item.currency) ?? BigInt(0)) + item.balanceMinor);
   }
 

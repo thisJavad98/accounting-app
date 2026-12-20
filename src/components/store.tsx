@@ -14,10 +14,13 @@ import { dictionaries, type Dictionary } from "@/lib/i18n";
 import { legacyCookies, readLegacySettings, writeAppearance } from "@/lib/legacy-data";
 import { hasSeenOnboarding, ONBOARDING_TOUR_HASH } from "@/lib/onboarding";
 import { type PortfolioHolding } from "@/lib/portfolio";
-import { consumeSmsHandover, intakeSms, needsClipboardHandover, type PreparedSms } from "@/lib/sms-intake";
+import { intakeSms, type PreparedSms } from "@/lib/sms-intake";
+import { consumeSmsHandover } from "@/lib/sms-handover";
+import { hasConnectionMarker, testSmsConnection, writeShortcutStatus } from "@/lib/sms/connection";
+import { MAX_SMS_LENGTH } from "@/lib/sms-parser";
 import { isCustomCategoryId, newCustomCategoryId, parseFavoriteCategories } from "@/lib/categories";
 import { RecordError } from "@/lib/records";
-import type { Account, CategoryId, Currency, Locale, Settings, Theme, Transaction, TxKind } from "@/lib/types";
+import type { Account, CategoryId, Currency, Locale, Settings, SmsImportMethod, Theme, Transaction, TxKind } from "@/lib/types";
 import { AppSkeleton } from "./app-skeleton";
 
 export type TxSheetDraft = {
@@ -62,7 +65,6 @@ type Toast = {
   actionLabel?: string;
 };
 
-const AWAY_BEFORE_ASKING = 20_000;
 const CHANNEL = "dakhl-data";
 
 type StoreValue = {
@@ -100,8 +102,8 @@ type StoreValue = {
   deleteHolding: (id: string) => Promise<boolean>;
   restoreBackup: (data: RestoreData) => Promise<RestoreResult | null>;
   clearTransactions: () => Promise<boolean>;
-  receiveSms: (raw: string) => Promise<boolean>;
-  confirmSms: (tx: Transaction) => Promise<boolean>;
+  receiveSms: (raw: string, method?: SmsImportMethod) => Promise<boolean>;
+  confirmSms: (tx: Transaction, account?: Account) => Promise<boolean>;
   rejectSms: () => void;
 };
 
@@ -137,6 +139,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const settings = snapshot?.settings ?? appearance;
   const transactions = snapshot?.transactions ?? EMPTY;
+  const accounts = snapshot?.accounts ?? EMPTY;
   const ready = snapshot !== null;
   const t = dictionaries[settings.locale];
   const fa = settings.locale === "fa";
@@ -233,11 +236,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, [fa, notify, runMutation, t.toast]);
 
-  const receiveSms = useCallback(async (raw: string) => {
-    if (smsBusy.current) return false;
+  const receiveSms = useCallback(async (raw: string, method: SmsImportMethod = "paste") => {
+    if (smsBusy.current || !raw || raw.length > MAX_SMS_LENGTH) return false;
+    if (hasConnectionMarker(raw)) {
+      const result = testSmsConnection(raw);
+      writeShortcutStatus({ test: result });
+      setSheet(null);
+      notify(t.smsGuide.results[result]);
+      return true;
+    }
     smsBusy.current = true;
     try {
-      const incoming = await intakeSms(raw, settings.currency, transactions);
+      const incoming = await intakeSms(raw, settings.currency, transactions, accounts, method);
       if (incoming.status === "unreadable") return false;
       if (incoming.status === "duplicate") {
         setSelectedDay(dayKey(new Date(incoming.tx.at)));
@@ -255,7 +265,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } finally {
       smsBusy.current = false;
     }
-  }, [notify, settings.currency, t.confirmSms.duplicate, transactions]);
+  }, [accounts, notify, settings.currency, t.confirmSms.duplicate, t.smsGuide.results, transactions]);
 
   useEffect(() => {
     if (!ready) return;
@@ -263,12 +273,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const incoming = consumeSmsHandover();
       if (!incoming) return;
       if (incoming.type === "fragment") {
-        void receiveSms(incoming.raw).then((opened) => { if (!opened) setSheet({ type: "sms" }); });
+        void receiveSms(incoming.raw, "legacy-link").then((opened) => { if (!opened) setSheet({ type: "sms" }); });
       } else {
-        setSheet({ type: "paste" });
-        if (incoming.type === "legacy-query") notify(fa
-          ? "برای ورود امن این پیامک، متن آن را کپی و در دخل بچسبانید. میان‌بر قدیمی را از تنظیمات به‌روز کنید."
-          : "Copy this SMS and paste it into Dakhl. Update the old shortcut using the guide in Settings.");
+        setSheet((current) => current?.type === "confirm" ? current : { type: "paste" });
+        if (incoming.type === "legacy-query") notify(t.sms.legacyLink);
+        if (incoming.type === "invalid") notify(t.sms.readFailed, "error");
       }
     };
     const onVisible = () => { if (document.visibilityState === "visible") check(); };
@@ -281,18 +290,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       for (const name of events) window.removeEventListener(name, check);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [fa, notify, ready, receiveSms]);
-
-  useEffect(() => {
-    if (!ready || !needsClipboardHandover()) return;
-    let leftAt = 0;
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") leftAt = Date.now();
-      else if (leftAt && Date.now() - leftAt > AWAY_BEFORE_ASKING) setSheet((open) => open ?? { type: "paste" });
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [ready]);
+  }, [notify, ready, receiveSms, t.sms.legacyLink, t.sms.readFailed]);
 
   useEffect(() => {
     if (!ready || pathname !== "/app") return;
@@ -319,11 +317,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [pathname, ready, sheet, transactions.length]);
 
-  const confirmSms = useCallback(async (tx: Transaction) => {
+  const confirmSms = useCallback(async (tx: Transaction, account?: Account) => {
     let duplicate = false;
     const saved = await runMutation(async (db) => {
       try {
-        return await saveRecords(db, [tx], undefined, "add");
+        return await saveRecords(db, [tx], account, "add");
       } catch (error) {
         if (!isRecordError(error, "duplicate")) throw error;
         duplicate = true;
@@ -333,6 +331,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (!saved) return false;
     setSelectedDay(dayKey(new Date(tx.at)));
     setSheet((current) => current?.type === "confirm" && current.tx.id === tx.id ? advanceSms(current) : current);
+    if (!duplicate && tx.smsImportMethod === "shortcut") writeShortcutStatus({ lastImport: Date.now() });
     notify(duplicate ? t.confirmSms.duplicate : t.toast.saved);
     return true;
   }, [notify, runMutation, t]);
@@ -347,7 +346,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       void updateSettings((current) => ({ ...current, ...partial }));
     return {
       t, settings, transactions, selectedDay, sheet, toast, categoryReturn, setSelectedDay, notify, dismissToast,
-      accounts: snapshot?.accounts ?? EMPTY, holdings: snapshot?.holdings ?? EMPTY,
+      accounts, holdings: snapshot?.holdings ?? EMPTY,
       migration: snapshot?.migration ?? null,
       openSheet: setSheet, closeSheet, saveTransaction, deleteTransaction, receiveSms, confirmSms,
       rejectSms: () => {
@@ -423,7 +422,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       restoreBackup: async (data) => (await runMutation((db) => mergeRestore(db, data)))?.value ?? null,
       clearTransactions: async () => !!await runMutation(clearLedger),
     };
-  }, [
+  }, [accounts,
     t, settings, transactions, selectedDay, sheet, toast, categoryReturn, snapshot, notify, dismissToast,
     closeSheet, saveTransaction, deleteTransaction, receiveSms, confirmSms, runMutation,
   ]);

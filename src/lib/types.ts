@@ -2,6 +2,7 @@ export type Locale = "fa" | "en";
 export type Currency = "IRT" | "IRR" | "USD" | "EUR";
 /** `transfer` moves money between the user's own accounts and never counts as spending or income. */
 export type TxKind = "expense" | "income" | "transfer";
+export type SmsImportMethod = "paste" | "clipboard" | "shortcut" | "legacy-link";
 export type TransactionSource = "manual" | "sms" | "legacy";
 
 export type Account = {
@@ -56,6 +57,10 @@ export type Transaction = {
   updatedAt?: number;
   importedAt?: number;
   smsFingerprint?: string;
+  smsImportMethod?: SmsImportMethod;
+  smsReferenceFingerprint?: string;
+  smsTrackingFingerprint?: string;
+  smsIdentifierFingerprint?: string;
   smsAccountSuffix?: string;
   smsAt?: number;
   smsBalanceOnly?: boolean;

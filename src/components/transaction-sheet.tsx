@@ -10,6 +10,7 @@ import { formatMoney, newId, parseAmountInput } from "@/lib/format";
 import { navigateWithRouter } from "@/lib/offline";
 import { normalizeSearchText, TRANSACTION_CURRENCIES } from "@/lib/transaction-query";
 import type { Account, CategoryId, Currency, Transaction, TxKind } from "@/lib/types";
+import { AccountField, resolveAccountInput } from "./account-field";
 import { CategoryPicker } from "./category-picker";
 import { FieldSelect } from "./field-select";
 import { Sheet } from "./sheet";
@@ -78,62 +79,6 @@ function SmsDetails({ tx }: { tx: Transaction }) {
           </div>
         ))}
       </dl>
-    </div>
-  );
-}
-
-function AccountField({
-  id,
-  label,
-  value,
-  onChange,
-  suggestions,
-  error,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  suggestions: { id: string; label: string }[];
-  error?: string;
-}) {
-  const { t } = useStore();
-  return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-sm font-semibold">
-        {label}
-      </label>
-      <input
-        id={id}
-        value={suggestions.find((item) => item.id === value)?.label ?? value}
-        maxLength={40}
-        autoComplete="off"
-        dir="auto"
-        placeholder={t.form.accountPlaceholder}
-        onChange={(event) => onChange(event.target.value)}
-        aria-invalid={!!error}
-        aria-describedby={error ? `${id}-error` : undefined}
-        className={inputClass}
-      />
-      {error && (
-        <p id={`${id}-error`} className="text-sm font-medium text-danger">
-          {error}
-        </p>
-      )}
-      {suggestions.length > 0 && (
-        <div className="flex flex-wrap gap-2 pt-1">
-          {suggestions.map(({ id, label: name }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onChange(id)}
-              className={chipClass(value === id)}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -266,13 +211,6 @@ export function TransactionSheet({
     return result;
   }, [recentTransactions, kind]);
 
-  function resolveAccount(value: string) {
-    const trimmed = value.trim();
-    if (accounts.some((account) => account.id === trimmed)) return trimmed;
-    const matched = accounts.filter((account) => normalizeSearchText(account.name) === normalizeSearchText(trimmed));
-    return matched.length === 1 ? matched[0].id : trimmed;
-  }
-
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (saving || (id && !existing)) return;
@@ -280,8 +218,8 @@ export function TransactionSheet({
     const amountMinor = amount === null ? null : moneyToMinor(amount, currency);
     const date = parseDateInput(dateText, locale);
     const timestamp = parseLocalTimestamp(dateText, timeText, locale);
-    const from = resolveAccount(fromAccount);
-    const to = resolveAccount(toAccount);
+    const from = resolveAccountInput(fromAccount, accounts);
+    const to = resolveAccountInput(toAccount, accounts);
     const creatingAccount = !transfer && accountId === NEW_ACCOUNT;
     const accountCurrency = transfer
       ? accounts.some((account) => [from, to].includes(account.id) && !currenciesMatch(account.currency, currency))
@@ -319,7 +257,7 @@ export function TransactionSheet({
       title: title.trim() || (transfer ? t.form.transferTitle(label(from), label(to)) : ""),
       note: note.trim(),
       category: transfer || balanceOnly ? "transfer" : category === "transfer" ? "other" : category,
-      bank: existing?.source === "sms" || existing?.balance != null ? existing.bank : account?.bank ?? storedAccount?.bank ?? existing?.bank ?? "",
+      bank: existing?.source === "sms" || existing?.balance != null ? existing.bank : account?.bank ?? storedAccount?.bank ?? existing?.bank ?? (draft?.bank ? bank.trim() : ""),
       balance: existing?.balance ?? null,
       source: existing?.source ?? (existing ? "legacy" : "manual"),
       unnecessary: kind === "expense" && !balanceOnly && unnecessary ? true : undefined,
@@ -482,11 +420,13 @@ export function TransactionSheet({
                   <input value={accountName} maxLength={40} dir="auto" onChange={(event) => setAccountName(event.target.value)} aria-invalid={!!errors.accountName} aria-describedby={errors.accountName ? `${ids}-account-name-error` : undefined} className={inputClass} />
                 </label>
                 {errors.accountName && <p id={`${ids}-account-name-error`} className="text-sm font-medium text-danger">{words.accountNameError}</p>}
-                <label className="flex flex-col gap-2 text-sm font-semibold">
-                  {words.bank}
-                  <input value={bank} maxLength={40} dir="auto" onChange={(event) => setBank(event.target.value)} className={inputClass} />
-                </label>
               </>
+            )}
+            {(accountId === NEW_ACCOUNT || draft?.bank) && (
+              <label className="flex flex-col gap-2 text-sm font-semibold">
+                {words.bank}
+                <input value={bank} maxLength={60} dir="auto" onChange={(event) => setBank(event.target.value)} className={inputClass} />
+              </label>
             )}
           </div>
         )}

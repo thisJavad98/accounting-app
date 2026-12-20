@@ -70,3 +70,70 @@ test("clipboard import requires review, preserves rial fields and deduplicates a
   await expect(page.getByText(entryTitle, { exact: true })).toHaveCount(1);
   expect(payloads.some((payload) => payload.includes(reference))).toBe(false);
 });
+
+test("the iPhone guide tests the offline-capable import path without writing records", async ({ context, page, baseURL }) => {
+  await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
+  await page.addInitScript(() => window.localStorage.setItem("dakhl:onboarding:v1", "1"));
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/app/settings/sms-ios");
+  await expect(page.getByRole("heading", { name: "Connect bank SMS to Dakhl" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Get the Dakhl Shortcut" })).toBeDisabled();
+  await page.getByRole("button", { name: /Create the Automation/ }).click();
+  await expect(page.getByText(/both must match/)).toBeVisible();
+  await page.getByRole("button", { name: /Test the import/ }).click();
+  await page.getByRole("button", { name: "Test with sample" }).click();
+  await expect(page.getByText(/Import test passed/)).toBeVisible();
+  await page.getByRole("button", { name: "Copy sample and open import" }).click();
+  await expect(page).toHaveURL(/\/app\/sms-import$/);
+  await page.getByRole("button", { name: "Paste from clipboard" }).click();
+  await expect(page.getByText(/Import test passed/)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Import bank SMS" })).toBeVisible();
+  await page.getByLabel("Paste manually").fill("بانک ملت\nبرداشت 2,600,000 ریال\n2026/03/21 10:30");
+  await page.getByRole("button", { name: "Read SMS", exact: true }).click();
+  let dialog = page.getByRole("dialog", { name: "Bank SMS received" });
+  await expect(dialog.getByText("Bank Mellat", { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("Amount", { exact: true })).toHaveValue("2600000");
+  await dialog.getByRole("button", { name: "Reject" }).click();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByLabel("Paste manually").fill("بانک ملی\nخرید ناموفق: ۱۰۰٬۰۰۰ ریال");
+  await page.getByRole("button", { name: "Read SMS", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "does not report a completed payment" })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+
+  await page.evaluate(() => navigator.clipboard.writeText("بانک ملت\nموجودی: 500 ریال\nحساب ****0000\n2026/03/21 10:30"));
+  await page.getByRole("button", { name: "Paste from clipboard" }).click();
+  dialog = page.getByRole("dialog", { name: "Bank SMS received" });
+  await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Choose an account");
+  await dialog.getByRole("combobox", { name: "Account", exact: true }).selectOption({ label: "Create an account" });
+  await dialog.getByLabel("Account name", { exact: true }).fill("Synthetic balance account");
+  await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  const rows = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("dakhl");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise<{ smsBalanceOnly: boolean; smsImportMethod: string; accountId?: string }[]>((resolve, reject) => {
+        const request = db.transaction("transactions").objectStore("transactions").getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    } finally {
+      db.close();
+    }
+  });
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ smsBalanceOnly: true, smsImportMethod: "shortcut", accountId: expect.any(String) });
+});

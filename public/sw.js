@@ -1,7 +1,8 @@
-const CACHE = "dakhl-shell-1.5.0";
+const CACHE = "dakhl-shell-1.5-smart-sms";
 const SHELL = [
   "/app",
   "/app/transactions",
+  "/app/sms-import",
   "/app/month",
   "/app/reports",
   "/app/reports/offline-shell",
@@ -15,7 +16,7 @@ const ASSETS = ["/icon.svg", "/icons/192", "/icons/512", "/manifest.webmanifest"
 
 function isAsset(url) {
   return url.pathname.startsWith("/_next/static/") ||
-    url.pathname.startsWith("/icons/") || ASSETS.includes(url.pathname);
+    url.pathname.startsWith("/icons/") || url.pathname.startsWith("/landing/banks/") || ASSETS.includes(url.pathname);
 }
 
 async function installShell() {
@@ -63,7 +64,7 @@ self.addEventListener("activate", (event) => {
 
 function legacySms(url) {
   return url.searchParams.has("sms") || url.searchParams.has("text") ||
-    (["/", "/app", "/app/"].includes(url.pathname) && url.searchParams.has("title"));
+    (["/", "/app", "/app/", "/app/sms-import"].includes(url.pathname) && url.searchParams.has("title"));
 }
 
 async function navigate(request, url) {

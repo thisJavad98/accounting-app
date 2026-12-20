@@ -259,13 +259,13 @@ test("exact fingerprints survive serialization, preference changes, and transact
   assert.match(first.tx.smsFingerprint ?? "", /^[a-f0-9]{64}$/);
 });
 
-test("offers a legacy lookalike or same-amount repeat for review", async () => {
+test("offers a legacy lookalike for review and distinguishes repeats by reference", async () => {
   const firstMessage = "بانک ملت\nبرداشت: 50001 ریال\nحساب 1234\n2026/05/07 10:30\nپیگیری: AA100";
   const first = await intakeSms(firstMessage, "IRT", []);
   assert.ok(first.status === "old");
   const repeat = await intakeSms(firstMessage.replace("AA100", "AA200"), "EUR", [first.tx]);
   assert.ok(repeat.status === "old");
-  assert.equal(repeat.review.potentialDuplicate, true);
+  assert.equal(repeat.review.potentialDuplicate, false);
   const legacy = { ...first.tx, smsFingerprint: undefined, source: "legacy" as const, amount: 5000.1, originalCurrency: "IRT" as const };
   const legacyReview = await intakeSms(firstMessage, "USD", [legacy]);
   assert.ok(legacyReview.status === "old");
@@ -294,4 +294,39 @@ test("reads a single dot thousands group with explicit Iranian units", () => {
   assert.equal(parsed.amount, 1250);
   assert.equal(parsed.balance, 4300);
   assert.equal(read("واریز ۱.۲ تومان").amount, 1.2);
+});
+
+test("links unique registered accounts and leaves ambiguous same-bank suffixes for review", async () => {
+  const raw = "بانک ملی ایران\nموجودی: 1000 ریال\nحساب ****0000\n2026/03/21 12:00";
+  const accounts = [
+    { id: "personal", name: "Synthetic personal account", bank: "بانک ملی", identifier: "0000", currency: "IRT" as const },
+    { id: "expenses", name: "Synthetic spending account", bank: "Bank Melli Iran", identifier: "0001", currency: "IRR" as const },
+  ];
+  const matched = await intakeSms(raw, "IRT", [], accounts);
+  assert.ok(matched.status === "old");
+  assert.equal(matched.tx.accountId, "personal");
+  const ambiguous = await intakeSms(raw, "IRT", [], [...accounts, { ...accounts[0], id: "ambiguous" }]);
+  assert.ok(ambiguous.status === "old");
+  assert.equal(ambiguous.tx.accountId, undefined);
+});
+
+test("older reports cannot replace a newer snapshot and unassigned observations stay separate", async () => {
+  const { computeBankInventories } = await import("./inventory");
+  const { summarizeTransactions } = await import("./finance");
+  const accounts = ["0010", "0011"].map((identifier) => ({
+    id: identifier, name: `Synthetic ${identifier}`, bank: "بانک ملت", identifier, currency: "IRR" as const,
+  }));
+  const newer = "بانک ملت\nحساب ****0010\nموجودی 300 ریال\n2026/03/21 09:00";
+  const older = newer.replace("300", "200").replace("09:00", "08:00");
+  const other = newer.replace("300", "400").replace("0010", "0011");
+  const unknown = newer.replace("300", "800").replace("حساب ****0010\n", "");
+  const entries = await Promise.all([newer, older, other, unknown].map((raw) => intakeSms(raw, "IRT", [], accounts)));
+  const transactions = entries.flatMap((entry) => entry.status === "old" ? [entry.tx] : []);
+  assert.equal(transactions.length, 4);
+  const summary = computeBankInventories(transactions, "IRR", accounts);
+  assert.equal(summary.items.length, 3);
+  assert.equal(summary.items.find((item) => item.accountId === "0010")?.balance, 300);
+  assert.equal(summary.items.find((item) => item.accountId === "0011")?.balance, 400);
+  assert.equal(summary.totals.get("IRR"), BigInt(700));
+  assert.deepEqual(summarizeTransactions(transactions, "IRR"), []);
 });

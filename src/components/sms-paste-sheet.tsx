@@ -26,7 +26,7 @@ export function SmsPasteSheet() {
       return;
     }
     try {
-      if (text && await receiveSms(text)) return;
+      if (text && await receiveSms(text, "clipboard")) return;
       const keep = looksLikeBankSms(text);
       notify(keep ? t.sms.notFound : t.sms.clipboardNotSms, "error");
       openSheet(keep ? { type: "sms", text } : { type: "sms" });

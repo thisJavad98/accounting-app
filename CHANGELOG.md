@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased · Smart SMS
+
+- Expand bank-name detection to Iranian institutions, digital brands and merged banks. The coverage report distinguishes header detection, documented layouts and issuer verification.
+- Recognize transaction types, exact original currency and amount, account/card identifiers, references, dates and reported balances. Filter verification codes, failed notices and promotional messages before review.
+- Review detected details before saving. Link a reported balance to a specific account and preserve newer balances when older messages are imported later.
+- Block exact repeat imports in IndexedDB and distinguish same-amount transactions with different observed references. Provide a locally editable redacted sample for unsupported format reports.
+- Add a private, offline-capable SMS import route, bilingual iPhone setup, and a synthetic connection test. The [owner’s Shortcut blueprint](docs/DAKHL_IOS_SHORTCUT.md) includes iCloud publication and release configuration.
+- Preserve the existing ledger, IndexedDB schema, backup versions, theme and navigation.
+
+
 ## 1.5.0 — Foundation & Stability Update
 
 ### Storage

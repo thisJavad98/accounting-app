@@ -60,3 +60,18 @@ test("a browser-local legacy fragment is read once and the URL is immediately cl
     assert.equal(consumeSmsHandover(), null);
   });
 });
+
+test("the dedicated entry point has no transient input to consume on a new visit", () => {
+  withBrowser("https://example.test/app/sms-import", false, ({ location }) => {
+    assert.equal(consumeSmsHandover(), null);
+    assert.equal(location.href, "https://example.test/app/sms-import");
+  });
+});
+
+test("clears oversized legacy fragments without passing SMS input to the editor", () => {
+  withBrowser(`https://example.test/app#sms=${"0".repeat(288_001)}`, false, ({ location }) => {
+    assert.deepEqual(consumeSmsHandover(), { type: "invalid" });
+    assert.equal(location.href, "https://example.test/app");
+    assert.equal(consumeSmsHandover(), null);
+  });
+});

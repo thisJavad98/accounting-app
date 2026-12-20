@@ -4,6 +4,7 @@ import { Bank, Check, ClipboardText, Plus, X } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { dayKey, formatDayLong, formatTime } from "@/lib/dates";
 import { recordedAccountMovement } from "@/lib/finance";
+import { MAX_SMS_LENGTH } from "@/lib/sms-parser";
 import { formatNumber } from "@/lib/format";
 import { computeBankInventories, detectSmsInventoryPreview } from "@/lib/inventory";
 
@@ -35,6 +36,10 @@ export function BankInventoryCard() {
       const text = await navigator.clipboard.readText();
       if (!text.trim()) {
         setError(t.sms.clipboardNotSms);
+        return;
+      }
+      if (text.length + rawSms.length + 2 > MAX_SMS_LENGTH) {
+        setError(t.smartSms.tooLong);
         return;
       }
       setRawSms((prev) => (prev.trim() ? `${prev.trim()}\n\n${text.trim()}` : text.trim()));
@@ -123,6 +128,7 @@ export function BankInventoryCard() {
               setRawSms(e.target.value);
               setError("");
             }}
+            maxLength={MAX_SMS_LENGTH}
             rows={4}
             aria-label={t.inventory.smsPlaceholder}
             placeholder={t.inventory.smsPlaceholder}

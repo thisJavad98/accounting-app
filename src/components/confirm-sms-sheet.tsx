@@ -1,13 +1,17 @@
 "use client";
 
-import { Check, Warning, X } from "@phosphor-icons/react";
-import { useId, useMemo, useState, type FormEvent } from "react";
+import { Bank, Check, Warning, X } from "@phosphor-icons/react";
+import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { formatDateInput, formatTimeInput, parseLocalTimestamp } from "@/lib/date-input";
 import { dayKey, formatDayLong } from "@/lib/dates";
-import { currencies } from "@/lib/finance";
-import { parseAmountInput } from "@/lib/format";
+import { convertMoney, currencies, isIranianCurrency } from "@/lib/finance";
+import { newId, parseAmountInput } from "@/lib/format";
 import type { SmsReview } from "@/lib/sms-intake";
-import type { CategoryId, Currency, Transaction, TxKind } from "@/lib/types";
+import type { Account, CategoryId, Currency, Transaction, TxKind } from "@/lib/types";
+import { bankIcon, findBank } from "@/lib/sms/banks";
+import { normalizeSearchText } from "@/lib/transaction-query";
+import { AccountField, resolveAccountInput } from "./account-field";
+import { Money } from "./money";
 import { CategoryPicker } from "./category-picker";
 import { FieldSelect } from "./field-select";
 import { Sheet } from "./sheet";
@@ -40,6 +44,16 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
   const [kind, setKind] = useState<TxKind | "">(review.missingKind ? "" : tx.kind);
   const [bank, setBank] = useState(tx.bank);
   const [accountId, setAccountId] = useState(tx.accountId ?? "");
+  const [accountName, setAccountName] = useState("");
+  const [fromAccount, setFromAccount] = useState("");
+  const [toAccount, setToAccount] = useState("");
+  const savingRef = useRef(false);
+  const smart = t.smartSms;
+  const definition = findBank(bank);
+  const icon = definition && bankIcon(definition);
+  const knownAccounts = accounts.map((account) => ({ id: account.id, label: account.name }));
+  const currentAmount = parseValue(amount, currency, false);
+  const toman = currency === "IRR" && currentAmount !== null ? convertMoney(currentAmount, "IRR", "IRT") : null;
   const [title, setTitle] = useState(tx.title || (review.balanceOnly ? copy.balanceOnly : ""));
   const [note, setNote] = useState(tx.note);
   const [category, setCategory] = useState<CategoryId>(tx.category);
@@ -63,7 +77,7 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
 
   async function accept(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
+    if (savingRef.current) return;
     const at = parseLocalTimestamp(date, time, locale);
     const value = review.balanceOnly ? 0 : parseValue(amount, currency, false);
     const balanceValue = balance.trim() ? parseValue(balance, balanceCurrency, true) : null;
@@ -71,10 +85,28 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
     if (value === null || (!review.balanceOnly && !currency)) return setError(copy.amountRequired);
     if ((balance.trim() || review.balanceOnly) && (balanceValue === null || !balanceCurrency)) return setError(copy.balanceRequired);
     if (at === null) return setError(copy.dateRequired);
+    const unit = balanceCurrency || currency;
+    const creating = accountId === "new-account";
+    const selected = accounts.find((account) => account.id === accountId);
+    if ((review.balanceOnly && !accountId) || (creating && (!accountName.trim() || !unit))) return setError(smart.accountRequired);
+    if (selected && balanceValue !== null && unit !== selected.currency &&
+        !(unit && isIranianCurrency(unit) && isIranianCurrency(selected.currency))) return setError(smart.accountCurrencyMismatch);
+    const from = resolveAccountInput(fromAccount, accounts);
+    const to = resolveAccountInput(toAccount, accounts);
+    if (kind === "transfer" && !review.balanceOnly) {
+      if (!from || !to || normalizeSearchText(from) === normalizeSearchText(to)) return setError(smart.transferAccounts);
+      if (currency && accounts.some((account) => [from, to].includes(account.id) && account.currency !== currency &&
+        !(isIranianCurrency(currency) && isIranianCurrency(account.currency)))) return setError(smart.accountCurrencyMismatch);
+    }
     if (!title.trim()) return setError(t.form.titleError);
     if (review.potentialDuplicate && !separate) return setError(copy.duplicateRequired);
     setError(null);
+    savingRef.current = true;
     setSaving(true);
+    const account: Account | undefined = creating && unit ? {
+      id: newId(), bank: bank.trim(), name: accountName.trim(), currency: unit,
+      identifier: review.accountAmbiguous ? undefined : tx.smsAccountSuffix,
+    } : undefined;
     try {
       await confirmSms({
         ...tx,
@@ -84,13 +116,16 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
         originalCurrency: currency || balanceCurrency || settings.currency,
         balance: balanceValue,
         balanceCurrency: balanceValue === null ? undefined : balanceCurrency || undefined,
-        accountId: accountId || undefined,
+        accountId: account?.id ?? selected?.id,
         bank: bank.trim(),
+        fromAccount: kind === "transfer" && !review.balanceOnly ? from : undefined,
+        toAccount: kind === "transfer" && !review.balanceOnly ? to : undefined,
         title: title.trim(),
         note: note.trim(),
         category: review.balanceOnly ? "other" : category,
-      });
+      }, account);
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -98,14 +133,37 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
   return (
     <Sheet title={copy.title} description={copy.body} onClose={() => !saving && rejectSms()}>
       <form className="flex flex-col gap-5" onSubmit={accept}>
+        {definition && (
+          <div className="flex items-center gap-3 rounded-2xl bg-sunken p-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface text-brand-ink">
+              {icon ? (
+                // Existing local source artwork is served by the PWA shell.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={`/landing/banks/${icon}.svg`} alt="" width={24} height={24} />
+              ) : <Bank size={20} weight="duotone" aria-hidden />}
+            </span>
+            <span className="text-sm font-bold">{definition[locale]}</span>
+            {toman !== null && <span className="ms-auto text-sm font-semibold text-brand-ink"><Money value={toman} currency="IRT" /></span>}
+          </div>
+        )}
         {old && (
           <p className="flex items-start gap-2 rounded-2xl bg-sunken p-3 text-sm font-medium">
             <Warning size={18} weight="fill" className="mt-0.5 shrink-0 text-brand" aria-hidden />
             {copy.notToday(formatDayLong(dayKey(new Date(tx.at)), locale))}
           </p>
         )}
-        {(review.missingDate || review.missingTime || review.missingCurrency || review.missingKind || review.ambiguousAmount) && (
-          <p className="rounded-2xl bg-sunken p-3 text-sm text-muted">{copy.reviewMissing}</p>
+        {review.confidence === "partial" && <p className="rounded-2xl bg-sunken p-3 text-sm text-muted">{smart.partial}</p>}
+        {review.ambiguousBalance && <p className="text-sm text-brand-ink">{smart.ambiguousBalance}</p>}
+        {review.availableBalance !== null && review.availableBalanceCurrency && (
+          <div className="flex flex-wrap justify-between gap-2 text-sm text-muted">
+            <p>{smart.available} <Money value={review.availableBalance} currency={review.availableBalanceCurrency} /></p>
+            {(String(review.availableBalance) !== balance || review.availableBalanceCurrency !== balanceCurrency) && (
+              <button type="button" className="font-semibold text-brand-ink underline underline-offset-2" onClick={() => {
+                setBalance(String(review.availableBalance));
+                setBalanceCurrency(review.availableBalanceCurrency ?? "");
+              }}>{smart.useAvailable}</button>
+            )}
+          </div>
         )}
         {review.potentialDuplicate && (
           <label className="flex items-start gap-3 rounded-2xl bg-brand-soft p-3 text-sm font-medium text-brand-ink">
@@ -125,7 +183,13 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
                 <option value="transfer">{t.form.transfer}</option>
               </FieldSelect>
             </label>
-            {kind === "transfer" && <p className="text-sm text-muted">{t.form.transferHint}</p>}
+            {kind === "transfer" && (
+              <div className="grid gap-2">
+                <p className="text-sm text-muted">{t.form.transferHint}</p>
+                <AccountField id={`${ids}-from`} label={t.form.fromAccount} value={fromAccount} onChange={setFromAccount} suggestions={knownAccounts} />
+                <AccountField id={`${ids}-to`} label={t.form.toAccount} value={toAccount} onChange={setToAccount} suggestions={knownAccounts} />
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <label className="grid gap-1.5 text-sm font-semibold">
                 {t.form.amount}
@@ -141,6 +205,7 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
             </div>
           </>
         )}
+        {review.missingDate && review.writtenDate && <p className="text-sm text-muted">{smart.dateAsWritten} <bdi>{review.writtenDate}</bdi></p>}
         <TransactionDateField id={`${ids}-date`} label={copy.date} value={date} locale={locale} onChange={setDate} />
         <div className="grid gap-3">
           <TransactionTimeField id={`${ids}-time`} label={t.form.when} value={time} locale={locale} onChange={setTime} />
@@ -163,15 +228,27 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
           <input value={bank} onChange={(event) => setBank(event.target.value)} maxLength={60} placeholder={copy.bankUnknown} className={inputClass} />
         </label>
         {tx.smsAccountSuffix && <p className="text-sm text-muted">{copy.accountEnding} <bdi>{tx.smsAccountSuffix}</bdi></p>}
-        {accounts.length > 0 && (
+        {review.cardSuffix && review.cardSuffix !== tx.smsAccountSuffix && (
+          <p className="text-sm text-muted">{smart.cardEnding} <bdi>{review.cardSuffix}</bdi></p>
+        )}
+        {review.accountAmbiguous && <p className="text-sm text-brand-ink">{smart.accountConflict}</p>}
+        {(accounts.length > 0 || tx.balance !== null || balance.length > 0) && (
           <label className="grid gap-1.5 text-sm font-semibold">
             {t.form.account}
             <FieldSelect value={accountId} onChange={(event) => setAccountId(event.target.value)}>
               <option value="">{copy.choose}</option>
               {accounts.map((account) => <option value={account.id} key={account.id}>{account.name}</option>)}
+              <option value="new-account">{smart.newAccount}</option>
             </FieldSelect>
           </label>
         )}
+        {accountId === "new-account" && (
+          <label className="grid gap-1.5 text-sm font-semibold">
+            {smart.accountName}
+            <input value={accountName} onChange={(event) => setAccountName(event.target.value)} maxLength={60} className={inputClass} />
+          </label>
+        )}
+        {!!balance.trim() && !accountId && <p className="text-sm text-muted">{review.balanceOnly ? smart.accountRequired : smart.unassigned}</p>}
         <div className="grid grid-cols-2 gap-3">
           <label className="grid gap-1.5 text-sm font-semibold">
             {t.form.balance}

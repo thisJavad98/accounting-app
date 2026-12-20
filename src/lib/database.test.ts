@@ -169,3 +169,32 @@ describe("IndexedDB ledger", () => {
     db.close();
   });
 });
+
+it("commits one concurrent SMS confirmation and preserves the fingerprint on backup and restore", async () => {
+  const { intakeSms } = await import("./sms-intake");
+  const { exportBackup, previewBackup } = await import("./backup");
+  const raw = "بانک ملت\nخرید ۱٬۰۰۰ ریال\nمرجع ABC0000\n2026-03-21 09:30";
+  const first = await intakeSms(raw, "IRT", [], [], "shortcut");
+  const second = await intakeSms(raw, "IRR", [], [], "clipboard");
+  assert.ok(first.status === "old" && second.status === "old");
+  const db = await freshDb();
+  const restored = await freshDb();
+  try {
+    const contenders = await Promise.allSettled([
+      saveRecords(db, [first.tx], undefined, "add"),
+      saveRecords(db, [second.tx], undefined, "add"),
+    ]);
+    assert.equal(contenders.filter((result) => result.status === "fulfilled").length, 1);
+    const snapshot = await readDatabase(db);
+    assert.equal(snapshot.transactions.length, 1);
+    const backup = exportBackup(snapshot);
+    assert.equal(backup.includes(raw), false);
+    assert.equal(backup.includes("ABC0000"), false);
+    await mergeRestore(restored, previewBackup(backup, "IRT").data);
+    assert.equal((await intakeSms(raw, "USD", (await readDatabase(restored)).transactions)).status, "duplicate");
+    assert.equal((await mergeRestore(restored, previewBackup(backup, "IRT").data)).skipped, 1);
+  } finally {
+    db.close();
+    restored.close();
+  }
+});

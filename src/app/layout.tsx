@@ -30,7 +30,7 @@ export const viewport: Viewport = {
 };
 
 /** Applies the saved language and theme before first paint so direction and colors never flip visibly. */
-const bootScript = `(function(){try{var h=document.documentElement,u=new URL(location.href);if(u.searchParams.has("sms")||u.searchParams.has("text")||(["/","/app","/app/"].includes(u.pathname)&&u.searchParams.has("title"))){["sms","text","title"].forEach(function(k){u.searchParams.delete(k)});if(new URLSearchParams(u.hash.slice(1)).has("sms"))u.hash="";h.dataset.legacySms="1";history.replaceState(history.state,"",u.href)}var c=document.cookie;var m=c.match(/(?:^|; )dk_lang=(en|fa)/);var l=m?m[1]:"fa";h.lang=l;h.dir=l==="fa"?"rtl":"ltr";var t=c.match(/(?:^|; )dk_theme=(light|dark)/);if(t)h.dataset.theme=t[1]}catch(e){}})();`;
+const bootScript = `(function(){try{var h=document.documentElement,u=new URL(location.href);if(u.searchParams.has("sms")||u.searchParams.has("text")||(["/","/app","/app/","/app/sms-import"].includes(u.pathname)&&u.searchParams.has("title"))){["sms","text","title"].forEach(function(k){u.searchParams.delete(k)});if(new URLSearchParams(u.hash.slice(1)).has("sms"))u.hash="";h.dataset.legacySms="1";history.replaceState(history.state,"",u.href)}var c=document.cookie;var m=c.match(/(?:^|; )dk_lang=(en|fa)/);var l=m?m[1]:"fa";h.lang=l;h.dir=l==="fa"?"rtl":"ltr";var t=c.match(/(?:^|; )dk_theme=(light|dark)/);if(t)h.dataset.theme=t[1]}catch(e){}})();`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

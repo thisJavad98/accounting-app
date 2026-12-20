@@ -225,6 +225,10 @@ export function saveRecords(db: IDBDatabase, records: Transaction[], attachedAcc
         ...(previous && {
           source: previous.source,
           smsFingerprint: previous.smsFingerprint,
+          smsImportMethod: previous.smsImportMethod,
+          smsReferenceFingerprint: previous.smsReferenceFingerprint,
+          smsTrackingFingerprint: previous.smsTrackingFingerprint,
+          smsIdentifierFingerprint: previous.smsIdentifierFingerprint,
           smsAccountSuffix: previous.smsAccountSuffix,
           importedAt: previous.importedAt,
           smsAt: previous.smsAt,
