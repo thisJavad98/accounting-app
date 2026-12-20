@@ -1,6 +1,12 @@
 # Dakhl SMS · ثبت پیامک در دخل
 
-Workflow version **1.0.0**. Distribution is pending an iCloud share created and tested by the project owner. The public website uses the configured link after deployment. The owner creates the Shortcut once. Customers install it from that link and configure their own Message trigger.
+Workflow version **1.0.0**. Production is configured with this public iCloud share:
+
+```text
+https://www.icloud.com/shortcuts/7e27237ca3df4a5f9205f3a2810de63d
+```
+
+Apple’s public record names the share **Dakhl SMS** and reports signing `APPROVED`. The published unsigned graph copies accepted text to the local clipboard and opens `https://accounting-app-lemon-nine.vercel.app/app/sms-import` with no message in the URL. Physical iPhone installation, Message Automation and Home Screen behavior remain untested; see the [device checklist](IOS_DEVICE_QA.md). Customers install the Shortcut from that link and configure their own Message trigger. Dakhl cannot independently confirm that Automation is installed.
 
 ## Create the Shortcut
 
@@ -62,7 +68,7 @@ Manual fallback works from both Safari and the Home Screen app. Copy the bank me
 
 1. Run the device checklist with the created shortcut. Check the original message goes only to the local clipboard and that the opened URL is fixed.
 2. In the Shortcut editor, choose **Share → Copy iCloud Link**. Open the copied link from a separate iPhone or Apple account and install it. Verify the name, version and action graph from the shared copy. Apple’s **Export File** with the **Anyone** option is another supported artifact when the owner needs a signed file. [Apple sharing instructions](https://support.apple.com/guide/shortcuts/apdf01f8c054/ios)
-3. Set `NEXT_PUBLIC_DAKHL_SHORTCUT_URL` to the verified iCloud share URL and `NEXT_PUBLIC_DAKHL_SHORTCUT_VERSION` to its published version, initially `1.0.0`. Rebuild the app for those build-time public settings to take effect. For a newer share, publish and verify the replacement before changing both settings. The site validates the URL structure. The install confirmation in Settings records the user’s own report.
-4. Test the deployed installation button and local import path. If an update installs a second copy, choose that copy in **Run Shortcut** and repeat the synthetic test before relying on it.
+3. Set `NEXT_PUBLIC_DAKHL_SHORTCUT_URL` to the verified iCloud share URL and `NEXT_PUBLIC_DAKHL_SHORTCUT_VERSION` to its published version, currently `1.0.0`. Rebuild the app for those build-time public settings to take effect. For a newer share, publish and verify the replacement before changing both settings. The site validates the URL structure. The install confirmation in Settings records the user’s own report.
+4. Test the deployed installation button and local import path. If an update installs a second copy, choose that copy in **Run Shortcut** and repeat the synthetic test before relying on it. A successful sample parse in the browser is not proof that Message Automation ran.
 
-The macOS command-line tool found no existing Dakhl SMS artifact. The native editor opened, but desktop automation was blocked by incomplete Computer Use onboarding. Apple’s CLI can list, run and sign existing Shortcuts. Use the Shortcuts editor for initial authoring and the project owner’s Apple account for distribution and device QA. [Apple command-line guide](https://support.apple.com/guide/shortcuts-mac/apd455c82f02/mac)
+On 2026-12-20 the production install button opened the configured iCloud URL, and the Persian and English guides loaded. Physical iPhone QA is still required. Apple’s CLI can list, run and sign existing Shortcuts. Use the Shortcuts editor for authoring and the project owner’s Apple account for distribution and device QA. [Apple command-line guide](https://support.apple.com/guide/shortcuts-mac/apd455c82f02/mac)

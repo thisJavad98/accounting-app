@@ -4,7 +4,7 @@ Mobile-first personal accounting in Persian and English. Paste a bank SMS, revie
 
 Live: [accounting-app-lemon-nine.vercel.app](https://accounting-app-lemon-nine.vercel.app) (landing page), with the app itself at [`/app`](https://accounting-app-lemon-nine.vercel.app/app).
 
-V1.5 is the Foundation & Stability Update. See [CHANGELOG.md](CHANGELOG.md), [V1.5_RELEASE_NOTES.md](V1.5_RELEASE_NOTES.md), and [V1.5_QA_REPORT.md](V1.5_QA_REPORT.md).
+V1.5 is the Foundation & Stability Update. See [CHANGELOG.md](CHANGELOG.md), [V1.5_RELEASE_NOTES.md](V1.5_RELEASE_NOTES.md), and [V1.5_QA_REPORT.md](V1.5_QA_REPORT.md). Smart SMS notes are in [SMART_SMS_RELEASE_NOTES.md](SMART_SMS_RELEASE_NOTES.md) and [SMART_SMS_QA_REPORT.md](SMART_SMS_QA_REPORT.md).
 
 Settings has install guidance, light, dark and system themes, language, currency, JSON backup, CSV export, transaction search, and SMS import instructions.
 
@@ -31,7 +31,7 @@ Browsers cannot read SMS directly. Dakhl uses on-device pasted SMS and offers an
 
 - **Paste**: tap Add, then From bank SMS, and paste the text (or use the clipboard button).
 - **Android**: copy the bank message, then paste it in Dakhl. The V1.5 web manifest and Android TWA omit the old share target so message text is not placed in a URL.
-- **iPhone**: create a Shortcuts automation that copies the bank message locally, then opens `/app#paste-sms`. Dakhl reads the clipboard only after you tap Read message.
+- **iPhone**: install the Dakhl SMS Shortcut from the in-app guide when the official link is configured, then create a personal Message Automation. The Shortcut copies an accepted message locally and opens `/app/sms-import`. Dakhl reads the clipboard only after you tap Paste. Manual copy and paste remains available. Physical iPhone and Automation checks are listed in [docs/IOS_DEVICE_QA.md](docs/IOS_DEVICE_QA.md).
 
 The SMS is parsed in the browser. Amount, currency, income or expense, bank, balance, date and time (Jalali or Gregorian), account digits, a suggested title, and a category are extracted when the message contains them. Nothing is saved until you confirm. Exact duplicate SMS imports are rejected; similar payments are offered for review.
 

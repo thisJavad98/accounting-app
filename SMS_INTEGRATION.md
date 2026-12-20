@@ -4,7 +4,7 @@ Copy a bank message and choose **Add → From bank SMS** in Dakhl. Paste directl
 
 ## iPhone
 
-Open **Settings → iPhone setup guide**. The guide provides the installation link when the official shared Shortcut is configured, then walks through the personal Message Automation and a synthetic connection test. The fallback works without a Shortcut. Copy the text in Messages, open Dakhl from the Home Screen, and paste into the import form. Safari and Home Screen Dakhl may have separate local ledgers.
+Open **Settings → iPhone setup guide**. Production currently offers the official **Dakhl SMS** iCloud link, then walks through the personal Message Automation and a synthetic connection test. The sample test checks local parsing. It does not prove that the Shortcut or Message Automation ran on an iPhone. The fallback works without a Shortcut. Copy the text in Messages, open Dakhl from the Home Screen, and paste into the import form. Safari and Home Screen Dakhl may have separate local ledgers. Physical device status is in [docs/IOS_DEVICE_QA.md](docs/IOS_DEVICE_QA.md).
 
 The owner’s workflow, sharing steps, and configuration are in the [Dakhl SMS Shortcut blueprint](docs/DAKHL_IOS_SHORTCUT.md). The Shortcut opens this fixed route after copying accepted text to the local clipboard.
 

@@ -7,6 +7,7 @@
 - Review detected details before saving. Link a reported balance to a specific account and preserve newer balances when older messages are imported later.
 - Block exact repeat imports in IndexedDB and distinguish same-amount transactions with different observed references. Provide a locally editable redacted sample for unsupported format reports.
 - Add a private, offline-capable SMS import route, bilingual iPhone setup, and a synthetic connection test. The [owner’s Shortcut blueprint](docs/DAKHL_IOS_SHORTCUT.md) includes iCloud publication and release configuration.
+- Document the configured public Shortcut share and keep every physical iPhone and Message Automation row marked untested until a device run is recorded.
 - Preserve the existing ledger, IndexedDB schema, backup versions, theme and navigation.
 
 
