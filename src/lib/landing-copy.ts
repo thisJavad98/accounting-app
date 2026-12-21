@@ -19,12 +19,12 @@ const fa = {
       title: "از روی رسید ثبت کنید",
       body: "عکس رسید کارت‌به‌کارت، فیش کارتخوان یا فاکتور فروشگاه را انتخاب کنید. مبلغ و تاریخ خوانده می‌شود و شما پیش از ثبت آن‌ها را بررسی می‌کنید. تصویر در دفتر ذخیره نمی‌شود.",
       sample: "نمونه رسید",
+      sampleAlt: "رسید کارت‌به‌کارت بانک ملت",
       review: "بررسی پیش از ثبت",
       amount: "مبلغ",
       amountValue: "۱٬۲۵۰٬۰۰۰ ریال",
       date: "تاریخ",
       dateValue: "۲۹ آذر ۱۴۰۵، ۱۴:۳۹",
-      confirm: "تأیید و ثبت",
     },
     currency: {
       title: "یک واحد پول برای کل دخل",
@@ -42,7 +42,7 @@ const fa = {
     updates: {
       title: "تغییر هر نسخه را ببینید",
       body: "بعد از به‌روزرسانی، فهرست تغییرات تمام‌صفحه باز می‌شود. دکمه به‌روزرسانی برنامه، دخل را در مرورگر، صفحه اصلی و اندروید تازه می‌کند.",
-      action: "به‌روزرسانی برنامه",
+      action: "تنظیمات به‌روزرسانی",
     },
   },
   story: {
@@ -204,12 +204,12 @@ const en: LandingCopy = {
       title: "Log a payment from a receipt",
       body: "Choose a card-to-card screenshot, POS slip, or store invoice. Amount and date are read, and you review them before anything is saved. The image is not stored in the ledger.",
       sample: "Sample receipt",
+      sampleAlt: "Bank Mellat card-to-card transfer receipt",
       review: "Review before saving",
       amount: "Amount",
       amountValue: "1,250,000 rial",
       date: "Date",
       dateValue: "20 Dec 2026, 14:39",
-      confirm: "Confirm and save",
     },
     currency: {
       title: "One currency for all of Dakhl",
@@ -227,7 +227,7 @@ const en: LandingCopy = {
     updates: {
       title: "See what each version changed",
       body: "After an update, a full-screen list of changes opens. The update button refreshes Dakhl in the browser, on the Home Screen, and in the Android app.",
-      action: "Update the app",
+      action: "Update settings",
     },
   },
   story: {

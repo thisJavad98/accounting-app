@@ -15,6 +15,25 @@ export type ReleaseNote = {
 /** Newest production release first. Add a new entry whenever production ships user-facing changes. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: "2026-12-21-landing-fresh",
+    date: { fa: "۳۰ آذر ۱۴۰۵", en: "21 December 2026" },
+    title: { fa: "چیدمان تازه‌های دخل", en: "New in Dakhl layout" },
+    items: [
+      {
+        fa: "مبلغ و تاریخ نمونهٔ رسید در صفحهٔ اصلی در موبایل، تبلت و دسکتاپ کامل دیده می‌شوند.",
+        en: "The sample receipt amount and date are fully visible on mobile, tablet, and desktop.",
+      },
+      {
+        fa: "تومان، ریال و دلار را با دکمه‌های هم‌اندازه در نمونهٔ واحد پول انتخاب کنید.",
+        en: "Select toman, rial, or dollar using evenly sized buttons in the currency demo.",
+      },
+      {
+        fa: "لینک تنظیمات به‌روزرسانی در صفحهٔ اصلی، تنظیمات برنامه را باز می‌کند.",
+        en: "The update settings link on the landing page opens the app settings.",
+      },
+    ],
+  },
+  {
     id: "2026-12-21-balance-total",
     date: { fa: "۳۰ آذر ۱۴۰۵", en: "21 December 2026" },
     title: { fa: "جمع مانده حساب‌ها", en: "Account balances total" },

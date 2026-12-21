@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased · New in Dakhl layout
+
+- Keep the sample receipt amount and date readable across mobile, tablet, and desktop widths.
+- Present the three currency options in a single segmented control.
+- Link to update settings from the landing page.
+
 ## Unreleased · Account balances total
 
 - Make the latest bank balances total equal the sum of every balance shown in that list, including balances without an account.
