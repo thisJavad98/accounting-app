@@ -15,6 +15,29 @@ export type ReleaseNote = {
 /** Newest production release first. Add a new entry whenever production ships user-facing changes. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: "2026-12-22-sms-automation",
+    date: { fa: "۱ دی ۱۴۰۵", en: "22 December 2026" },
+    title: { fa: "پیامک بانک، دخل را باز می‌کند", en: "Bank SMS opens Dakhl" },
+    items: [
+      {
+        fa: "میان‌بر آیفون پیامک بانکی را روی همین گوشی نگه می‌دارد و دخلِ صفحهٔ اصلی را باز می‌کند.",
+        en: "The iPhone Shortcut keeps the bank SMS on this phone and opens Home Screen Dakhl.",
+      },
+      {
+        fa: "پیامک‌هایی مثل «پرید» و «کسر شد» دیگر بی‌صدا کنار گذاشته نمی‌شوند.",
+        en: "Messages such as «پرید» and «کسر شد» are no longer dropped without opening Dakhl.",
+      },
+      {
+        fa: "بعد از باز شدن دخل، «خواندن پیامک» را بزنید، جزئیات را ببینید و ثبت را تأیید کنید.",
+        en: "When Dakhl opens, tap Read the SMS, review the details, and confirm to save.",
+      },
+      {
+        fa: "واریز بلو، برداشت رُند، و خرید یا واریز سامان از روی متن پیامک خوانده می‌شود.",
+        en: "Blu deposits, Blu round-ups, and Saman purchases or deposits are read from the message.",
+      },
+    ],
+  },
+  {
     id: "2026-12-21-landing-fresh",
     date: { fa: "۳۰ آذر ۱۴۰۵", en: "21 December 2026" },
     title: { fa: "چیدمان تازه‌های دخل", en: "New in Dakhl layout" },

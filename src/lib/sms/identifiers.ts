@@ -1,4 +1,6 @@
 const IDENTIFIER = /(?:پرداخت از کارت|(?:شماره[ \t]+)?(?:حساب|کارت|سپرده)|\b(?:account|acct|card|deposit account)\b|a\/c)[ \t]*(?:شماره|منتهی به|پایان|ending in|no\.?|number)?[ \t]*[:：#]?[ \t]*(?:[x*•·-]+[ \t]*)?(?:\d{4}(?:[ .-]+[\dx*•·]{4}){2,5}|[\dx*•·]{0,28}\d(?:[\dx*•·.-]{2,28})\d)(?![\d,٬،٫])/giu;
+// Saman prints the deposit account on its own line: «از 1000-200-3000001-2».
+const NUMBERED_ACCOUNT = /(?:^|\n)[ \t]*(?:از|به)[ \t]+(\d{4}-\d{3}-\d{7}-\d)(?![\d-])/g;
 const REFERENCE = /((?:(?:شماره|کد)[ \t]+)?(?:پیگیری|رهگیری|مرجع|پایانه|ارجاع|شناسه[ \t]+(?:تراکنش|پرداخت|واریز|ملی)|\b(?:terminal|tracking|reference|ref|rrn|trace)\b))[ \t]*(?:number|no\.?|id|code)?[ \t]*[:：#-]?[ \t]*((?=[\p{L}\d-]{0,63}\d)[\p{L}\d-]{1,64})(?![\p{L}\d])/giu;
 const IBAN = /(?:شبا[ \t]*[:：#]?[ \t]*)?\bIR\d{2}(?:[ \t-]?\d{4}){5}[ \t-]?\d{2}\b/giu;
 
@@ -14,6 +16,9 @@ export function extractIdentifiers(text: string) {
   }).replace(IDENTIFIER, (match) => {
     const identifier = match.replace(/^[^\d*x•·]+/iu, "").replace(/[\s.-]/g, "").toLowerCase();
     (/کارت|\bcard\b/i.test(match) ? cardIds : accountIds).add(identifier);
+    return " ";
+  }).replace(NUMBERED_ACCOUNT, (_match, value: string) => {
+    accountIds.add(value.replace(/-/g, ""));
     return " ";
   }).replace(REFERENCE, (match, label: string, value: string) => {
     if (/پیگیری|رهگیری|tracking|trace/i.test(label)) tracking = tracking !== null && tracking !== value ? "" : value;

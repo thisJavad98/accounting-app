@@ -121,7 +121,7 @@ export function SmsIosGuide() {
               </li>
             ))}
           </ol>
-          <details className="rounded-xl bg-surface p-3">
+          <details className="rounded-xl bg-surface p-3" open>
             <summary className="cursor-pointer font-semibold">{g.versions}</summary>
             <p className="pt-2 text-muted">{g.versionDetails}</p>
           </details>

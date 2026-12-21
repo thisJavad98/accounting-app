@@ -7,7 +7,7 @@ test("release notes open after onboarding and the update button is available", a
 
   const notes = page.getByRole("dialog", { name: "دخل به‌روز شد" });
   await expect(notes).toBeVisible();
-  await expect(notes.getByText("مبلغ و تاریخ نمونهٔ رسید در صفحهٔ اصلی در موبایل، تبلت و دسکتاپ کامل دیده می‌شوند.", { exact: true })).toBeVisible();
+  await expect(notes.getByText("میان‌بر آیفون پیامک بانکی را روی همین گوشی نگه می‌دارد و دخلِ صفحهٔ اصلی را باز می‌کند.", { exact: true })).toBeVisible();
   await expect(notes.getByRole("button", { name: "به‌روزرسانی برنامه" })).toBeVisible();
   await notes.getByRole("button", { name: "متوجه شدم", exact: true }).click();
   await expect(notes).toBeHidden();

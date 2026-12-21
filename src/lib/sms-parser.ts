@@ -166,6 +166,42 @@ export function parseBankSms(raw: string, metadata?: { sender?: string }): Parse
   return result.status === "recognized" ? result.parsed : null;
 }
 
+function normLine(line: string) {
+  return normalizeSms(line).trim();
+}
+
+function isFullBankHeader(line: string) {
+  const text = normLine(line);
+  return findBank(text) !== undefined && /(?:بانک|موسسه|مؤسسه|\bbank\b)/i.test(text);
+}
+
+/** A sign-off such as «بلو», as opposed to a header such as «بانک سامان». */
+function isShortBrand(line: string) {
+  const text = normLine(line);
+  return findBank(text) !== undefined && !isFullBankHeader(line);
+}
+
+function laterSameBrand(lines: string[], start: number, brand: string) {
+  const id = findBank(normLine(brand))?.id;
+  for (let i = start; i < lines.length; i++) {
+    if (isFullBankHeader(lines[i])) return false;
+    if (isShortBrand(lines[i]) && findBank(normLine(lines[i]))?.id === id) return true;
+  }
+  return false;
+}
+
+/**
+ * Blu closes a notice with the brand on its own line after the date.
+ * The same word opens the next notice when that notice does not sign off with it again.
+ */
+function brandClosesCurrentNotice(lines: string[], index: number) {
+  if (!isShortBrand(lines[index] ?? "")) return false;
+  const next = lines[index + 1];
+  if (!next || isFullBankHeader(next)) return true;
+  if (!hasFinancialEvidence(normLine(next))) return false;
+  return laterSameBrand(lines, index + 1, lines[index]);
+}
+
 function splitBlockByHeaders(block: string): string[] {
   const lines = block.split("\n");
   const parts: string[] = [];
@@ -174,7 +210,10 @@ function splitBlockByHeaders(block: string): string[] {
   for (let i = 0; i < lines.length; i++) {
     const line = normalizeSms(lines[i]);
     const following = normalizeSms(lines[i + 1] ?? "");
-    if (hasTransaction && findBank(line) && hasFinancialEvidence(following)) {
+    const preceding = normalizeSms(lines[i - 1] ?? "");
+    const alreadyNamed = lines.slice(from, i).some((item) => findBank(normalizeSms(item)));
+    const footer = hasDateOrTimeSyntax(preceding) && !alreadyNamed && brandClosesCurrentNotice(lines, i);
+    if (hasTransaction && findBank(line) && hasFinancialEvidence(following) && !footer) {
       parts.push(lines.slice(from, i).join("\n"));
       from = i;
       hasTransaction = false;
@@ -212,17 +251,21 @@ function splitBlockByBalances(block: string): string[] {
       const following = normalizeSms(rawLines[i + 1] ?? "");
       if (firstIndex(following, BALANCE_WORDS) === 0) continue;
       balanceCount += 1;
-      const next = rawLines[i + 1];
-      if (next) {
-        const nextNorm = normalizeSms(next);
-        const nextHasDateOrTime =
-          hasDateOrTimeSyntax(nextNorm);
-        const nextHasMoneyOrBank =
-          hasFinancialEvidence(nextNorm) || findBank(nextNorm) !== undefined;
-        if (nextHasDateOrTime && !nextHasMoneyOrBank) {
-          current.push(next);
-          i += 1;
-        }
+      while (i + 1 < rawLines.length) {
+        const nextNorm = normalizeSms(rawLines[i + 1]);
+        const metadata = hasDateOrTimeSyntax(nextNorm) && !hasFinancialEvidence(nextNorm) && !findBank(nextNorm);
+        if (!metadata) break;
+        current.push(rawLines[i + 1]);
+        i += 1;
+      }
+      if (
+        i + 1 < rawLines.length &&
+        !current.some((item) => findBank(normalizeSms(item))) &&
+        hasDateOrTimeSyntax(normalizeSms(rawLines[i] ?? "")) &&
+        brandClosesCurrentNotice(rawLines, i + 1)
+      ) {
+        current.push(rawLines[i + 1]);
+        i += 1;
       }
       segments.push(current);
       current = [];

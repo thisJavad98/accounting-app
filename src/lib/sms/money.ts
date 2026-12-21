@@ -4,7 +4,8 @@ import { AMOUNT_WORDS, BALANCE_WORDS, EXPENSE_WORDS, GENERIC_TRANSACTION, has, I
 
 // The lookarounds stop the hyphens of a card number (6104-3378-…) from being taken for minus signs.
 // Dots group thousands only from two groups up (1.250.000), where they cannot be a decimal point.
-const NUMBER = /(?<![\d,٬،.])([+-][ \t]*)?(\d{1,3}(?:\.\d{3}){2,}|\d{1,3}(?:[,٬، ]\d{3})+|\d+)([.٫]\d+)?([+-]?)(?![\d,٬،٫])/g;
+// A Persian comma is punctuation in «عزیز،6,543,210» and a thousands separator only after a digit.
+const NUMBER = /(?<![\d,.])(?<![\d][٬،])([+-][ \t]*)?(\d{1,3}(?:\.\d{3}){2,}|\d{1,3}(?:[,٬، ]\d{3})+|\d+)([.٫]\d+)?([+-]?)(?![\d,٬،٫])/g;
 const CURRENCY_AFTER = /^\s*(ریال|تومان|rials?\b|irr\b|tomans?\b|irt\b|usd\b|eur\b|\$|€)/i;
 const CURRENCY_BEFORE = /(ریال|تومان|\brials?|\birr|\btomans?|\birt|\busd|\beur|\$|€)\s*$/i;
 const AVAILABLE_WORDS = /قابل برداشت|(?:مانده|موجودی)\s+در دسترس|\b(?:available|avail|avl)\b/i;

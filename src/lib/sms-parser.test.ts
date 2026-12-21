@@ -330,3 +330,123 @@ test("older reports cannot replace a newer snapshot and unassigned observations 
   assert.equal(summary.totals.get("IRR"), BigInt(1500));
   assert.deepEqual(summarizeTransactions(transactions, "IRR"), []);
 });
+
+const bluDeposit = `واریز پول
+کاربر عزیز،6,543,210 ریال به حساب شما نشست.
+موجودی: 24,947,164 ریال
+۰:۱۱
+۱۴۰۵.۱۰.۰۱
+بلو`;
+
+const bluRound = `برداشت رُند
+کاربر عزیز، 4,730,000 ریال از حساب شما پرید.
+و 20,000 ریال هم رند شد.
+موجودی: 18,403,954 ریال
+۲۱:۰۷
+۱۴۰۵.۰۹.۳۰
+بلو`;
+
+const samanPurchase = `بانك سامان
+برداشت مبلغ 13,578,160 خريدکالا
+از \u202a1000-200-3000001-2
+مانده 317,418,253
+1405/9/30
+23:19:11`;
+
+const samanDeposit = `بانك سامان
+واريز مبلغ  2,500,000ريال
+به \u202a1000-200-3000001-2
+مانده 360,814,413
+1405/9/30
+14:07`;
+
+test("reads a Blu deposit whose amount is glued to the Persian comma", () => {
+  const parsed = read(bluDeposit);
+  assert.equal(parsed.kind, "income");
+  assert.equal(parsed.type, "deposit");
+  assert.equal(parsed.amount, 6_543_210);
+  assert.equal(parsed.ambiguousAmount, false);
+  assert.equal(parsed.currency, "IRR");
+  assert.equal(parsed.balance, 24_947_164);
+  assert.equal(parsed.balanceCurrency, "IRR");
+  assert.equal(parsed.bankId, "blu");
+  assert.equal(parsed.suggestedTitle, "واریز پول");
+  assert.equal(parsed.writtenDate, "1405.10.01");
+  assert.equal(parsed.clock, "00:11");
+  assert.equal(dayKey(new Date(parsed.at ?? 0)), "2026-12-22");
+});
+
+test("keeps the Blu round-up separate from the withdrawal that left the account", () => {
+  const parsed = read(bluRound);
+  assert.equal(parsed.kind, "expense");
+  assert.equal(parsed.type, "withdrawal");
+  assert.equal(parsed.amount, 4_730_000);
+  assert.equal(parsed.ambiguousAmount, false);
+  assert.equal(parsed.currency, "IRR");
+  assert.equal(parsed.balance, 18_403_954);
+  assert.equal(parsed.bankId, "blu");
+  assert.equal(parsed.clock, "21:07");
+  assert.equal(dayKey(new Date(parsed.at ?? 0)), "2026-12-21");
+});
+
+test("reads a Saman purchase that omits the currency word and a deposit with the account line", () => {
+  const purchase = read(samanPurchase);
+  assert.equal(purchase.kind, "expense");
+  assert.equal(purchase.type, "purchase");
+  assert.equal(purchase.category, "shopping");
+  assert.equal(purchase.amount, 13_578_160);
+  assert.equal(purchase.ambiguousAmount, false);
+  assert.equal(purchase.currency, null);
+  assert.equal(purchase.balance, 317_418_253);
+  assert.equal(purchase.balanceCurrency, null);
+  assert.equal(purchase.bankId, "saman");
+  assert.equal(purchase.account, "0012");
+  assert.equal(purchase.accountIdentifier, "100020030000012");
+  assert.equal(purchase.clock, "23:19");
+  assert.equal(new Date(purchase.at ?? 0).getSeconds(), 11);
+  assert.equal(dayKey(new Date(purchase.at ?? 0)), "2026-12-21");
+
+  const deposit = read(samanDeposit);
+  assert.equal(deposit.kind, "income");
+  assert.equal(deposit.type, "deposit");
+  assert.equal(deposit.amount, 2_500_000);
+  assert.equal(deposit.currency, "IRR");
+  assert.equal(deposit.balance, 360_814_413);
+  assert.equal(deposit.balanceCurrency, "IRR");
+  assert.equal(deposit.bankId, "saman");
+  assert.equal(deposit.account, "0012");
+  assert.equal(deposit.clock, "14:07");
+  assert.equal(dayKey(new Date(deposit.at ?? 0)), "2026-12-21");
+});
+
+test("a pasted Blu and Saman thread keeps each bank with its own notice", () => {
+  const batch = parseBankSmsBatch([bluDeposit, bluRound, samanPurchase, samanDeposit].join("\n"));
+  assert.deepEqual(batch.map((entry) => entry.parsed.bankId), ["blu", "blu", "saman", "saman"]);
+  assert.deepEqual(batch.map((entry) => entry.parsed.amount), [6_543_210, 4_730_000, 13_578_160, 2_500_000]);
+  assert.deepEqual(batch.map((entry) => entry.parsed.kind), ["income", "expense", "expense", "income"]);
+});
+
+test("a short brand still opens the next notice when that notice does not sign off with it", () => {
+  const batch = parseBankSmsBatch(`برداشت 10,000 ریال
+مانده 20,000 ریال
+1405/10/01
+14:07
+بلو
+برداشت پول
+کاربر عزیز، 3,000 ریال از حساب شما پرید.
+موجودی: 17,000 ریال
+15:01
+1405/10/01`);
+  assert.equal(batch.length, 2);
+  assert.equal(batch[0].parsed.bankId, null);
+  assert.equal(batch[0].parsed.amount, 10_000);
+  assert.equal(batch[1].parsed.bankId, "blu");
+  assert.equal(batch[1].parsed.amount, 3_000);
+});
+
+test("a Persian comma still groups thousands when it follows a digit", () => {
+  const parsed = read("برداشت 6،543،210 ریال مانده 1،000،000 ریال");
+  assert.equal(parsed.amount, 6_543_210);
+  assert.equal(parsed.balance, 1_000_000);
+  assert.equal(parsed.ambiguousAmount, false);
+});

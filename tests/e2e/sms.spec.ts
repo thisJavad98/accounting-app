@@ -25,7 +25,7 @@ test("clipboard import requires review, preserves rial fields and deduplicates a
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL }]);
   await context.addInitScript((text) => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-21-landing-fresh");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-22-sms-automation");
     Object.defineProperty(navigator, "clipboard", {
       value: {
         readText: async () => {
@@ -40,7 +40,7 @@ test("clipboard import requires review, preserves rial fields and deduplicates a
   page.on("request", (request) => payloads.push(`${request.url()} ${request.postData() ?? ""}`));
   page.on("console", (event) => payloads.push(event.text()));
   await page.goto("/app#paste-sms");
-  const paste = page.getByRole("dialog", { name: "Got a bank SMS?" });
+  const paste = page.getByRole("dialog", { name: "Bank SMS arrived" });
   await expect(paste).toBeVisible();
   await expect(page).toHaveURL(/\/app$/);
   expect(await page.locator("html").getAttribute("data-clipboard-reads")).toBeNull();
@@ -76,7 +76,7 @@ test("the iPhone guide tests the offline-capable import path without writing rec
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
   await page.addInitScript(() => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-21-landing-fresh");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-22-sms-automation");
   });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/app/settings/sms-ios");
@@ -87,8 +87,9 @@ test("the iPhone guide tests the offline-capable import path without writing rec
   } else {
     await expect(page.getByRole("button", { name: "Get the Dakhl Shortcut" })).toBeDisabled();
   }
-  await page.getByRole("button", { name: /Create the Automation/ }).click();
+  await page.getByRole("button", { name: /Turn on Automation/ }).click();
   await expect(page.getByText(/both must match/)).toBeVisible();
+  await expect(page.getByText(/Confirm Before Run/)).toBeVisible();
   await page.getByRole("button", { name: /Test the import/ }).click();
   await page.getByRole("button", { name: "Test with sample" }).click();
   await expect(page.getByText(/Import test passed/)).toBeVisible();

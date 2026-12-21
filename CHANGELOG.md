@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased · iPhone SMS automation
+
+- Publish Shortcut 1.2 so a matching bank SMS copies locally and opens Home Screen Dakhl.
+- Accept completed notices that say پرید or کسر شد, which the previous Shortcut screen dropped.
+- Guide iPhone setup for iOS 27 and iOS 26, then offer a one-tap read and review when Dakhl opens.
+- Read Blu deposits whose amount is glued to a Persian comma, Blu round-up withdrawals, and Saman purchase and deposit messages.
+
 ## Unreleased · New in Dakhl layout
 
 - Keep the sample receipt amount and date readable across mobile, tablet, and desktop widths.
@@ -45,7 +52,7 @@
 - Block exact repeat imports in IndexedDB and distinguish same-amount transactions with different observed references. Provide a locally editable redacted sample for unsupported format reports.
 - Add a private, offline-capable SMS import route, bilingual iPhone setup, and a synthetic connection test. The [owner’s Shortcut blueprint](docs/DAKHL_IOS_SHORTCUT.md) includes iCloud publication and release configuration.
 - Document the configured public Shortcut share and keep every physical iPhone and Message Automation row marked untested until a device run is recorded.
-- Prepare Shortcut 1.1 so Message Automation opens the installed Home Screen app through `webapp://`. The installed app offers a tap-to-read clipboard prompt because iOS drops the import path. The current public share remains 1.0.0 until a verified 1.1.0 iCloud link is published.
+- Prepare Shortcut 1.1 so Message Automation opens the installed Home Screen app through `webapp://`. The installed app offers a tap-to-read clipboard prompt because iOS drops the import path. Shortcut 1.2 replaces that unpublished share.
 - Preserve the existing ledger, IndexedDB schema, backup versions, theme and navigation.
 
 

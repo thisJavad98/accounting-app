@@ -1,4 +1,4 @@
-const CACHE = "dakhl-shell-2026-12-21-landing-fresh";
+const CACHE = "dakhl-shell-2026-12-22-sms-automation";
 const SHELL = [
   "/app",
   "/app/transactions",

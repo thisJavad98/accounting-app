@@ -31,7 +31,7 @@ Browsers cannot read SMS directly. Dakhl uses on-device pasted SMS and offers an
 
 - **Paste**: tap Add, then From bank SMS, and paste the text (or use the clipboard button).
 - **Android**: copy the bank message, then paste it in Dakhl. The V1.5 web manifest and Android TWA omit the old share target so message text is not placed in a URL.
-- **iPhone**: add Dakhl to the Home Screen from `/app`, install the Dakhl SMS Shortcut from the in-app guide when the official link is configured, then create a personal Message Automation. Shortcut 1.1 copies an accepted message locally and opens the Home Screen app. The current public share remains 1.0.0 and still opens Safari until a verified 1.1.0 iCloud link is published. Dakhl reads the clipboard only after you tap Read the SMS. Manual copy and paste remains available. Physical iPhone and Automation checks are listed in [docs/IOS_DEVICE_QA.md](docs/IOS_DEVICE_QA.md).
+- **iPhone**: add Dakhl to the Home Screen from `/app`, install the Dakhl SMS Shortcut from the in-app guide when the official link is configured, then turn on Message Automation. Shortcut 1.2 copies an accepted message locally and opens the Home Screen app. Dakhl reads the clipboard only after you tap Read the SMS. Manual copy and paste remains available. Physical iPhone and Automation checks are listed in [docs/IOS_DEVICE_QA.md](docs/IOS_DEVICE_QA.md).
 
 The SMS is parsed in the browser. Amount, currency, income or expense, bank, balance, date and time (Jalali or Gregorian), account digits, a suggested title, and a category are extracted when the message contains them. Nothing is saved until you confirm. Exact duplicate SMS imports are rejected; similar payments are offered for review.
 

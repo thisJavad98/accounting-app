@@ -14,7 +14,7 @@ const fa = {
   },
   fresh: {
     title: "تازه‌های دخل",
-    body: "رسید را عکس بگیرید، واحد پول را یک‌بار انتخاب کنید، و بعد از هر به‌روزرسانی تغییرات را ببینید.",
+    body: "پیامک بانک دخل را باز می‌کند، رسید را عکس بگیرید، و واحد پول را یک‌بار برای کل برنامه انتخاب کنید.",
     receipt: {
       title: "از روی رسید ثبت کنید",
       body: "عکس رسید کارت‌به‌کارت، فیش کارتخوان یا فاکتور فروشگاه را انتخاب کنید. مبلغ و تاریخ خوانده می‌شود و شما پیش از ثبت آن‌ها را بررسی می‌کنید. تصویر در دفتر ذخیره نمی‌شود.",
@@ -199,7 +199,7 @@ const en: LandingCopy = {
   },
   fresh: {
     title: "New in Dakhl",
-    body: "Photograph a receipt, pick one currency, and see what changed after each update.",
+    body: "A bank SMS can open Dakhl, photograph a receipt, and pick one currency for the whole app.",
     receipt: {
       title: "Log a payment from a receipt",
       body: "Choose a card-to-card screenshot, POS slip, or store invoice. Amount and date are read, and you review them before anything is saved. The image is not stored in the ledger.",
