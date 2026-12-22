@@ -4,7 +4,7 @@ test.beforeEach(async ({ context, page, baseURL }) => {
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
   await page.addInitScript(() => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-22-sms-pwa");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-22-receipt-ocr");
   });
   await page.goto("/app");
 });

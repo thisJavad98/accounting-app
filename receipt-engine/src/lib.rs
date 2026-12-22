@@ -1,5 +1,7 @@
 pub mod classify;
 pub mod dates;
+pub mod digit_templates;
+pub mod digits;
 pub mod error;
 pub mod extract;
 pub mod normalize;

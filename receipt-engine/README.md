@@ -32,7 +32,7 @@ A synthetic fixture can be rendered with:
 python3 scripts/make-fixture.py
 ```
 
-On macOS the fixture uses Core Text so Persian letters are shaped. The image fixture uses Latin digits, which this OCR path reads more reliably than the Persian-digit text fixture.
+On macOS the fixture uses Core Text so Persian letters are shaped. `fixtures/bank-success.png` uses Latin digits. `fixtures/bank-persian.png`, `fixtures/pos-persian.png`, and `fixtures/invoice-persian.png` use Persian digits. After the line OCR pass, a glyph reader re-reads Persian, Arabic-Indic, and Latin digits so small Persian zeros are kept.
 
 ## Tests
 

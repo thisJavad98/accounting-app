@@ -62,3 +62,16 @@ fn does_not_treat_jalali_dates_as_amounts() {
     assert_eq!(result.date.value.as_deref(), Some("2026-12-20"));
     assert_eq!(result.time.value.as_deref(), Some("18:39"));
 }
+
+#[test]
+fn repairs_common_persian_ocr_letter_mistakes() {
+    let pos = extract_from_plain_text("پاینه فروش\nرسيل مشترك\nمبلغ ۸۵۰۰۰۰ ریل\nساعت ۱۸:۰۵");
+    assert_eq!(pos.document_type, DocumentType::Pos);
+    assert_eq!(pos.amount.value, Some(850_000.0));
+    assert_eq!(pos.time.value.as_deref(), Some("18:05"));
+
+    let bank = extract_from_plain_text("رسید گارت به گارت\nمبلغ ۱۲۵۰۰۰۰ ریال\nوضعیت موقق");
+    assert_eq!(bank.document_type, DocumentType::Bank);
+    assert_eq!(bank.amount.value, Some(1_250_000.0));
+    assert_eq!(bank.successful.value, Some(true));
+}

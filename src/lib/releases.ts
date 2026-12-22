@@ -15,6 +15,25 @@ export type ReleaseNote = {
 /** Newest production release first. Add a new entry whenever production ships user-facing changes. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: "2026-12-22-receipt-ocr",
+    date: { fa: "۱ دی ۱۴۰۵", en: "22 December 2026" },
+    title: { fa: "رسید با رقم فارسی بهتر خوانده می‌شود", en: "Receipts with Persian digits read more clearly" },
+    items: [
+      {
+        fa: "خواندن رسید رقم‌های فارسی را بهتر تشخیص می‌دهد. صفر فارسی دیگر به‌خاطر ریز بودن حذف نمی‌شود.",
+        en: "Receipt reading now recognizes Persian digits more reliably. A small Persian zero is no longer dropped.",
+      },
+      {
+        fa: "مبلغ، تاریخ، ساعت و شماره پیگیری رسید کارت‌به‌کارت، فیش کارتخوان و فاکتور از روی رقم‌های فارسی خوانده می‌شود.",
+        en: "Amount, date, time, and tracking number are read from Persian digits on card-to-card receipts, POS slips, and invoices.",
+      },
+      {
+        fa: "نوع رسید هم از روی واژه‌های فارسی، حتی اگر بعضی حرف‌ها بد خوانده شده باشند، تشخیص داده می‌شود. پیش از ثبت، مبلغ و تاریخ را بررسی کنید.",
+        en: "The receipt type is recognized from Persian words even when some letters are misread. Review the amount and date before saving.",
+      },
+    ],
+  },
+  {
     id: "2026-12-22-sms-pwa",
     date: { fa: "۱ دی ۱۴۰۵", en: "22 December 2026" },
     title: { fa: "میان‌بر، دخلِ صفحهٔ اصلی را باز می‌کند", en: "The Shortcut opens Home Screen Dakhl" },

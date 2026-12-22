@@ -106,6 +106,9 @@ pub fn extract_from_text(text: &str, ocr_lines: Vec<OcrLine>) -> ExtractResponse
     response.merchant = detect_merchant(&lines, response.document_type);
     response.card_suffix = detect_card_suffix(&joined);
     response.tracking = detect_tracking(&lines);
+    if response.tracking.value.is_none() && response.document_type == DocumentType::Bank {
+        response.tracking = fallback_tracking(&lines);
+    }
 
     if failed {
         response.status = ReceiptStatus::Rejected;
@@ -186,9 +189,28 @@ fn longest_digit_run(line: &str) -> String {
 
 fn detect_card_suffix(text: &str) -> Field<String> {
     let digits = digits_only(text);
-    if let Some(index) = text.find('*') {
-        let window = digits_only(&text[index.saturating_sub(0)..]);
-        if window.len() >= 4 {
+    let rtl = text.chars().any(|ch| ('\u{0600}'..='\u{06FF}').contains(&ch) && !('۰'..='۹').contains(&ch));
+    for line in text.lines() {
+        if !line.contains('*') {
+            continue;
+        }
+        let groups: Vec<String> = line
+            .split(|ch: char| !ch.is_ascii_digit() && !('۰'..='۹').contains(&ch) && !('٠'..='٩').contains(&ch))
+            .map(digits_only)
+            .filter(|group| group.len() == 4)
+            .collect();
+        if groups.len() >= 2 {
+            // A Persian receipt draws the masked suffix on the left, so the first
+            // visual group is the suffix when the line itself has no Persian label.
+            let suffix = if rtl && !line.chars().any(|ch| ('\u{0600}'..='\u{06FF}').contains(&ch)) {
+                groups[0].clone()
+            } else {
+                groups[groups.len() - 1].clone()
+            };
+            return Field::found(suffix, 0.8, "mask");
+        }
+        let window = digits_only(line.split('*').nth(1).unwrap_or(""));
+        if window.len() >= 4 && line.chars().any(|ch| ('\u{0600}'..='\u{06FF}').contains(&ch)) {
             return Field::found(window[window.len() - 4..].to_string(), 0.8, "mask");
         }
     }
@@ -204,13 +226,29 @@ fn detect_card_suffix(text: &str) -> Field<String> {
 
 fn detect_tracking(lines: &[String]) -> Field<String> {
     for line in lines {
-        for label in ["پیگیری", "پیگیر", "پیکیری", "پیکیر", "مرجع", "ارجاع", "reference", "trace", "rrn"] {
+        for label in ["پیگیری", "پیگیر", "پیکیری", "پیکیر", "پیگيري", "مرجع", "ارجاع", "reference", "trace", "rrn"] {
             if line.contains(label) {
                 let digits = longest_digit_run(line);
                 if digits.len() >= 6 {
                     return Field::found(digits.chars().take(18).collect(), 0.82, "label");
                 }
             }
+        }
+    }
+    Field::missing()
+}
+
+fn fallback_tracking(lines: &[String]) -> Field<String> {
+    for line in lines {
+        if line.contains('*') || line.contains('/') || line.contains(":") && line.chars().any(|ch| ch.is_ascii_digit()) && line.split(':').count() > 1 && line.split(':').nth(1).is_some_and(|rest| rest.chars().next().is_some_and(|ch| ch.is_ascii_digit())) {
+            continue;
+        }
+        if ["مبلغ", "تاریخ", "ساعت", "کارت", "مانده", "موجودی"].iter().any(|word| line.contains(word)) {
+            continue;
+        }
+        let digits = longest_digit_run(line);
+        if (6..=18).contains(&digits.len()) {
+            return Field::found(digits, 0.7, "digits");
         }
     }
     Field::missing()

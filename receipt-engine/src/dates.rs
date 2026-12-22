@@ -26,7 +26,14 @@ pub fn extract_time(text: &str) -> Option<String> {
     }
     static LABELED: OnceLock<Regex> = OnceLock::new();
     let labeled = LABELED.get_or_init(|| Regex::new(r"ساعت[:\s]*([01]?\d|2[0-3])[:.،,]([0-5]\d)").unwrap());
-    let caps = labeled.captures(text)?;
+    if let Some(caps) = labeled.captures(text) {
+        let hour: u32 = caps[1].parse().ok()?;
+        let minute: u32 = caps[2].parse().ok()?;
+        return Some(format!("{hour:02}:{minute:02}"));
+    }
+    static COMPACT: OnceLock<Regex> = OnceLock::new();
+    let compact = COMPACT.get_or_init(|| Regex::new(r"ساعت[:\s]*([01]\d|2[0-3])([0-5]\d)(?:[^\d]|$)").unwrap());
+    let caps = compact.captures(text)?;
     let hour: u32 = caps[1].parse().ok()?;
     let minute: u32 = caps[2].parse().ok()?;
     Some(format!("{hour:02}:{minute:02}"))

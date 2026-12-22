@@ -80,7 +80,7 @@ fn amounts_in_line(line: &str, prev: &str) -> Vec<AmountHit> {
 }
 
 fn is_amount_label(text: &str) -> bool {
-    ["مبلغ", "قابل پرداخت", "جمع کل", "مبلغ کل", "پرداختی", "amount", "total", "paid"]
+    ["مبلغ", "مبلغل", "مبلع", "قابل پرداخت", "جمع کل", "مبلغ کل", "پرداختی", "amount", "total", "paid"]
         .iter()
         .any(|word| text.contains(word))
 }
@@ -97,7 +97,7 @@ fn is_identifier_label(text: &str) -> bool {
 }
 
 fn is_date_or_time_line(line: &str) -> bool {
-    ["تاریخ", "ساعت", "date", "time"].iter().any(|word| line.contains(word))
+    ["تاریخ", "تاریچ", "تارخ", "ساعت", "date", "time"].iter().any(|word| line.contains(word))
         || line.contains('/') && line.chars().filter(|ch| ch.is_ascii_digit()).count() >= 4
 }
 

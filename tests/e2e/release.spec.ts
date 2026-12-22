@@ -7,7 +7,7 @@ test("release notes open after onboarding and the update button is available", a
 
   const notes = page.getByRole("dialog", { name: "دخل به‌روز شد" });
   await expect(notes).toBeVisible();
-  await expect(notes.getByText("لینک میان‌بر آیفون نسخهٔ ۱.۳ را نصب می‌کند. پیامک واریز، برداشت یا مانده دخلِ صفحهٔ اصلی را باز می‌کند، نه سافاری.", { exact: true })).toBeVisible();
+  await expect(notes.getByText("خواندن رسید رقم‌های فارسی را بهتر تشخیص می‌دهد. صفر فارسی دیگر به‌خاطر ریز بودن حذف نمی‌شود.", { exact: true })).toBeVisible();
   await expect(notes.getByRole("button", { name: "به‌روزرسانی برنامه" })).toBeVisible();
   await notes.getByRole("button", { name: "متوجه شدم", exact: true }).click();
   await expect(notes).toBeHidden();

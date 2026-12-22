@@ -96,6 +96,13 @@ fn recognize_oriented(sessions: &mut OcrSessions, rgb: &RgbImage) -> Result<Vec<
             );
         }
         let chosen = merge_recognitions((restored, fa.1), latin);
+        let visual = crate::digits::read_runs(&crop);
+        let repaired = crate::digits::merge_into_line(&chosen.0, &visual);
+        if std::env::var_os("RECEIPT_OCR_DEBUG").is_some() {
+            let visual_text: Vec<&str> = visual.iter().map(|run| run.text.as_str()).collect();
+            eprintln!("  visual={visual_text:?} merged={repaired:?}");
+        }
+        let chosen = (repaired, chosen.1);
         if !chosen.0.trim().is_empty() {
             lines.push((quad, chosen));
         }

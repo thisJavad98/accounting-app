@@ -15,10 +15,10 @@ const fa = {
   },
   fresh: {
     title: "تازه‌های دخل",
-    body: "میان‌بر آیفون پیامک بانک را می‌خواند و دخلِ صفحهٔ اصلی را باز می‌کند. ماندهٔ همان بانک به‌روز می‌شود و بانک تازه به فهرست اضافه می‌شود.",
+    body: "خواندن رسید رقم فارسی را بهتر تشخیص می‌دهد و مبلغ، تاریخ و نوع رسید را از روی عکس درمی‌آورد. پیش از ثبت، همان مقدارها را بررسی می‌کنید.",
     receipt: {
       title: "از روی رسید ثبت کنید",
-      body: "عکس رسید کارت‌به‌کارت، فیش کارتخوان یا فاکتور فروشگاه را انتخاب کنید. مبلغ و تاریخ خوانده می‌شود و شما پیش از ثبت آن‌ها را بررسی می‌کنید. تصویر در دفتر ذخیره نمی‌شود.",
+      body: "عکس رسید کارت‌به‌کارت، فیش کارتخوان یا فاکتور فروشگاه را انتخاب کنید. رقم فارسی و لاتین خوانده می‌شود و شما پیش از ثبت مبلغ و تاریخ را بررسی می‌کنید. تصویر در دفتر ذخیره نمی‌شود.",
       sample: "نمونه رسید",
       sampleAlt: "رسید کارت‌به‌کارت بانک ملت",
       review: "بررسی پیش از ثبت",
@@ -213,10 +213,10 @@ const en: LandingCopy = {
   },
   fresh: {
     title: "New in Dakhl",
-    body: "The iPhone Shortcut reads a bank SMS and opens Home Screen Dakhl. That bank balance is updated, and a new bank is added to the list.",
+    body: "Receipt reading now recognizes Persian digits more reliably and pulls the amount, date, and receipt type from the photo. You still review those values before saving.",
     receipt: {
       title: "Log a payment from a receipt",
-      body: "Choose a card-to-card screenshot, POS slip, or store invoice. Amount and date are read, and you review them before anything is saved. The image is not stored in the ledger.",
+      body: "Choose a card-to-card screenshot, POS slip, or store invoice. Persian and Latin digits are read, and you review the amount and date before anything is saved. The image is not stored in the ledger.",
       sample: "Sample receipt",
       sampleAlt: "Bank Mellat card-to-card transfer receipt",
       review: "Review before saving",
