@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased · Visual rebrand
+
+- Replace the old mark with the approved Dakhl wordmark in brand orange.
+- Apply orange, warm cream, and charcoal colors while keeping light and dark themes.
+- Use Estedad for Persian text.
+- Update the install icons, landing screenshots, and TWA theme colors without changing package identity or local financial data.
+
 ## Unreleased · iPhone SMS automation
 
 - Publish Shortcut 1.2 so a matching bank SMS copies locally and opens Home Screen Dakhl.

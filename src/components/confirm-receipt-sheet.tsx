@@ -79,7 +79,7 @@ export function ConfirmReceiptSheet({ tx, review, old }: { tx: Transaction; revi
       <form className="flex flex-col gap-5" onSubmit={accept}>
         {old && (
           <p className="flex items-start gap-2 rounded-2xl bg-sunken p-3 text-sm font-medium">
-            <Warning size={18} weight="fill" className="mt-0.5 shrink-0 text-brand" aria-hidden />
+            <Warning size={18} weight="fill" className="mt-0.5 shrink-0 text-warning" aria-hidden />
             {copy.notToday(formatDayLong(dayKey(new Date(tx.at)), locale))}
           </p>
         )}

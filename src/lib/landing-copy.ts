@@ -4,6 +4,7 @@ export type SmsSegment = string | { text: string; field: number };
 
 const fa = {
   brand: "دخل",
+  tagline: "پولتو بشناس، بهتر خرج کن.",
   openApp: "باز کردن برنامه",
   howItWorks: "چطور کار می‌کند",
   switchTo: "English",
@@ -182,6 +183,18 @@ const fa = {
     ],
   },
   final: { title: "از همین پیامک بعدی شروع کنید.", body: "رایگان، بدون ثبت‌نام؛ خرج‌ها و پس‌انداز روی همین گوشی." },
+  install: {
+    title: "دخل را روی گوشی نصب کنید",
+    body: "نصب، دخل را مثل یک برنامه از صفحهٔ اصلی باز می‌کند. داده‌های مالی همچنان فقط در همین مرورگر می‌مانند.",
+    androidTitle: "اندروید",
+    androidBody: "نسخهٔ اندروید از مایکت با شناسهٔ app.dakhl.twa منتشر شده است. بعد از نصب، دخل را یک‌بار آنلاین باز کنید تا حالت آفلاین آماده شود.",
+    androidCta: "دریافت از مایکت",
+    iosTitle: "آیفون",
+    iosBody: "در سافاری صفحهٔ دخل را باز کنید، اشتراک‌گذاری را بزنید و «افزودن به صفحه اصلی» را انتخاب کنید. گزینهٔ باز شدن به‌صورت برنامه را روشن بگذارید.",
+    iosCta: "باز کردن دخل",
+    pwaTitle: "مرورگر",
+    pwaBody: "از منوی مرورگر گزینه «نصب برنامه» یا «افزودن به صفحه اصلی» را انتخاب کنید.",
+  },
   footer: "داده‌های شما فقط در همین مرورگر ذخیره می‌شود.",
 };
 
@@ -189,6 +202,7 @@ export type LandingCopy = typeof fa;
 
 const en: LandingCopy = {
   brand: "Dakhl",
+  tagline: "Know your money, spend it better.",
   openApp: "Open the app",
   howItWorks: "How it works",
   switchTo: "فارسی",
@@ -367,6 +381,18 @@ const en: LandingCopy = {
     ],
   },
   final: { title: "Start with your next bank SMS.", body: "Free, no sign-up. Spending and savings stay on this phone." },
+  install: {
+    title: "Install Dakhl on your phone",
+    body: "Installing opens Dakhl from the home screen like an app. Financial records still stay in this browser.",
+    androidTitle: "Android",
+    androidBody: "The Android app is published on Myket as app.dakhl.twa. After installing, open Dakhl once online so offline mode can finish.",
+    androidCta: "Get it on Myket",
+    iosTitle: "iPhone",
+    iosBody: "Open Dakhl in Safari, tap Share, then Add to Home Screen. Leave Open as Web App turned on.",
+    iosCta: "Open Dakhl",
+    pwaTitle: "Browser",
+    pwaBody: "Open the browser menu and choose Install app or Add to Home Screen.",
+  },
   footer: "Your data is stored only in this browser.",
 };
 

@@ -64,7 +64,7 @@ export function TransactionRow({
           sign={balanceOnly ? undefined : tx.kind === "income" ? "+" : tx.kind === "expense" ? "-" : undefined}
           className={`shrink-0 text-base font-bold ${
             balanceOnly ? "text-muted" : tx.kind === "income"
-              ? "text-brand-ink"
+              ? "text-success"
               : tx.kind === "transfer"
                 ? "text-muted"
                 : ""

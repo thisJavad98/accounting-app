@@ -19,7 +19,7 @@ import { AppLink } from "./app-link";
 import { BankInventoryCard } from "./bank-inventory-card";
 import { DailyPortfolioCard } from "./daily-portfolio-card";
 import { LiveMarketTicker } from "./live-market-ticker";
-import { LogoMark } from "./logo";
+import { LogoWordmark } from "./logo";
 import { Money } from "./money";
 import { useStore } from "./store";
 import { TransactionRow } from "./transaction-row";
@@ -107,9 +107,8 @@ export function DayView() {
       <LiveMarketTicker />
       <div className="flex flex-col gap-7 px-5 pt-5">
       <header className="flex items-center justify-between gap-2">
-        <AppLink href="/" prefetch={false} className="inline-flex items-center gap-2 rounded-lg text-lg font-black tracking-tight text-brand focus-visible:ring-2 focus-visible:ring-brand">
-          <LogoMark size={28} className="rounded-lg" />
-          {t.appName}
+        <AppLink href="/" prefetch={false} className="inline-flex items-center rounded-lg focus-visible:ring-2 focus-visible:ring-brand" aria-label={t.appName}>
+          <LogoWordmark height={28} alt="" tone="orange" />
         </AppLink>
         <div className="flex items-center gap-1">
           <TransactionSearchLink />
@@ -211,7 +210,7 @@ export function DayView() {
                     {minor.income > 0 && (
                       <span className="inline-flex items-center gap-1">
                         {t.day.income}
-                        <Money value={minor.income} currency={currency} sign="+" className="font-semibold text-brand-ink" unitClassName="text-xs" />
+                        <Money value={minor.income} currency={currency} sign="+" className="font-semibold text-success" unitClassName="text-xs" />
                       </span>
                     )}
                     {minor.transfers > 0 && (

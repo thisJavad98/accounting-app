@@ -7,6 +7,7 @@ import { consumeSmsHandover } from "@/lib/sms-handover";
 import { Bento } from "./bento";
 import { Hero } from "./hero";
 import { LandingNav } from "./nav";
+import { InstallSection } from "./install";
 import { NewFeatures } from "./new-features";
 import {
   BankMarquee,
@@ -41,6 +42,7 @@ export function Landing() {
         <BankMarquee copy={copy} />
         <Manifesto copy={copy} />
         <Steps copy={copy} locale={locale} />
+        <InstallSection copy={copy} />
         <FinalCta copy={copy} locale={locale} />
       </main>
       <PoweredByFooter />

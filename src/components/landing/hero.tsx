@@ -32,10 +32,11 @@ export function Hero({ copy, locale }: { copy: LandingCopy; locale: Locale }) {
   const words = copy.hero.title.split(" ");
 
   return (
-    <section ref={ref} className="relative overflow-hidden">
+    <section ref={ref} id="top" className="relative overflow-hidden">
       <div className="mx-auto grid min-h-[100dvh] max-w-7xl grid-cols-1 items-center gap-12 px-5 pt-24 pb-16 md:grid-cols-[1.1fr_0.9fr] md:gap-8 md:px-8">
         <div className="flex flex-col items-start gap-7">
-          <h1 className="text-[2.6rem] font-black leading-[1.2] tracking-tight text-balance md:text-6xl lg:text-7xl ltr:leading-[1.05] ltr:tracking-tighter">
+          <p className="text-sm font-bold text-brand-ink">{copy.tagline}</p>
+          <h1 className="text-[2.15rem] font-black leading-[1.25] tracking-tight text-balance sm:text-[2.6rem] sm:leading-[1.2] md:text-6xl lg:text-7xl ltr:leading-[1.05] ltr:tracking-tighter">
             {words.map((word, i) => (
               <span key={`${word}-${i}`} className="inline-block overflow-hidden pb-[0.12em] align-bottom">
                 <motion.span
@@ -66,7 +67,7 @@ export function Hero({ copy, locale }: { copy: LandingCopy; locale: Locale }) {
           >
             <MagneticLink
               href="/app"
-              className="inline-flex h-14 items-center gap-2 whitespace-nowrap rounded-full bg-brand px-7 text-base font-bold text-on-brand shadow-[0_18px_40px_-18px_rgb(200_68_15/0.8)]"
+              className="inline-flex h-14 items-center gap-2 whitespace-nowrap rounded-full bg-brand px-7 text-base font-bold text-on-brand shadow-[0_18px_40px_-18px_rgb(230_83_30/0.45)]"
             >
               {copy.openApp}
               <ArrowUpRight size={20} weight="bold" className="rtl:-scale-x-100" aria-hidden />

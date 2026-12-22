@@ -51,7 +51,7 @@ export function ToastViewport() {
             }`}
           >
             {toast.tone === "error" ? (
-              <Warning size={18} weight="fill" className="mt-0.5 shrink-0 text-brand" aria-hidden />
+              <Warning size={18} weight="fill" className="mt-0.5 shrink-0 text-danger" aria-hidden />
             ) : toast.tone === "announce" ? (
               <Vault size={18} weight="fill" className="mt-0.5 shrink-0 text-brand" aria-hidden />
             ) : (

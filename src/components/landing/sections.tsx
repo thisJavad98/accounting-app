@@ -27,7 +27,7 @@ import { CategoryIcon } from "../category-icon";
 import { MagneticLink } from "./magnetic-link";
 import { PhoneFrame, Screenshot, type Shot } from "./phone";
 import { setLandingLocale } from "./use-locale";
-import { LogoMark } from "../logo";
+import { LogoWordmark } from "../logo";
 
 /**
  * The mark each bank wears, in the order `landing-copy` lists them. Logos are the CC0 vectors from
@@ -106,7 +106,7 @@ export function SavingsShowcase({ copy, locale }: { copy: LandingCopy; locale: L
           <p className="max-w-[48ch] text-base leading-relaxed text-muted md:text-lg">{s.body}</p>
           <MagneticLink
             href="/app/reports"
-            className="inline-flex h-13 items-center gap-2 rounded-full bg-brand px-6 text-sm font-bold text-on-brand shadow-[0_14px_30px_-14px_rgb(200_68_15/0.75)]"
+            className="inline-flex h-13 items-center gap-2 rounded-full bg-brand px-6 text-sm font-bold text-on-brand shadow-[0_14px_30px_-14px_rgb(230_83_30/0.4)]"
           >
             {s.cta}
             <ArrowUpRight size={18} weight="bold" className="rtl:-scale-x-100" aria-hidden />
@@ -142,8 +142,8 @@ export function SavingsShowcase({ copy, locale }: { copy: LandingCopy; locale: L
           <div className="flex flex-col gap-3 rounded-2xl bg-surface p-4 md:p-5">
             <div className="flex flex-col gap-1">
               <span className="text-xs font-semibold text-muted">{c.canSaveLabel}</span>
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-3xl font-black tracking-tight text-brand-ink tabular-nums md:text-4xl">
+              <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+                <span className="max-w-full text-[1.65rem] font-black tracking-tight text-brand-ink tabular-nums sm:text-3xl md:text-4xl">
                   +{formatNumber(canSave, locale)}
                 </span>
                 <span className="text-sm font-semibold text-muted">{c.unit}</span>
@@ -222,7 +222,7 @@ export function SavingsShowcase({ copy, locale }: { copy: LandingCopy; locale: L
                       type="button"
                       aria-pressed={isUnnecessary}
                       onClick={() => toggleItem(item.id)}
-                      className="flex w-full items-center gap-3 rounded-2xl bg-surface px-3.5 py-2.5 text-start transition-transform active:scale-[0.99]"
+                      className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-surface px-3.5 py-2.5 text-start transition-transform active:scale-[0.99]"
                     >
                       <span
                         className={`inline-flex size-9 shrink-0 items-center justify-center rounded-xl ${
@@ -232,7 +232,7 @@ export function SavingsShowcase({ copy, locale }: { copy: LandingCopy; locale: L
                         <CategoryIcon category={item.category} size={18} />
                       </span>
                       <span
-                        className={`min-w-0 flex-1 truncate text-sm font-semibold ${
+                        className={`min-w-0 flex-1 basis-[9rem] truncate text-sm font-semibold ${
                           isUnnecessary ? "line-through opacity-55" : ""
                         }`}
                       >
@@ -362,8 +362,8 @@ export function PortfolioShowcase({ copy, locale }: { copy: LandingCopy; locale:
 
             <div className="flex flex-col gap-1 rounded-2xl bg-surface p-4">
               <span className="text-xs font-semibold text-muted">{p.valueToday}</span>
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-3xl font-black tracking-tight tabular-nums md:text-4xl">
+              <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+                <span className="max-w-full text-[1.65rem] font-black tracking-tight tabular-nums sm:text-3xl md:text-4xl">
                   {formatNumber(totalValue, locale)}
                 </span>
                 <span className="text-sm font-semibold text-muted">{p.unit}</span>
@@ -433,7 +433,7 @@ export function PortfolioShowcase({ copy, locale }: { copy: LandingCopy; locale:
           <p className="max-w-[48ch] text-base leading-relaxed text-muted md:text-lg">{p.body}</p>
           <MagneticLink
             href="/app/reports/savings"
-            className="inline-flex h-13 items-center gap-2 rounded-full bg-brand px-6 text-sm font-bold text-on-brand shadow-[0_14px_30px_-14px_rgb(200_68_15/0.75)]"
+            className="inline-flex h-13 items-center gap-2 rounded-full bg-brand px-6 text-sm font-bold text-on-brand shadow-[0_14px_30px_-14px_rgb(230_83_30/0.4)]"
           >
             {p.cta}
             <ArrowUpRight size={18} weight="bold" className="rtl:-scale-x-100" aria-hidden />
@@ -500,7 +500,7 @@ export function Manifesto({ copy }: { copy: LandingCopy }) {
 
   return (
     <section className="mx-auto max-w-5xl px-5 py-28 md:px-8 md:py-40">
-      <p className="mb-6 text-xs font-bold tracking-[0.18em] text-brand uppercase">{copy.manifesto.eyebrow}</p>
+      <p className="mb-6 text-xs font-bold tracking-[0.18em] text-brand-ink uppercase">{copy.manifesto.eyebrow}</p>
       <p ref={ref} className="text-3xl leading-[1.45] font-black tracking-tight md:text-5xl md:leading-[1.35]">
         {words.map((word, i) => (
           <Word key={i} word={word} progress={progress} range={[i / words.length, (i + 1) / words.length]} />
@@ -612,7 +612,7 @@ export function FinalCta({ copy, locale }: { copy: LandingCopy; locale: Locale }
             <p className="max-w-[36ch] text-lg opacity-90 md:text-xl">{copy.final.body}</p>
             <MagneticLink
               href="/app"
-              className="inline-flex h-16 items-center gap-3 whitespace-nowrap rounded-full bg-on-brand px-9 text-lg font-black text-brand shadow-[0_24px_50px_-20px_rgb(0_0_0/0.45)]"
+              className="inline-flex h-16 items-center gap-3 whitespace-nowrap rounded-full bg-bg px-9 text-lg font-black text-ink shadow-[0_24px_50px_-20px_rgb(0_0_0/0.45)]"
             >
               {copy.openApp}
               <ArrowUpRight size={22} weight="bold" className="rtl:-scale-x-100" aria-hidden />
@@ -621,11 +621,10 @@ export function FinalCta({ copy, locale }: { copy: LandingCopy; locale: Locale }
         </div>
       </motion.div>
       <footer className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-3 px-3 pt-8 pb-14 text-sm text-muted md:flex-row md:items-center">
-        <span className="inline-flex items-center gap-2 font-black text-brand">
-          <LogoMark size={24} className="rounded-[7px]" />
-          {copy.brand}
+        <span className="inline-flex items-center">
+          <LogoWordmark height={24} alt={copy.brand} tone="orange" />
         </span>
-        <span>{copy.footer}</span>
+        <span>{copy.tagline} {copy.footer}</span>
         <button
           type="button"
           onClick={() => setLandingLocale(locale === "fa" ? "en" : "fa")}

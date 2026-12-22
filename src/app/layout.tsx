@@ -1,22 +1,39 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/geist";
-import "@fontsource-variable/vazirmatn";
+import "@fontsource-variable/estedad";
 import { ServiceWorker } from "@/components/service-worker";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "دخل | Dakhl, accounting from your bank SMS",
   description: "Personal accounting from your bank SMS, stored only in your browser.",
   applicationName: "دخل | Dakhl",
   icons: {
     icon: [
       { url: "/icon.svg", type: "image/svg+xml" },
-      { url: "/icons/192", sizes: "192x192", type: "image/png" },
+      { url: "/brand/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/brand/icon-192.png", sizes: "192x192", type: "image/png" },
     ],
-    apple: [{ url: "/icons/apple", sizes: "180x180", type: "image/png" }],
+    apple: [{ url: "/brand/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
   appleWebApp: { capable: true, title: "دخل", statusBarStyle: "default" },
   formatDetection: { telephone: false },
+  openGraph: {
+    title: "دخل | Dakhl",
+    description: "پولتو بشناس، بهتر خرج کن. Personal accounting from your bank SMS, stored only in your browser.",
+    siteName: "دخل | Dakhl",
+    locale: "fa_IR",
+    type: "website",
+    images: [{ url: "/brand/icon-512.png", width: 512, height: 512, alt: "دخل" }],
+  },
+  twitter: {
+    card: "summary",
+    title: "دخل | Dakhl",
+    description: "پولتو بشناس، بهتر خرج کن.",
+    images: ["/brand/icon-512.png"],
+  },
 };
 
 export const viewport: Viewport = {
@@ -24,8 +41,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fafafa" },
-    { media: "(prefers-color-scheme: dark)", color: "#111113" },
+    { media: "(prefers-color-scheme: light)", color: "#fff5ea" },
+    { media: "(prefers-color-scheme: dark)", color: "#201c19" },
   ],
 };
 

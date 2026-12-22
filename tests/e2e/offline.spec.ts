@@ -6,7 +6,7 @@ test("cached app shell still opens the ledger while offline", async ({ page, con
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
   await page.addInitScript(() => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-22-sms-automation");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-22-rebrand");
   });
   await page.goto("/app");
   await page.waitForFunction(() => navigator.serviceWorker?.controller !== null, undefined, { timeout: 20_000 }).catch(() => undefined);

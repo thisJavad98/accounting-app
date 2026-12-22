@@ -8,7 +8,7 @@ export function PoweredByCredit({ className = "" }: { className?: string }) {
         href={THISJ_URL}
         target="_blank"
         rel="noopener noreferrer"
-        className="font-semibold text-brand underline-offset-2 hover:text-brand-ink hover:underline"
+        className="font-semibold text-brand-ink underline-offset-2 hover:underline"
       >
         ThisJ
       </a>

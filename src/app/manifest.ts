@@ -14,13 +14,14 @@ export default function manifest(): MetadataRoute.Manifest {
     dir: "rtl",
     lang: "fa",
     categories: ["finance", "productivity", "utilities"],
-    background_color: "#fafafa",
-    theme_color: "#c8440f",
+    background_color: "#fff5ea",
+    theme_color: "#e6531e",
     prefer_related_applications: false,
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
       { src: "/icons/192", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icons/512", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icons/maskable-192", sizes: "192x192", type: "image/png", purpose: "maskable" },
       { src: "/icons/maskable", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     screenshots: [

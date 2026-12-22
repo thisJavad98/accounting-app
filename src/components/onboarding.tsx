@@ -17,7 +17,7 @@ import { useId, useState } from "react";
 import { formatNumber } from "@/lib/format";
 import { getOnline, navigateWithRouter } from "@/lib/offline";
 import { markOnboardingSeen, ONBOARDING_TOUR_HASH } from "@/lib/onboarding";
-import { LogoMark } from "./logo";
+import { LogoWordmark } from "./logo";
 import { Money } from "./money";
 import { useStore } from "./store";
 import { primaryButton } from "./ui";
@@ -177,9 +177,8 @@ export function Onboarding() {
     >
       <div className="mx-auto flex min-h-dvh w-full flex-col px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-7 md:min-h-0 md:p-8">
         <header className="flex items-center justify-between gap-3">
-          <span className="flex items-center gap-2.5 font-black tracking-tight">
-            <LogoMark size={32} className="rounded-lg" />
-            {t.appName}
+          <span className="flex items-center">
+            <LogoWordmark height={28} alt={t.appName} tone="orange" />
           </span>
           <button type="button" className={textButton} onClick={() => finish()}>
             {last ? copy.finish : copy.skip}

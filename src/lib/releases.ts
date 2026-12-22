@@ -15,6 +15,29 @@ export type ReleaseNote = {
 /** Newest production release first. Add a new entry whenever production ships user-facing changes. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: "2026-12-22-rebrand",
+    date: { fa: "۱ دی ۱۴۰۵", en: "22 December 2026" },
+    title: { fa: "ظاهر تازهٔ دخل", en: "A new look for Dakhl" },
+    items: [
+      {
+        fa: "لوگوی تأییدشدهٔ دخل در اپ و صفحهٔ معرفی با رنگ نارنجی برند دیده می‌شود.",
+        en: "The approved Dakhl wordmark appears in brand orange in the app and on the landing page.",
+      },
+      {
+        fa: "رنگ‌ها به نارنجی، کرم گرم و زغالی تغییر کرده‌اند و تم روشن و تیره سر جایشان مانده‌اند.",
+        en: "Colors now use orange, warm cream, and charcoal, and light and dark themes remain.",
+      },
+      {
+        fa: "متن فارسی با فونت استعداد نمایش داده می‌شود.",
+        en: "Persian text is shown in the Estedad typeface.",
+      },
+      {
+        fa: "آیکون نصب و تصویرهای صفحهٔ معرفی هم با همین ظاهر تازه هماهنگ شده‌اند.",
+        en: "The install icon and landing screenshots now match this new look.",
+      },
+    ],
+  },
+  {
     id: "2026-12-22-sms-automation",
     date: { fa: "۱ دی ۱۴۰۵", en: "22 December 2026" },
     title: { fa: "پیامک بانک، دخل را باز می‌کند", en: "Bank SMS opens Dakhl" },

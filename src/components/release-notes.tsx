@@ -11,7 +11,7 @@ import {
   unseenReleases,
   type ReleaseNote,
 } from "@/lib/releases";
-import { LogoMark } from "./logo";
+import { LogoWordmark } from "./logo";
 import { useStore } from "./store";
 import { ghostButton } from "./ui";
 import { UpdateAppButton } from "./update-app-button";
@@ -81,8 +81,7 @@ export function ReleaseNotes() {
         transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
       >
         <header className="flex items-center gap-2.5">
-          <LogoMark size={32} className="rounded-lg" />
-          <span className="font-black tracking-tight">{t.appName}</span>
+          <LogoWordmark height={28} alt={t.appName} tone="orange" />
         </header>
 
         <div className="mt-8 flex flex-1 flex-col gap-6 overflow-y-auto pb-6">

@@ -139,7 +139,7 @@ export function FeatureTour() {
               markOnboardingSeen();
               openSheet({ type: "add" });
             }}
-            className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full text-sm font-bold text-brand hover:bg-brand-soft"
+            className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full text-sm font-bold text-brand-ink hover:bg-brand-soft"
           >
             <Plus size={16} weight="bold" aria-hidden />
             {t.onboarding.start}

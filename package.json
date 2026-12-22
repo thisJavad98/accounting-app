@@ -13,8 +13,8 @@
     "benchmark": "tsx scripts/benchmark-transactions.ts && tsx scripts/benchmark-reports.ts"
   },
   "dependencies": {
+    "@fontsource-variable/estedad": "^5.3.1",
     "@fontsource-variable/geist": "^5.3.1",
-    "@fontsource-variable/vazirmatn": "^5.3.1",
     "@phosphor-icons/react": "^2.1.10",
     "fflate": "^0.8.3",
     "motion": "14.1.0",

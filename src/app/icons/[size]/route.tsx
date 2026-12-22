@@ -1,11 +1,12 @@
-import { ImageResponse } from "next/og";
-import { LogoMark } from "@/components/logo";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 
 const VARIANTS = {
-  "192": { px: 192, tile: "rounded", scale: 1 },
-  "512": { px: 512, tile: "rounded", scale: 1 },
-  maskable: { px: 512, tile: "bleed", scale: 0.72 },
-  apple: { px: 180, tile: "bleed", scale: 0.86 },
+  "192": "icon-192.png",
+  "512": "icon-512.png",
+  maskable: "icon-maskable-512.png",
+  "maskable-192": "icon-maskable-192.png",
+  apple: "apple-touch-icon.png",
 } as const;
 
 export function generateStaticParams() {
@@ -14,13 +15,13 @@ export function generateStaticParams() {
 
 export async function GET(_request: Request, context: RouteContext<"/icons/[size]">) {
   const { size } = await context.params;
-  const variant = VARIANTS[size as keyof typeof VARIANTS] ?? VARIANTS["512"];
-  return new ImageResponse(
-    (
-      <div style={{ width: "100%", height: "100%", display: "flex" }}>
-        <LogoMark size={variant.px} tile={variant.tile} scale={variant.scale} />
-      </div>
-    ),
-    { width: variant.px, height: variant.px },
-  );
+  const file = VARIANTS[size as keyof typeof VARIANTS];
+  if (!file) return new Response("Not found", { status: 404 });
+  const bytes = await readFile(path.join(process.cwd(), "public/brand", file));
+  return new Response(bytes, {
+    headers: {
+      "Content-Type": "image/png",
+      "Cache-Control": "public, max-age=86400",
+    },
+  });
 }

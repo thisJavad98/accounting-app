@@ -35,7 +35,7 @@ test("legacy cookie records migrate once and survive reload", async ({ page, con
   ]);
   await page.addInitScript(() => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-22-sms-automation");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-22-rebrand");
   });
   await page.goto("/app/transactions");
   await expect(page.getByText("Synthetic bread", { exact: true })).toBeVisible();
@@ -47,7 +47,7 @@ test("exported backup restores the same synthetic totals after a merge", async (
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
   await page.addInitScript(() => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-22-sms-automation");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-22-rebrand");
   });
   await page.goto("/app");
   await page.getByRole("button", { name: "Add", exact: true }).click();

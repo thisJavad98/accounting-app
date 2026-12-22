@@ -71,7 +71,7 @@ function InstallCard() {
   return (
     <div className="flex flex-col gap-4 rounded-2xl bg-sunken p-4">
       <div className="flex items-start gap-3">
-        <LogoMark size={48} className="shrink-0 rounded-xl" />
+        <LogoMark size={48} className="shrink-0 rounded-xl" alt="دخل" />
         <p className="text-sm leading-relaxed">{installed ? t.settings.installed : t.settings.installBody}</p>
       </div>
       <p className="text-sm leading-relaxed text-muted">
@@ -379,7 +379,7 @@ export function SettingsView() {
           <Trash size={18} aria-hidden />
           {t.settings.clear}
         </button>
-        <button type="button" className="self-start text-sm font-medium text-brand underline"
+        <button type="button" className="self-start text-sm font-medium text-brand-ink underline"
           onClick={() => void recoverCleared().catch(() => notify(backupFailure, "error"))}>
           {fa ? "بازگردانی آخرین تراکنش‌های پاک‌شده" : "Recover last cleared transactions"}
         </button>
