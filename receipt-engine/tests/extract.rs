@@ -64,6 +64,21 @@ fn does_not_treat_jalali_dates_as_amounts() {
 }
 
 #[test]
+fn reads_compact_jalali_dates_and_misread_pos_labels() {
+    let bank = extract_from_plain_text("رسید کارت به کارت\nمبلغ 1250000 ریال\nتاریخ 14050929\nساعت 14:39");
+    assert_eq!(bank.date.value.as_deref(), Some("2026-12-20"));
+    assert_eq!(bank.amount.value, Some(1_250_000.0));
+
+    let pos = extract_from_plain_text(
+        "پایانه فروش\nرسید مشتری\nمبل ری 850000\nتاریخ 14050929\nساعت 18:05\nپینه 12345678\nوضعیت موفق",
+    );
+    assert_eq!(pos.document_type, DocumentType::Pos);
+    assert_eq!(pos.amount.value, Some(850_000.0));
+    assert_eq!(pos.date.value.as_deref(), Some("2026-12-20"));
+    assert_eq!(pos.time.value.as_deref(), Some("18:05"));
+}
+
+#[test]
 fn repairs_common_persian_ocr_letter_mistakes() {
     let pos = extract_from_plain_text("پاینه فروش\nرسيل مشترك\nمبلغ ۸۵۰۰۰۰ ریل\nساعت ۱۸:۰۵");
     assert_eq!(pos.document_type, DocumentType::Pos);

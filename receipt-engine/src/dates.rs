@@ -13,7 +13,7 @@ pub struct ParsedDate {
 }
 
 pub fn extract_date(text: &str) -> Option<ParsedDate> {
-    named_date(text).or_else(|| numeric_date(text))
+    named_date(text).or_else(|| numeric_date(text)).or_else(|| compact_jalali_date(text))
 }
 
 pub fn extract_time(text: &str) -> Option<String> {
@@ -50,6 +50,23 @@ fn named_date(text: &str) -> Option<ParsedDate> {
                 year += 1400;
             }
             return jalali_iso(year, *month, day, caps[0].to_string());
+        }
+    }
+    None
+}
+
+fn compact_jalali_date(text: &str) -> Option<ParsedDate> {
+    if !["تاریخ", "تاریچ", "تارخ", "date"].iter().any(|word| text.contains(word)) {
+        return None;
+    }
+    static DATE: OnceLock<Regex> = OnceLock::new();
+    let re = DATE.get_or_init(|| Regex::new(r"(?:^|[^\d])(1[3-5]\d{2})(\d{2})(\d{2})(?:[^\d]|$)").unwrap());
+    for caps in re.captures_iter(text) {
+        let year: i32 = caps[1].parse().ok()?;
+        let month: u32 = caps[2].parse().ok()?;
+        let day: u32 = caps[3].parse().ok()?;
+        if let Some(parsed) = jalali_iso(year, month, day, caps[0].to_string()) {
+            return Some(parsed);
         }
     }
     None
@@ -157,6 +174,9 @@ mod tests {
         assert_eq!(numeric.iso, "2026-12-20");
         let named = extract_date("29 آذر 1405").unwrap();
         assert_eq!(named.iso, "2026-12-20");
+        let compact = extract_date("تاریخ 14050929").unwrap();
+        assert_eq!(compact.iso, "2026-12-20");
+        assert!(extract_date("پیگیری 14050929").is_none());
     }
 
     #[test]

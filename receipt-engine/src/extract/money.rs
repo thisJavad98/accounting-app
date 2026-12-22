@@ -80,7 +80,7 @@ fn amounts_in_line(line: &str, prev: &str) -> Vec<AmountHit> {
 }
 
 fn is_amount_label(text: &str) -> bool {
-    ["مبلغ", "مبلغل", "مبلع", "قابل پرداخت", "جمع کل", "مبلغ کل", "پرداختی", "amount", "total", "paid"]
+    ["مبلغ", "مبلغل", "مبلع", "مبل ری", "قابل پرداخت", "جمع کل", "مبلغ کل", "پرداختی", "amount", "total", "paid"]
         .iter()
         .any(|word| text.contains(word))
 }
@@ -90,7 +90,7 @@ fn is_balance_label(text: &str) -> bool {
 }
 
 fn is_identifier_label(text: &str) -> bool {
-    ["کارت", "حساب", "شبا", "پیگیری", "پیگیر", "پیکیری", "پیکیر", "مرجع", "پایانه", "card", "iban", "ref", "trace"]
+    ["کارت", "حساب", "شبا", "پیگیری", "پیگیر", "پیکیری", "پیکیر", "مرجع", "پایانه", "پینه", "card", "iban", "ref", "trace"]
         .iter()
         .any(|word| text.contains(word))
         && !is_amount_label(text)
