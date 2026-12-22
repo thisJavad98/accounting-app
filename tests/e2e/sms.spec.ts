@@ -25,7 +25,7 @@ test("clipboard import requires review, preserves rial fields and deduplicates a
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL }]);
   await context.addInitScript((text) => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-22-rebrand");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-22-sms-pwa");
     Object.defineProperty(navigator, "clipboard", {
       value: {
         readText: async () => {
@@ -76,7 +76,7 @@ test("the iPhone guide tests the offline-capable import path without writing rec
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
   await page.addInitScript(() => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-22-rebrand");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-22-sms-pwa");
   });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/app/settings/sms-ios");
@@ -121,12 +121,20 @@ test("the iPhone guide tests the offline-capable import path without writing rec
   await page.evaluate(() => navigator.clipboard.writeText("بانک ملت\nموجودی: 500 ریال\nحساب ****0000\n2026/03/21 10:30"));
   await page.getByRole("button", { name: "Paste from clipboard" }).click();
   dialog = page.getByRole("dialog", { name: "Bank SMS received" });
-  await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Choose an account");
-  await dialog.getByRole("combobox", { name: "Account", exact: true }).selectOption({ label: "Create an account" });
-  await dialog.getByLabel("Account name", { exact: true }).fill("Synthetic balance account");
+  await expect(dialog.getByText("This bank is new, so its balance will be added to the balances list.")).toBeVisible();
   await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(dialog).toBeHidden();
+
+  await page.evaluate(() => navigator.clipboard.writeText("بانک ملت\nموجودی: 800 ریال\nحساب ****0000\n2026/03/21 11:00"));
+  await page.getByRole("button", { name: "Paste from clipboard" }).click();
+  dialog = page.getByRole("dialog", { name: "Bank SMS received" });
+  await expect(dialog.getByText("This bank is already in the balances list. Only that bank balance will be updated.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { name: "Bank account balances" })).toBeVisible();
+  await expect(page.getByText("بانک ملت", { exact: true })).toHaveCount(1);
 
   const rows = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -135,7 +143,7 @@ test("the iPhone guide tests the offline-capable import path without writing rec
       request.onerror = () => reject(request.error);
     });
     try {
-      return await new Promise<{ smsBalanceOnly: boolean; smsImportMethod: string; accountId?: string }[]>((resolve, reject) => {
+      return await new Promise<{ smsBalanceOnly: boolean; smsImportMethod: string; bank: string; balance: number | null }[]>((resolve, reject) => {
         const request = db.transaction("transactions").objectStore("transactions").getAll();
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
@@ -144,6 +152,7 @@ test("the iPhone guide tests the offline-capable import path without writing rec
       db.close();
     }
   });
-  expect(rows).toHaveLength(1);
-  expect(rows[0]).toMatchObject({ smsBalanceOnly: true, smsImportMethod: "shortcut", accountId: expect.any(String) });
+  expect(rows).toHaveLength(2);
+  expect(rows.every((row) => row.smsBalanceOnly && row.smsImportMethod === "shortcut")).toBe(true);
+  expect(new Set(rows.map((row) => row.bank)).size).toBe(1);
 });

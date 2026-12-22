@@ -310,7 +310,7 @@ test("links unique registered accounts and leaves ambiguous same-bank suffixes f
   assert.equal(ambiguous.tx.accountId, undefined);
 });
 
-test("older reports cannot replace a newer snapshot and unassigned observations stay separate", async () => {
+test("a later SMS updates the same bank balance and a new bank is added", async () => {
   const { computeBankInventories } = await import("./inventory");
   const { summarizeTransactions } = await import("./finance");
   const accounts = ["0010", "0011"].map((identifier) => ({
@@ -318,17 +318,31 @@ test("older reports cannot replace a newer snapshot and unassigned observations 
   }));
   const newer = "بانک ملت\nحساب ****0010\nموجودی 300 ریال\n2026/03/21 09:00";
   const older = newer.replace("300", "200").replace("09:00", "08:00");
-  const other = newer.replace("300", "400").replace("0010", "0011");
-  const unknown = newer.replace("300", "800").replace("حساب ****0010\n", "");
-  const entries = await Promise.all([newer, older, other, unknown].map((raw) => intakeSms(raw, "IRT", [], accounts)));
+  const otherSuffix = newer.replace("300", "400").replace("0010", "0011");
+  const unknownSuffix = newer.replace("300", "800").replace("09:00", "10:00").replace("حساب ****0010\n", "");
+  const otherBank = "بانک ملی\nموجودی 150 ریال\n2026/03/21 11:00";
+  const entries = await Promise.all([newer, older, otherSuffix, unknownSuffix, otherBank].map((raw) => intakeSms(raw, "IRT", [], accounts)));
   const transactions = entries.flatMap((entry) => entry.status === "old" ? [entry.tx] : []);
-  assert.equal(transactions.length, 4);
+  assert.equal(transactions.length, 5);
   const summary = computeBankInventories(transactions, "IRR", accounts);
-  assert.equal(summary.items.length, 3);
-  assert.equal(summary.items.find((item) => item.accountId === "0010")?.balance, 300);
-  assert.equal(summary.items.find((item) => item.accountId === "0011")?.balance, 400);
-  assert.equal(summary.totals.get("IRR"), BigInt(1500));
+  assert.equal(summary.items.length, 2);
+  assert.equal(summary.items.find((item) => item.bank.includes("ملت"))?.balance, 800);
+  assert.equal(summary.items.find((item) => item.bank.includes("ملی"))?.balance, 150);
+  assert.equal(summary.totals.get("IRR"), BigInt(950));
   assert.deepEqual(summarizeTransactions(transactions, "IRR"), []);
+});
+
+test("a balance SMS matches the only account of that bank without creating another", async () => {
+  const accounts = [
+    { id: "mellat", name: "ملت", bank: "بانک ملت", currency: "IRR" as const },
+  ];
+  const matched = await intakeSms("بانک ملت\nموجودی 900 ریال\n2026/03/21 12:00", "IRT", [], accounts);
+  assert.ok(matched.status === "old");
+  assert.equal(matched.tx.accountId, "mellat");
+  const fresh = await intakeSms("بانک سامان\nموجودی 700 ریال\n2026/03/21 12:00", "IRT", [], accounts);
+  assert.ok(fresh.status === "old");
+  assert.equal(fresh.tx.accountId, undefined);
+  assert.match(fresh.tx.bank, /سامان/);
 });
 
 const bluDeposit = `واریز پول

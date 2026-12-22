@@ -15,7 +15,7 @@ const fa = {
   },
   fresh: {
     title: "تازه‌های دخل",
-    body: "پیامک بانک دخل را باز می‌کند، رسید را عکس بگیرید، و واحد پول را یک‌بار برای کل برنامه انتخاب کنید.",
+    body: "میان‌بر آیفون پیامک بانک را می‌خواند و دخلِ صفحهٔ اصلی را باز می‌کند. ماندهٔ همان بانک به‌روز می‌شود و بانک تازه به فهرست اضافه می‌شود.",
     receipt: {
       title: "از روی رسید ثبت کنید",
       body: "عکس رسید کارت‌به‌کارت، فیش کارتخوان یا فاکتور فروشگاه را انتخاب کنید. مبلغ و تاریخ خوانده می‌شود و شما پیش از ثبت آن‌ها را بررسی می‌کنید. تصویر در دفتر ذخیره نمی‌شود.",
@@ -213,7 +213,7 @@ const en: LandingCopy = {
   },
   fresh: {
     title: "New in Dakhl",
-    body: "A bank SMS can open Dakhl, photograph a receipt, and pick one currency for the whole app.",
+    body: "The iPhone Shortcut reads a bank SMS and opens Home Screen Dakhl. That bank balance is updated, and a new bank is added to the list.",
     receipt: {
       title: "Log a payment from a receipt",
       body: "Choose a card-to-card screenshot, POS slip, or store invoice. Amount and date are read, and you review them before anything is saved. The image is not stored in the ledger.",

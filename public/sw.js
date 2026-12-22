@@ -1,4 +1,4 @@
-const CACHE = "dakhl-shell-2026-12-22-orange-logo";
+const CACHE = "dakhl-shell-2026-12-22-sms-pwa";
 const SHELL = [
   "/app",
   "/app/transactions",

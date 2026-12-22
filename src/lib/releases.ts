@@ -15,6 +15,25 @@ export type ReleaseNote = {
 /** Newest production release first. Add a new entry whenever production ships user-facing changes. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: "2026-12-22-sms-pwa",
+    date: { fa: "۱ دی ۱۴۰۵", en: "22 December 2026" },
+    title: { fa: "میان‌بر، دخلِ صفحهٔ اصلی را باز می‌کند", en: "The Shortcut opens Home Screen Dakhl" },
+    items: [
+      {
+        fa: "لینک میان‌بر آیفون نسخهٔ ۱.۳ را نصب می‌کند. پیامک واریز، برداشت یا مانده دخلِ صفحهٔ اصلی را باز می‌کند، نه سافاری.",
+        en: "The iPhone Shortcut link installs version 1.3. A deposit, withdrawal, or balance SMS opens Home Screen Dakhl, not Safari.",
+      },
+      {
+        fa: "بعد از باز شدن دخل، «خواندن پیامک» را بزنید، جزئیات را ببینید و ثبت را تأیید کنید.",
+        en: "When Dakhl opens, tap Read the SMS, review the details, and confirm to save.",
+      },
+      {
+        fa: "اگر همان بانک از قبل در مانده‌ها باشد، فقط ماندهٔ همان بانک به‌روز می‌شود. بانک تازه به فهرست اضافه می‌شود.",
+        en: "If that bank is already in the balances list, only that bank balance is updated. A new bank is added to the list.",
+      },
+    ],
+  },
+  {
     id: "2026-12-22-rebrand",
     date: { fa: "۱ دی ۱۴۰۵", en: "22 December 2026" },
     title: { fa: "ظاهر تازهٔ دخل", en: "A new look for Dakhl" },

@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Build the unsigned Dakhl SMS iPhone Shortcut."""
+"""Build the unsigned Dakhl SMS iPhone Shortcut.
+
+Message Automation passes the incoming SMS as Shortcut input. Version 1.3 keeps
+that text on the device, copies a completed deposit, withdrawal, or balance
+notice, and opens Home Screen Dakhl. iOS still requires a tap before the app
+can read the clipboard.
+"""
 
 from __future__ import annotations
 

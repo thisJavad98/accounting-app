@@ -8,6 +8,7 @@ import { convertMoney, currencies, isIranianCurrency } from "@/lib/finance";
 import { formatAmountInput, formatMoney, formatMoneyInput, isIntegerCurrency, localizeDigits, newId, parseAmountInput } from "@/lib/format";
 import type { SmsReview } from "@/lib/sms-intake";
 import type { Account, CategoryId, Currency, Transaction, TxKind } from "@/lib/types";
+import { bankBalanceExists } from "@/lib/inventory";
 import { bankIcon, findBank } from "@/lib/sms/banks";
 import { normalizeSearchText } from "@/lib/transaction-query";
 import { AccountField, resolveAccountInput } from "./account-field";
@@ -52,6 +53,7 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
   const [kind, setKind] = useState<TxKind | "">(review.missingKind ? "" : tx.kind);
   const [bank, setBank] = useState(() => localizeDigits(tx.bank, locale));
   const [accountId, setAccountId] = useState(tx.accountId ?? "");
+  const bankAlreadyListed = bankBalanceExists(transactions, bank);
   const [accountName, setAccountName] = useState("");
   const [fromAccount, setFromAccount] = useState("");
   const [toAccount, setToAccount] = useState("");
@@ -96,7 +98,8 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
     const unit = balanceCurrency || currency;
     const creating = accountId === "new-account";
     const selected = accounts.find((account) => account.id === accountId);
-    if ((review.balanceOnly && !accountId) || (creating && (!accountName.trim() || !unit))) return setError(smart.accountRequired);
+    if (review.balanceOnly && !accountId && !bank.trim()) return setError(smart.bankRequired);
+    if (creating && (!accountName.trim() || !unit)) return setError(smart.accountRequired);
     if (selected && balanceValue !== null && unit !== selected.currency &&
         !(unit && isIranianCurrency(unit) && isIranianCurrency(selected.currency))) return setError(smart.accountCurrencyMismatch);
     const from = resolveAccountInput(fromAccount, accounts);
@@ -259,7 +262,11 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
             <input value={accountName} onChange={(event) => setAccountName(localizeDigits(event.target.value, locale))} maxLength={60} className={inputClass} />
           </label>
         )}
-        {!!balance.trim() && !accountId && <p className="text-sm text-muted">{review.balanceOnly ? smart.accountRequired : smart.unassigned}</p>}
+        {!!balance.trim() && !accountId && (
+          <p className="text-sm text-muted">
+            {bank.trim() ? (bankAlreadyListed ? smart.bankBalanceUpdate : smart.bankBalanceNew) : smart.bankRequired}
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <label className="grid gap-1.5 text-sm font-semibold">
             {t.form.balance}

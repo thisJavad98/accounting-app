@@ -50,6 +50,7 @@ test("accepts only configured iCloud share links and compares semantic versions"
   assert.equal(shortcutOpensHomeScreen("1.0.0"), false);
   assert.equal(shortcutOpensHomeScreen("1.1.0"), true);
   assert.equal(shortcutOpensHomeScreen("1.2.0"), true);
+  assert.equal(shortcutOpensHomeScreen("1.3.0"), true);
   assert.equal(shortcutOpensHomeScreen(null), false);
   assert.equal(PWA_OPEN_URL, "webapp://accounting-app-lemon-nine.vercel.app/app");
   assert.equal(PWA_OPEN_URL.includes("sms"), false);

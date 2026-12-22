@@ -70,19 +70,27 @@ function isPotentialDuplicate(existing: Transaction, draft: Transaction, parsed:
 }
 
 export function matchSmsAccount(parsed: ParsedSms, accounts: readonly Account[]) {
-  if (!parsed.bank || !parsed.account || parsed.accountAmbiguous) return undefined;
+  if (!parsed.bank || parsed.accountAmbiguous) return undefined;
   const currency = parsed.balanceCurrency ?? parsed.currency;
-  if (!currency) return undefined;
   const bank = normalizeBankKey(parsed.bank, "");
-  const identifier = parsed.accountIdentifier ?? parsed.cardIdentifier;
-  const matches = accounts.filter((account) => {
-    if (normalizeBankKey(account.bank, "") !== bank || !account.identifier ||
-      (account.currency !== currency && !(isIranianCurrency(account.currency) && isIranianCurrency(currency)))) return false;
-    const value = normalizeSmsFingerprint(account.identifier).replace(/[\s.-]/g, "");
-    if (identifier === value) return true;
-    return /^\d{4}$/.test(value) && value === parsed.account;
-  });
-  return matches.length === 1 ? matches[0].id : undefined;
+  const compatible = (account: Account) =>
+    normalizeBankKey(account.bank, "") === bank &&
+    (!currency || account.currency === currency || (isIranianCurrency(account.currency) && isIranianCurrency(currency)));
+
+  if (parsed.account) {
+    const identifier = parsed.accountIdentifier ?? parsed.cardIdentifier;
+    const identified = accounts.filter((account) => {
+      if (!compatible(account) || !account.identifier) return false;
+      const value = normalizeSmsFingerprint(account.identifier).replace(/[\s.-]/g, "");
+      if (identifier && identifier === value) return true;
+      return /^\d{4}$/.test(value) && value === parsed.account;
+    });
+    if (identified.length === 1) return identified[0].id;
+    if (identified.length > 1) return undefined;
+  }
+
+  const sameBank = accounts.filter(compatible);
+  return sameBank.length === 1 ? sameBank[0].id : undefined;
 }
 
 export async function intakeSms(

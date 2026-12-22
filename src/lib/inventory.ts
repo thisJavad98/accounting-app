@@ -38,28 +38,21 @@ export function normalizeBankKey(bank: string, fallbackId: string): string {
   return cleaned || `unknown-${fallbackId}`;
 }
 
-function matchingAccountIds(accounts: readonly Account[]) {
-  const matchingAccounts = new Map<string, string | undefined>();
-  for (const account of accounts) {
-    if (!account.bank || !account.identifier) continue;
-    const signature = `${normalizeBankKey(account.bank, account.id)}:${reportCurrency(account.currency, "IRT")}:${account.identifier}`;
-    matchingAccounts.set(signature, matchingAccounts.has(signature) ? undefined : account.id);
-  }
-  return matchingAccounts;
-}
-
-/** Inventory row that a reported balance belongs to. Older observations of the same row stay hidden until this one is removed. */
-export function reportedBalanceKey(tx: Transaction, accounts: readonly Account[] = [], matchingAccounts = matchingAccountIds(accounts)): string | null {
+/** Inventory row that a reported balance belongs to. One identified bank keeps a single latest balance. */
+export function reportedBalanceKey(tx: Transaction): string | null {
   if (tx.balance === null) return null;
   const original = tx.balanceCurrency ?? transactionCurrency(tx);
   const bank = tx.bank.trim();
   const unit = reportCurrency(original, "IRT");
-  const group = `${normalizeBankKey(bank, tx.id)}:${unit}`;
-  const suffix = tx.smsAccountSuffix;
-  const sign = bank && suffix ? `${group}:${suffix}` : "";
-  const accountId = tx.accountId ?? (!tx.smsImportMethod ? matchingAccounts.get(sign) : undefined);
-  return accountId ? `account:${accountId}:${unit}`
-    : tx.smsImportMethod ? `unassigned:${tx.id}` : sign ? `sms:${sign}` : group;
+  if (bank) return `bank:${normalizeBankKey(bank, tx.id)}:${unit}`;
+  if (tx.accountId) return `account:${tx.accountId}:${unit}`;
+  return `unassigned:${tx.id}`;
+}
+
+export function bankBalanceExists(transactions: readonly Transaction[], bank: string): boolean {
+  const key = normalizeBankKey(bank, "");
+  if (!bank.trim() || !key) return false;
+  return transactions.some((tx) => tx.balance !== null && tx.bank.trim() && normalizeBankKey(tx.bank, tx.id) === key);
 }
 
 function observationTime(tx: Transaction) {
@@ -76,15 +69,15 @@ function isNewerObservation(candidate: Transaction, current: Transaction) {
   return candidate.id > current.id;
 }
 
-/** Keep the latest observation per account row, then sum every listed balance. */
+/** Keep the latest observation per identified bank, then sum every listed balance. */
 export function computeBankInventories(
   transactions: readonly Transaction[],
   display: Currency = "IRT",
   accounts: readonly Account[] = [],
   irrPerUsd?: number | null,
 ): BankInventorySummary {
+  void accounts;
   const latest = new Map<string, { item: BankInventoryItem; source: Transaction }>();
-  const matchingAccounts = matchingAccountIds(accounts);
 
   for (const tx of transactions) {
     if (tx.balance === null) continue;
@@ -96,12 +89,9 @@ export function computeBankInventories(
     const minor = Number(converted.minor);
     if (!Number.isSafeInteger(minor)) continue;
     const bank = tx.bank.trim();
-    const unit = reportCurrency(original, "IRT");
-    const group = `${normalizeBankKey(bank, tx.id)}:${unit}`;
     const suffix = tx.smsAccountSuffix;
-    const sign = bank && suffix ? `${group}:${suffix}` : "";
-    const accountId = tx.accountId ?? (!tx.smsImportMethod ? matchingAccounts.get(sign) : undefined);
-    const key = reportedBalanceKey(tx, accounts, matchingAccounts);
+    const accountId = tx.accountId;
+    const key = reportedBalanceKey(tx);
     if (!key) continue;
     const at = observationTime(tx);
     const previous = latest.get(key);

@@ -237,7 +237,7 @@ export function BankInventoryCard() {
         <ul className="flex flex-col divide-y divide-line">
           {summary.items.map((item) => {
             const accountName = item.accountId ? accountNames.get(item.accountId) : undefined;
-            const label = accountName || item.bank || t.inventory.unknownBank;
+            const label = item.bank || accountName || t.inventory.unknownBank;
             const dKey = dayKey(new Date(item.at));
             return (
               <li key={item.bankKey}>

@@ -1,7 +1,7 @@
 import { parseBankSms } from "../sms-parser";
 
 export const SMS_IMPORT_PATH = "/app/sms-import";
-export const SHORTCUT_VERSION = "1.2.0";
+export const SHORTCUT_VERSION = "1.3.0";
 export const CONNECTION_MARKER = "DAKHL SMS TEST";
 export const CONNECTION_SAMPLE = "بانک ملت\nبرداشت: ۲٬۶۰۰٬۰۰۰ ریال\nحساب: ****۰۰۰۰\n۱۴۰۵/۰۱/۰۱ ۱۰:۳۰\n" + CONNECTION_MARKER;
 export function hasConnectionMarker(raw: string) {

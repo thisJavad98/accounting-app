@@ -342,18 +342,17 @@ export function saveReportedBalance(db: IDBDatabase, input: ReportedBalanceInput
 export function clearReportedBalance(db: IDBDatabase, id: string, expectedVersion?: number | null) {
   return run(db, ["transactions", "accounts"], "readwrite", async (tx) => {
     const store = tx.objectStore("transactions");
-    const [previous, transactions, accounts] = await Promise.all([
+    const [previous, transactions] = await Promise.all([
       result(store.get(id)) as Promise<Transaction | undefined>,
       all<Transaction>(tx, "transactions"),
-      all<Account>(tx, "accounts"),
     ]);
     if (!previous || previous.balance === null) throw new RecordError("missing");
     if (expectedVersion !== undefined && (previous.updatedAt ?? null) !== expectedVersion) {
       throw new RecordError("conflict");
     }
-    const key = reportedBalanceKey(previous, accounts);
+    const key = reportedBalanceKey(previous);
     const group = key
-      ? transactions.filter((record) => record.balance !== null && reportedBalanceKey(record, accounts) === key)
+      ? transactions.filter((record) => record.balance !== null && reportedBalanceKey(record) === key)
       : [previous];
     const cleared: Transaction[] = [];
     const removedIds: string[] = [];

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased · Bank SMS balances and Shortcut 1.3
+
+- Read an incoming iPhone SMS through Message Automation, then open Home Screen Dakhl for a completed deposit, withdrawal, or balance notice.
+- Keep the paste-and-confirm step, because iOS does not allow a silent paste.
+- After a bank is identified, update that bank’s existing balance instead of adding a second balance with the same bank name.
+- Add a newly identified bank to the balances list without requiring the user to create an account.
+- Publish the verified Shortcut 1.3.0 share `https://www.icloud.com/shortcuts/f89abb0d1b89420bb3ece0ca6c764567`. The installed name is Dakhl-SMS-PWA, and the graph opens `webapp://accounting-app-lemon-nine.vercel.app/app`.
+
 ## Unreleased · Visual rebrand
 
 - Replace the old mark with the approved Dakhl wordmark in brand orange.
