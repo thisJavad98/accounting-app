@@ -8,21 +8,30 @@ V1.5 is the Foundation & Stability Update. See [CHANGELOG.md](CHANGELOG.md), [V1
 
 Settings has install guidance, light, dark and system themes, language, currency, JSON backup, CSV export, transaction search, and SMS import instructions.
 
-It is an installable PWA: manifest with maskable icons, screenshots and shortcuts, and a service worker that precaches the app shell. After you open `/app` once online (or install to the home screen), day, month, reports, search, and settings work offline. Data stays in IndexedDB on the device. In-app navigation falls back to cached HTML when there is no network. The approved wordmark lives in `public/brand/` and is rendered by `src/components/logo.tsx`. `src/app/icon.svg` is the favicon and `/icons/{192,512,maskable,maskable-192,apple}` serves the approved PNG icons.
+It is an installable PWA: manifest with maskable icons, screenshots and shortcuts, and a service worker that precaches the app shell. After you open `/app` once online (or install to the home screen), day, month, reports, search, and settings work offline. Data stays in IndexedDB on the device. In-app navigation falls back to cached HTML when there is no network. The approved wordmark lives in `front/public/brand/` and is rendered by `front/src/components/logo.tsx`. `front/src/app/icon.svg` is the favicon and `/icons/{192,512,maskable,maskable-192,apple}` serves the approved PNG icons.
+
+The repository is split into `front/` (Next.js PWA) and `back/` (Express + PostgreSQL for accounts and دنگی دنگی). Personal ledger data stays in the browser. Login is required only for دنگی دنگی.
 
 ## Run
 
-Requires Node 20.9+ to run the app. Automated tests use `tsx --test` and need Node 22+.
+Requires Node 20.9+ to run the app. Automated tests use `tsx --test` and need Node 22+. PostgreSQL is required for the Express API.
+
+Local setup for each side:
+
+- Frontend: [front/README.md](front/README.md)
+- Backend: [back/README.md](back/README.md)
 
 ```bash
-npm install
-npm run dev     # http://localhost:3000
+npm --prefix front install
+npm --prefix back install
+npm run db:setup
+npm run dev     # front http://localhost:3000 and back http://127.0.0.1:4000
 npm run build && npm start
 npm test
 npm run typecheck
 npm run lint
 npm run test:e2e
-npm run benchmark
+npm --prefix front run benchmark
 ```
 
 ## Getting bank SMS into the app
@@ -55,7 +64,7 @@ Financial records live in the IndexedDB database `dakhl` (schema version 2). Lan
 
 ## Android TWA for Cafe Bazaar
 
-The Android package is `app.dakhl.twa` and requires Android 7.0 or later. Its launcher opens `/app` on the production origin. Cafe Bazaar reads that origin from `android.support.customtabs.trusted.DEFAULT_URL` and checks the `cafebazaar_twa` entry in [assetlinks.json](public/.well-known/assetlinks.json). The Android and Chrome association in the same file uses the SHA-256 fingerprint of the installed APK's signing certificate.
+The Android package is `app.dakhl.twa` and requires Android 7.0 or later. Its launcher opens `/app` on the production origin. Cafe Bazaar reads that origin from `android.support.customtabs.trusted.DEFAULT_URL` and checks the `cafebazaar_twa` entry in [assetlinks.json](front/public/.well-known/assetlinks.json). The Android and Chrome association in the same file uses the SHA-256 fingerprint of the installed APK's signing certificate.
 
 Build the signed APK with Bubblewrap CLI 1.27.0, JDK 17 (`JAVA_HOME`), Android SDK Platform 36 and Build Tools 36.0.0. Set `ANDROID_HOME` if the SDK is installed outside Bubblewrap's default directory. The Bubblewrap configuration must also point to the installed JDK and SDK.
 

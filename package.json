@@ -1,40 +1,17 @@
 {
-  "name": "dakhl",
-  "version": "1.5.0",
+  "name": "dakhl-repo",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint",
-    "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/lib/*.test.ts",
-    "test:e2e": "playwright test",
-    "benchmark": "tsx scripts/benchmark-transactions.ts && tsx scripts/benchmark-reports.ts"
-  },
-  "dependencies": {
-    "@fontsource-variable/estedad": "^5.3.1",
-    "@fontsource-variable/geist": "^5.3.1",
-    "@phosphor-icons/react": "^2.1.10",
-    "fflate": "^0.8.3",
-    "motion": "14.1.0",
-    "next": "16.4.6",
-    "react": "19.3.0",
-    "react-dom": "19.3.0"
-  },
-  "devDependencies": {
-    "@playwright/test": "^1.66.1",
-    "@tailwindcss/postcss": "^4.3.5",
-    "@tailwindcss/turbopack": "^4",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "16.4.6",
-    "fake-indexeddb": "^6.2.9",
-    "tailwindcss": "^4",
-    "tsx": "^4.23.15",
-    "typescript": "^5"
+    "dev": "node scripts/dev.mjs",
+    "dev:front": "npm --prefix front run dev",
+    "dev:back": "npm --prefix back run dev",
+    "build": "npm --prefix front run build",
+    "start": "npm --prefix front run start",
+    "lint": "npm --prefix front run lint && npm --prefix back run lint",
+    "typecheck": "npm --prefix front run typecheck && npm --prefix back run typecheck",
+    "test": "npm --prefix front test && npm --prefix back test",
+    "test:e2e": "npm --prefix front run test:e2e",
+    "db:setup": "npm --prefix back run db:setup"
   },
   "engines": {
     "node": ">=20.9.0"

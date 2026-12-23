@@ -2,6 +2,8 @@
 
 # dependencies
 /node_modules
+/front/node_modules
+/back/node_modules
 /.pnp
 .pnp.*
 .yarn/*
@@ -12,17 +14,25 @@
 
 # testing
 /coverage
+/front/coverage
 /test-results/
+/front/test-results/
 /playwright-report/
+/front/playwright-report/
 /blob-report/
 /playwright/.cache/
+/front/playwright/.cache/
 
 # next.js
 /.next/
+/front/.next/
 /out/
+/front/out/
 
 # production
 /build
+/front/build
+/back/dist
 
 # misc
 .DS_Store
@@ -36,6 +46,9 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+!/back/.env.example
+!/front/.env.example
 
 # receipt engine
 /receipt-engine/target
@@ -44,9 +57,14 @@ yarn-error.log*
 /receipt-engine/models/*.txt
 !/receipt-engine/models/.gitkeep
 
+# dong uploads
+/back/uploads/**
+!/back/uploads/.gitkeep
+
 # vercel
 .vercel
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+front/next-env.d.ts

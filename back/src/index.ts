@@ -1,0 +1,619 @@
+import { createServer } from "node:http";
+import { randomBytes } from "node:crypto";
+import cookieParser from "cookie-parser";
+import cors from "cors";
+import express, { type NextFunction, type Request, type Response } from "express";
+import { rateLimit } from "express-rate-limit";
+import { Server } from "socket.io";
+import {
+  ADMIN_COOKIE,
+  SESSION_COOKIE,
+  adminFromRequest,
+  clearSessionCookie,
+  createAdminSession,
+  createUserSession,
+  destroyAdminSession,
+  destroyUserSession,
+  hashPassword,
+  setSessionCookie,
+  userFromRequest,
+  verifyPassword,
+  type AuthUser,
+} from "./auth.js";
+import { query } from "./db.js";
+import { env } from "./env.js";
+import { ensureUploadDir, removeUpload, saveUpload, sendStoredFile, upload } from "./files.js";
+import { ensureSchema } from "./schema-ready.js";
+import { normalizeCardNumber, normalizeNickname, normalizePassword, normalizePhone } from "./phone.js";
+import { customSplit, equalSplit, type ShareInput } from "./split.js";
+
+type AuthedRequest = Request & { user?: AuthUser };
+
+const app = express();
+const httpServer = createServer(app);
+const io = new Server(httpServer, {
+  cors: { origin: env.corsOrigin, credentials: true },
+});
+
+app.set("trust proxy", 1);
+app.use(cors({ origin: env.corsOrigin, credentials: true }));
+app.use(cookieParser());
+app.use(express.json({ limit: "1mb" }));
+app.use(async (_req, _res, next) => {
+  try {
+    await ensureSchema();
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
+
+const authLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 40, standardHeaders: true, legacyHeaders: false });
+
+function sendError(res: Response, status: number, error: string) {
+  res.status(status).json({ error });
+}
+
+function routeParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] ?? "" : value ?? "";
+}
+
+async function requireUser(req: AuthedRequest, res: Response, next: NextFunction) {
+  const user = await userFromRequest(req);
+  if (!user) return sendError(res, 401, "unauthorized");
+  req.user = user;
+  next();
+}
+
+async function requireUserOrAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
+  const user = await userFromRequest(req);
+  if (user) {
+    req.user = user;
+    next();
+    return;
+  }
+  if (await adminFromRequest(req)) {
+    next();
+    return;
+  }
+  sendError(res, 401, "unauthorized");
+}
+
+async function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  if (!(await adminFromRequest(req))) return sendError(res, 401, "unauthorized");
+  next();
+}
+
+async function membership(roomId: string, userId: string) {
+  const result = await query<{ role: string }>(
+    `SELECT role FROM dong_members WHERE room_id = $1 AND user_id = $2`,
+    [roomId, userId],
+  );
+  return result.rows[0] ?? null;
+}
+
+async function roomOr404(roomId: string) {
+  const result = await query<{
+    id: string;
+    owner_id: string;
+    name: string;
+    image_path: string | null;
+    invite_token: string;
+    card_number: string | null;
+    created_at: string;
+  }>(`SELECT * FROM dong_rooms WHERE id = $1`, [roomId]);
+  return result.rows[0] ?? null;
+}
+
+function publicUser(user: AuthUser) {
+  return { id: user.id, phone: user.phone, nickname: user.nickname, hasAvatar: Boolean(user.avatar_path) };
+}
+
+function isUuid(value: string) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+async function unreadCount(roomId: string, userId: string) {
+  const result = await query<{ count: string }>(
+    `SELECT count(*)::text AS count
+     FROM dong_messages m
+     JOIN dong_members mem ON mem.room_id = m.room_id AND mem.user_id = $2
+     WHERE m.room_id = $1
+       AND m.user_id <> $2
+       AND m.created_at > coalesce(mem.last_read_at, mem.joined_at)`,
+    [roomId, userId],
+  );
+  return Number(result.rows[0]?.count ?? 0);
+}
+
+async function markRoomRead(roomId: string, userId: string) {
+  await query(
+    `UPDATE dong_members SET last_read_at = now() WHERE room_id = $1 AND user_id = $2`,
+    [roomId, userId],
+  );
+}
+
+app.get("/health", async (_req, res) => {
+  await query("select 1");
+  res.json({ ok: true });
+});
+
+app.post("/auth/signup", authLimit, async (req, res) => {
+  const phone = normalizePhone(String(req.body?.phone ?? ""));
+  const nickname = normalizeNickname(String(req.body?.nickname ?? ""));
+  const password = normalizePassword(String(req.body?.password ?? ""));
+  if (!phone || !nickname || !password) return sendError(res, 400, "invalid_input");
+  try {
+    const created = await query<AuthUser>(
+      `INSERT INTO users (phone, nickname, password_hash) VALUES ($1, $2, $3)
+       RETURNING id, phone, nickname, avatar_path`,
+      [phone, nickname, await hashPassword(password)],
+    );
+    const user = created.rows[0];
+    const token = await createUserSession(user.id);
+    setSessionCookie(res, SESSION_COOKIE, token);
+    res.status(201).json({ user: publicUser(user) });
+  } catch (error) {
+    if ((error as { code?: string }).code === "23505") return sendError(res, 409, "phone_taken");
+    throw error;
+  }
+});
+
+app.post("/auth/login", authLimit, async (req, res) => {
+  const phone = normalizePhone(String(req.body?.phone ?? ""));
+  const password = String(req.body?.password ?? "");
+  if (!phone || !password) return sendError(res, 400, "invalid_input");
+  const found = await query<AuthUser & { password_hash: string }>(
+    `SELECT id, phone, nickname, avatar_path, password_hash FROM users WHERE phone = $1`,
+    [phone],
+  );
+  const user = found.rows[0];
+  if (!user || !(await verifyPassword(password, user.password_hash))) {
+    return sendError(res, 401, "invalid_credentials");
+  }
+  const token = await createUserSession(user.id);
+  setSessionCookie(res, SESSION_COOKIE, token);
+  res.json({ user: publicUser(user) });
+});
+
+app.post("/auth/logout", async (req, res) => {
+  await destroyUserSession(req);
+  clearSessionCookie(res, SESSION_COOKIE);
+  res.json({ ok: true });
+});
+
+app.get("/auth/me", async (req, res) => {
+  const user = await userFromRequest(req);
+  if (!user) return sendError(res, 401, "unauthorized");
+  res.json({ user: publicUser(user) });
+});
+
+app.patch("/auth/me", requireUser, async (req: AuthedRequest, res) => {
+  const nickname = normalizeNickname(String(req.body?.nickname ?? ""));
+  if (!nickname) return sendError(res, 400, "invalid_input");
+  const updated = await query<AuthUser>(
+    `UPDATE users SET nickname = $1 WHERE id = $2 RETURNING id, phone, nickname, avatar_path`,
+    [nickname, req.user!.id],
+  );
+  res.json({ user: publicUser(updated.rows[0]) });
+});
+
+app.post("/auth/me/avatar", requireUser, upload.single("image"), async (req: AuthedRequest, res) => {
+  if (!req.file) return sendError(res, 400, "invalid_input");
+  const previous = req.user!.avatar_path;
+  const filename = await saveUpload(req.file);
+  const updated = await query<AuthUser>(
+    `UPDATE users SET avatar_path = $1 WHERE id = $2 RETURNING id, phone, nickname, avatar_path`,
+    [filename, req.user!.id],
+  );
+  if (previous && previous !== filename) await removeUpload(previous);
+  res.json({ user: publicUser(updated.rows[0]) });
+});
+
+app.get("/rooms", requireUser, async (req: AuthedRequest, res) => {
+  const rooms = await query(
+    `SELECT r.id, r.name, r.image_path, r.owner_id, r.created_at,
+            (r.owner_id = $1) AS owned,
+            (SELECT count(*) FROM dong_members m WHERE m.room_id = r.id) AS member_count
+     FROM dong_rooms r
+     JOIN dong_members mem ON mem.room_id = r.id
+     WHERE mem.user_id = $1
+     ORDER BY r.updated_at DESC`,
+    [req.user!.id],
+  );
+  const owned = await query<{ count: string }>(
+    `SELECT count(*)::text AS count FROM dong_rooms WHERE owner_id = $1`,
+    [req.user!.id],
+  );
+  res.json({ rooms: rooms.rows, ownedCount: Number(owned.rows[0]?.count ?? 0), ownedLimit: 3 });
+});
+
+app.post("/rooms", requireUser, async (req: AuthedRequest, res) => {
+  const name = String(req.body?.name ?? "").trim();
+  if (name.length < 2 || name.length > 40) return sendError(res, 400, "invalid_input");
+  const owned = await query<{ count: string }>(
+    `SELECT count(*)::text AS count FROM dong_rooms WHERE owner_id = $1`,
+    [req.user!.id],
+  );
+  if (Number(owned.rows[0]?.count ?? 0) >= 3) return sendError(res, 409, "room_limit");
+  const invite = randomBytes(18).toString("hex");
+  const created = await query(
+    `INSERT INTO dong_rooms (owner_id, name, invite_token) VALUES ($1, $2, $3) RETURNING *`,
+    [req.user!.id, name, invite],
+  );
+  const room = created.rows[0];
+  await query(
+    `INSERT INTO dong_members (room_id, user_id, role, last_read_at) VALUES ($1, $2, 'owner', now())`,
+    [room.id, req.user!.id],
+  );
+  res.status(201).json({ room });
+});
+
+app.get("/invites/:token", async (req, res) => {
+  const found = await query(
+    `SELECT r.id, r.name, r.image_path, u.nickname AS owner_nickname
+     FROM dong_rooms r JOIN users u ON u.id = r.owner_id
+     WHERE r.invite_token = $1`,
+    [routeParam(req.params.token)],
+  );
+  if (!found.rows[0]) return sendError(res, 404, "not_found");
+  res.json({ invite: found.rows[0] });
+});
+
+app.post("/invites/:token/join", requireUser, async (req: AuthedRequest, res) => {
+  const found = await query<{ id: string }>(`SELECT id FROM dong_rooms WHERE invite_token = $1`, [routeParam(req.params.token)]);
+  const room = found.rows[0];
+  if (!room) return sendError(res, 404, "not_found");
+  await query(
+    `INSERT INTO dong_members (room_id, user_id, role, last_read_at) VALUES ($1, $2, 'member', now())
+     ON CONFLICT DO NOTHING`,
+    [room.id, req.user!.id],
+  );
+  res.json({ roomId: room.id });
+});
+
+app.get("/rooms/:id", requireUser, async (req: AuthedRequest, res) => {
+  const room = await roomOr404(routeParam(req.params.id));
+  if (!room) return sendError(res, 404, "not_found");
+  if (!(await membership(room.id, req.user!.id))) return sendError(res, 403, "forbidden");
+  const members = await query(
+    `SELECT u.id, u.nickname, u.phone, m.role, (u.avatar_path IS NOT NULL) AS has_avatar
+     FROM dong_members m JOIN users u ON u.id = m.user_id
+     WHERE m.room_id = $1 ORDER BY m.joined_at`,
+    [room.id],
+  );
+  const expenses = await query(
+    `SELECT e.id, e.title, e.amount_rial, e.created_at,
+            coalesce(json_agg(json_build_object(
+              'userId', s.user_id, 'amountRial', s.amount_rial, 'paid', s.paid, 'nickname', u.nickname
+            ) ORDER BY u.nickname) FILTER (WHERE s.user_id IS NOT NULL), '[]') AS shares
+     FROM dong_expenses e
+     LEFT JOIN dong_shares s ON s.expense_id = e.id
+     LEFT JOIN users u ON u.id = s.user_id
+     WHERE e.room_id = $1
+     GROUP BY e.id
+     ORDER BY e.created_at DESC`,
+    [room.id],
+  );
+  const receipts = await query(`SELECT id, created_at FROM dong_receipts WHERE room_id = $1 ORDER BY created_at DESC`, [room.id]);
+  const debts = await query(
+    `SELECT s.user_id, u.nickname,
+            coalesce(sum(CASE WHEN s.paid THEN 0 ELSE s.amount_rial END), 0) AS unpaid_rial,
+            bool_and(s.paid) AS settled
+     FROM dong_shares s
+     JOIN dong_expenses e ON e.id = s.expense_id
+     JOIN users u ON u.id = s.user_id
+     WHERE e.room_id = $1
+     GROUP BY s.user_id, u.nickname
+     ORDER BY u.nickname`,
+    [room.id],
+  );
+  const isOwner = room.owner_id === req.user!.id;
+  const { invite_token: inviteToken, ...publicRoom } = room;
+  res.json({
+    room: {
+      ...publicRoom,
+      invitePath: isOwner ? `/app/dong/join/${inviteToken}` : null,
+      isOwner,
+    },
+    members: members.rows,
+    expenses: expenses.rows,
+    receipts: receipts.rows,
+    debts: debts.rows,
+  });
+});
+
+app.patch("/rooms/:id", requireUser, async (req: AuthedRequest, res) => {
+  const room = await roomOr404(routeParam(req.params.id));
+  if (!room) return sendError(res, 404, "not_found");
+  if (room.owner_id !== req.user!.id) return sendError(res, 403, "forbidden");
+  const name = req.body?.name !== undefined ? String(req.body.name).trim() : room.name;
+  let card = room.card_number;
+  if (req.body?.cardNumber !== undefined) {
+    const raw = String(req.body.cardNumber ?? "");
+    if (!raw.trim()) card = null;
+    else {
+      card = normalizeCardNumber(raw);
+      if (!card) return sendError(res, 400, "invalid_card");
+    }
+  }
+  if (name.length < 2 || name.length > 40) return sendError(res, 400, "invalid_input");
+  const updated = await query(
+    `UPDATE dong_rooms SET name = $1, card_number = $2, updated_at = now() WHERE id = $3 RETURNING *`,
+    [name, card || null, room.id],
+  );
+  res.json({ room: updated.rows[0] });
+});
+
+app.delete("/rooms/:id", requireUser, async (req: AuthedRequest, res) => {
+  const room = await roomOr404(routeParam(req.params.id));
+  if (!room) return sendError(res, 404, "not_found");
+  if (room.owner_id !== req.user!.id) return sendError(res, 403, "forbidden");
+  await query(`DELETE FROM dong_rooms WHERE id = $1`, [room.id]);
+  res.json({ ok: true });
+});
+
+app.post("/rooms/:id/image", requireUser, upload.single("image"), async (req: AuthedRequest, res) => {
+  const room = await roomOr404(routeParam(req.params.id));
+  if (!room) return sendError(res, 404, "not_found");
+  if (room.owner_id !== req.user!.id) return sendError(res, 403, "forbidden");
+  if (!req.file) return sendError(res, 400, "invalid_input");
+  const filename = await saveUpload(req.file);
+  await query(`UPDATE dong_rooms SET image_path = $1, updated_at = now() WHERE id = $2`, [filename, room.id]);
+  if (room.image_path && room.image_path !== filename) await removeUpload(room.image_path);
+  res.json({ imagePath: filename });
+});
+
+app.post("/rooms/:id/receipts", requireUser, upload.single("image"), async (req: AuthedRequest, res) => {
+  const room = await roomOr404(routeParam(req.params.id));
+  if (!room) return sendError(res, 404, "not_found");
+  if (room.owner_id !== req.user!.id) return sendError(res, 403, "forbidden");
+  if (!req.file) return sendError(res, 400, "invalid_input");
+  const filename = await saveUpload(req.file);
+  const created = await query(
+    `INSERT INTO dong_receipts (room_id, image_path) VALUES ($1, $2) RETURNING id, created_at`,
+    [room.id, filename],
+  );
+  res.status(201).json({ receipt: created.rows[0] });
+});
+
+app.get("/rooms/:id/messages", requireUser, async (req: AuthedRequest, res) => {
+  const room = await roomOr404(routeParam(req.params.id));
+  if (!room) return sendError(res, 404, "not_found");
+  if (!(await membership(room.id, req.user!.id))) return sendError(res, 403, "forbidden");
+  const messages = await query(
+    `SELECT id, body, created_at, user_id, nickname, has_avatar FROM (
+       SELECT m.id, m.body, m.created_at, u.id AS user_id, u.nickname,
+              (u.avatar_path IS NOT NULL) AS has_avatar
+       FROM dong_messages m JOIN users u ON u.id = m.user_id
+       WHERE m.room_id = $1
+       ORDER BY m.created_at DESC
+       LIMIT 200
+     ) recent
+     ORDER BY created_at ASC`,
+    [room.id],
+  );
+  res.json({ messages: messages.rows, unreadCount: await unreadCount(room.id, req.user!.id) });
+});
+
+app.post("/rooms/:id/read", requireUser, async (req: AuthedRequest, res) => {
+  const room = await roomOr404(routeParam(req.params.id));
+  if (!room) return sendError(res, 404, "not_found");
+  if (!(await membership(room.id, req.user!.id))) return sendError(res, 403, "forbidden");
+  await markRoomRead(room.id, req.user!.id);
+  res.json({ ok: true, unreadCount: 0 });
+});
+
+app.post("/rooms/:id/messages", requireUser, async (req: AuthedRequest, res) => {
+  const room = await roomOr404(routeParam(req.params.id));
+  if (!room) return sendError(res, 404, "not_found");
+  if (!(await membership(room.id, req.user!.id))) return sendError(res, 403, "forbidden");
+  const body = String(req.body?.body ?? "").trim();
+  if (!body || body.length > 1000) return sendError(res, 400, "invalid_input");
+  const created = await query(
+    `INSERT INTO dong_messages (room_id, user_id, body) VALUES ($1, $2, $3)
+     RETURNING id, body, created_at`,
+    [room.id, req.user!.id, body],
+  );
+  const message = {
+    ...created.rows[0],
+    user_id: req.user!.id,
+    nickname: req.user!.nickname,
+    has_avatar: Boolean(req.user!.avatar_path),
+  };
+  io.to(room.id).emit("message", message);
+  await query(`UPDATE dong_rooms SET updated_at = now() WHERE id = $1`, [room.id]);
+  res.status(201).json({ message });
+});
+
+app.post("/rooms/:id/expenses", requireUser, async (req: AuthedRequest, res) => {
+  const room = await roomOr404(routeParam(req.params.id));
+  if (!room) return sendError(res, 404, "not_found");
+  if (room.owner_id !== req.user!.id) return sendError(res, 403, "forbidden");
+  const title = String(req.body?.title ?? "").trim() || "خرج";
+  const amountRial = Number(req.body?.amountRial);
+  const members = await query<{ user_id: string }>(`SELECT user_id FROM dong_members WHERE room_id = $1`, [room.id]);
+  const memberIds = members.rows.map((row) => row.user_id);
+  let shares: ShareInput[];
+  try {
+    shares = Array.isArray(req.body?.shares)
+      ? customSplit(amountRial, req.body.shares as ShareInput[])
+      : equalSplit(amountRial, memberIds);
+  } catch (error) {
+    return sendError(res, 400, error instanceof Error ? error.message : "invalid_input");
+  }
+  if (shares.some((share) => !memberIds.includes(share.userId))) return sendError(res, 400, "invalid_share");
+  const expense = await query(
+    `INSERT INTO dong_expenses (room_id, title, amount_rial) VALUES ($1, $2, $3) RETURNING *`,
+    [room.id, title, amountRial],
+  );
+  for (const share of shares) {
+    const paid = share.userId === room.owner_id;
+    await query(
+      `INSERT INTO dong_shares (expense_id, user_id, amount_rial, paid, paid_at)
+       VALUES ($1, $2, $3, $4, CASE WHEN $4 THEN now() ELSE NULL END)`,
+      [expense.rows[0].id, share.userId, share.amountRial, paid],
+    );
+  }
+  await query(`UPDATE dong_rooms SET updated_at = now() WHERE id = $1`, [room.id]);
+  res.status(201).json({ expense: expense.rows[0], shares });
+});
+
+app.patch("/rooms/:id/shares/:expenseId/:userId", requireUser, async (req: AuthedRequest, res) => {
+  const room = await roomOr404(routeParam(req.params.id));
+  if (!room) return sendError(res, 404, "not_found");
+  if (room.owner_id !== req.user!.id) return sendError(res, 403, "forbidden");
+  if (routeParam(req.params.userId) === room.owner_id) return sendError(res, 400, "invalid_share");
+  const paid = Boolean(req.body?.paid);
+  const updated = await query(
+    `UPDATE dong_shares s SET paid = $1, paid_at = CASE WHEN $1 THEN now() ELSE NULL END
+     FROM dong_expenses e
+     WHERE s.expense_id = e.id AND e.room_id = $2 AND s.expense_id = $3 AND s.user_id = $4
+     RETURNING s.*`,
+    [paid, room.id, routeParam(req.params.expenseId), routeParam(req.params.userId)],
+  );
+  if (!updated.rows[0]) return sendError(res, 404, "not_found");
+  res.json({ share: updated.rows[0] });
+});
+
+app.get("/files/invites/:token", async (req, res) => {
+  const found = await query<{ image_path: string | null }>(
+    `SELECT image_path FROM dong_rooms WHERE invite_token = $1`,
+    [routeParam(req.params.token)],
+  );
+  const imagePath = found.rows[0]?.image_path;
+  if (!imagePath) return sendError(res, 404, "not_found");
+  if (!(await sendStoredFile(res, imagePath))) return sendError(res, 404, "not_found");
+});
+
+app.get("/files/avatars/:userId", requireUserOrAdmin, async (req: AuthedRequest, res) => {
+  const userId = routeParam(req.params.userId);
+  if (!isUuid(userId)) return sendError(res, 404, "not_found");
+  const found = await query<{ avatar_path: string | null }>(
+    `SELECT avatar_path FROM users WHERE id = $1`,
+    [userId],
+  );
+  const avatarPath = found.rows[0]?.avatar_path;
+  if (!avatarPath) return sendError(res, 404, "not_found");
+  const self = req.user?.id === userId;
+  const admin = !self && (await adminFromRequest(req));
+  let shared = false;
+  if (!self && !admin && req.user) {
+    const overlap = await query(
+      `SELECT 1
+       FROM dong_members a
+       JOIN dong_members b ON a.room_id = b.room_id
+       WHERE a.user_id = $1 AND b.user_id = $2
+       LIMIT 1`,
+      [req.user.id, userId],
+    );
+    shared = (overlap.rowCount ?? 0) > 0;
+  }
+  if (!self && !admin && !shared) return sendError(res, 403, "forbidden");
+  if (!(await sendStoredFile(res, avatarPath))) return sendError(res, 404, "not_found");
+});
+
+app.get("/files/rooms/:id", requireUserOrAdmin, async (req: AuthedRequest, res) => {
+  const room = await roomOr404(routeParam(req.params.id));
+  if (!room?.image_path) return sendError(res, 404, "not_found");
+  const member = req.user ? await membership(room.id, req.user.id) : null;
+  if (!member && !(await adminFromRequest(req))) {
+    return sendError(res, 403, "forbidden");
+  }
+  if (!(await sendStoredFile(res, room.image_path))) return sendError(res, 404, "not_found");
+});
+
+app.get("/files/receipts/:id", requireUserOrAdmin, async (req: AuthedRequest, res) => {
+  const found = await query<{ room_id: string; image_path: string }>(
+    `SELECT room_id, image_path FROM dong_receipts WHERE id = $1`,
+    [routeParam(req.params.id)],
+  );
+  const receipt = found.rows[0];
+  if (!receipt) return sendError(res, 404, "not_found");
+  const member = req.user ? await membership(receipt.room_id, req.user.id) : null;
+  if (!member && !(await adminFromRequest(req))) {
+    return sendError(res, 403, "forbidden");
+  }
+  if (!(await sendStoredFile(res, receipt.image_path))) return sendError(res, 404, "not_found");
+});
+
+app.post("/admin/login", authLimit, async (req, res) => {
+  const phone = normalizePhone(String(req.body?.phone ?? ""));
+  const password = String(req.body?.password ?? "");
+  if (!env.adminPhone || !env.adminPassword || phone !== env.adminPhone || password !== env.adminPassword) {
+    return sendError(res, 401, "invalid_credentials");
+  }
+  const token = await createAdminSession();
+  setSessionCookie(res, ADMIN_COOKIE, token);
+  res.json({ ok: true });
+});
+
+app.post("/admin/logout", async (req, res) => {
+  await destroyAdminSession(req);
+  clearSessionCookie(res, ADMIN_COOKIE);
+  res.json({ ok: true });
+});
+
+app.get("/admin/me", async (req, res) => {
+  if (!(await adminFromRequest(req))) return sendError(res, 401, "unauthorized");
+  res.json({ ok: true });
+});
+
+app.get("/admin/overview", requireAdmin, async (_req, res) => {
+  const [users, rooms, messages, expenses] = await Promise.all([
+    query(`SELECT id, phone, nickname, created_at FROM users ORDER BY created_at DESC`),
+    query(
+      `SELECT r.id, r.name, r.card_number, r.created_at, u.nickname AS owner_nickname, u.phone AS owner_phone
+       FROM dong_rooms r JOIN users u ON u.id = r.owner_id ORDER BY r.created_at DESC`,
+    ),
+    query(
+      `SELECT m.id, m.body, m.created_at, r.name AS room_name, u.nickname
+       FROM dong_messages m
+       JOIN dong_rooms r ON r.id = m.room_id
+       JOIN users u ON u.id = m.user_id
+       ORDER BY m.created_at DESC LIMIT 200`,
+    ),
+    query(
+      `SELECT e.id, e.title, e.amount_rial, e.created_at, r.name AS room_name
+       FROM dong_expenses e JOIN dong_rooms r ON r.id = e.room_id
+       ORDER BY e.created_at DESC`,
+    ),
+  ]);
+  const receipts = await query(
+    `SELECT rec.id, rec.created_at, r.name AS room_name FROM dong_receipts rec
+     JOIN dong_rooms r ON r.id = rec.room_id ORDER BY rec.created_at DESC`,
+  );
+  res.json({
+    users: users.rows,
+    rooms: rooms.rows,
+    messages: messages.rows,
+    expenses: expenses.rows,
+    receipts: receipts.rows,
+  });
+});
+
+app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  const message = error instanceof Error ? error.message : "server_error";
+  const code = typeof error === "object" && error && "code" in error ? String((error as { code?: string }).code) : "";
+  if (message === "unsupported_type") return sendError(res, 415, message);
+  if (code === "LIMIT_FILE_SIZE") return sendError(res, 413, "file_too_large");
+  console.error(error);
+  sendError(res, 500, "server_error");
+});
+
+io.on("connection", (socket) => {
+  socket.on("join", (roomId: string) => {
+    if (typeof roomId === "string") socket.join(roomId);
+  });
+});
+
+export default app;
+
+if (!process.env.VERCEL) {
+  await ensureUploadDir();
+  await ensureSchema();
+  const host = process.env.HOST ?? "127.0.0.1";
+  httpServer.listen(env.port, host, () => {
+    console.log(`dakhl back listening on ${env.port}`);
+  });
+}

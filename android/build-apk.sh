@@ -3,7 +3,7 @@ set -euo pipefail
 
 android_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 manifest="$android_dir/twa-manifest.json"
-asset_links="$android_dir/../public/.well-known/assetlinks.json"
+asset_links="$android_dir/../front/public/.well-known/assetlinks.json"
 sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/.bubblewrap/android_sdk}}"
 signing_dir="${DAKHL_SIGNING_DIR:-$HOME/Library/Application Support/Dakhl/signing}"
 build_tools="$sdk/build-tools/36.0.0"
