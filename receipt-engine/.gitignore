@@ -3,3 +3,5 @@
 /models/*.yml
 /models/*.txt
 !/models/.gitkeep
+.vercel
+.env*
