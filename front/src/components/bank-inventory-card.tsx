@@ -181,7 +181,7 @@ export function BankInventoryCard() {
             rows={4}
             aria-label={t.inventory.smsPlaceholder}
             placeholder={t.inventory.smsPlaceholder}
-            className={`${inputClass} h-auto py-2.5 leading-relaxed pointer-fine:text-xs`}
+            className={`${inputClass} h-auto py-2.5 leading-relaxed`}
           />
 
           {preview.items.length > 0 && (

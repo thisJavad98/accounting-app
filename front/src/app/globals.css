@@ -161,6 +161,16 @@
 html {
   color-scheme: light;
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Mobile browsers zoom the page when a focused field is smaller than 16px. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="color"]),
+textarea,
+select,
+[contenteditable="true"] {
+  font-size: 16px;
 }
 
 @media (any-pointer: coarse) {

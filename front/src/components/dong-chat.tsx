@@ -184,7 +184,7 @@ export function DongChat({
         <div className="flex items-end gap-2">
           <textarea
             ref={fieldRef}
-            className="no-scrollbar max-h-[120px] min-h-11 flex-1 resize-none overflow-y-auto rounded-[22px] border border-line bg-surface px-4 py-2.5 text-[15px] text-ink placeholder:text-faint outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
+            className="no-scrollbar max-h-[120px] min-h-11 flex-1 resize-none overflow-y-auto rounded-[22px] border border-line bg-surface px-4 py-2.5 text-base text-ink placeholder:text-faint outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
             rows={1}
             maxLength={1000}
             value={draft}

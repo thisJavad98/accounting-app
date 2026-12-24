@@ -731,7 +731,7 @@ Bubble layout:
 - Body `text-[15px] leading-snug`, `dir="auto"`, preserve line breaks
 - Stick to the latest message unless the user has scrolled up
 
-Composer: rounded pill textarea that grows from one line up to 120px, max 1000 chars, Enter sends, Shift+Enter inserts a newline. Circular brand send button with Phosphor `PaperPlaneTilt`. Empty send disabled. Counter appears after 900: `{n} / ۱۰۰۰`.
+Composer: rounded pill textarea that grows from one line up to 120px, max 1000 chars, Enter sends, Shift+Enter inserts a newline. Composer text is `text-base` (16px) so focusing it does not zoom the page. Circular brand send button with Phosphor `PaperPlaneTilt`. Empty send disabled. Counter appears after 900: `{n} / ۱۰۰۰`.
 
 Chat empty: centered pill `هنوز پیامی نیست. برای هماهنگی تسویه بنویسید.`
 

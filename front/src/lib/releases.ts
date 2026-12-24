@@ -15,6 +15,17 @@ export type ReleaseNote = {
 /** Newest production release first. Add a new entry whenever production ships user-facing changes. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: "2026-12-24-input-zoom",
+    date: { fa: "۳ دی ۱۴۰۵", en: "24 December 2026" },
+    title: { fa: "انتخاب ورودی صفحه را بزرگ نمی‌کند", en: "Focusing a field no longer zooms the page" },
+    items: [
+      {
+        fa: "وقتی داخل کادر پیام یا هر ورودی دیگری می‌نویسید، صفحه زوم نمی‌شود.",
+        en: "Typing in the message box or any other field no longer zooms the page.",
+      },
+    ],
+  },
+  {
     id: "2026-12-24-dongi",
     date: { fa: "۳ دی ۱۴۰۵", en: "24 December 2026" },
     title: { fa: "دنگی دنگی برای خرج مشترک", en: "Dongi Dongi for shared expenses" },
