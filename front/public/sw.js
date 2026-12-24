@@ -1,4 +1,4 @@
-const CACHE = "dakhl-shell-2026-12-24-input-zoom";
+const CACHE = "dakhl-shell-2026-12-24-dongi-groups";
 const SHELL = [
   "/app",
   "/app/transactions",

@@ -222,7 +222,7 @@ Keep the app shell and bottom nav.
 ```
 [دخل wordmark, orange, height 28]
 ورود به دنگی دنگی
-دفتر روزانه بدون حساب کار می‌کند. ورود فقط برای اتاق‌های دنگی دنگی است.
+دفتر روزانه بدون حساب کار می‌کند. ورود فقط برای گروه‌های دنگی دنگی است.
 
 شماره موبایل
 [09xxxxxxxxx]
@@ -258,7 +258,7 @@ Form card: `rounded-2xl bg-sunken p-4 flex flex-col gap-4`. Fields use `inputCla
 
 - Label: `نام نمایشی`
 - 2 to 32 characters after trim and collapsing spaces
-- Helper: `همین نام را اعضای اتاق می‌بینند.`
+- Helper: `همین نام را اعضای گروه می‌بینند.`
 - Error: `نام نمایشی باید بین ۲ تا ۳۲ نویسه باشد.`
 
 **Password**
@@ -306,9 +306,9 @@ Form card `bg-sunken`. Inputs `bg-surface`. Primary button stays orange with cha
 ### Copy
 
 Login title: `ورود به دنگی دنگی`  
-Login body: `دفتر روزانه بدون حساب کار می‌کند. ورود فقط برای اتاق‌های دنگی دنگی است.`  
+Login body: `دفتر روزانه بدون حساب کار می‌کند. ورود فقط برای گروه‌های دنگی دنگی است.`  
 Signup title: `ساخت حساب دنگی دنگی`  
-Signup body: `با شماره موبایل حساب بسازید تا اتاق بسازید یا با لینک دعوت وارد شوید.`
+Signup body: `با شماره موبایل حساب بسازید تا گروه بسازید یا با لینک دعوت وارد شوید.`
 
 ---
 
@@ -437,12 +437,12 @@ Logout confirm: `خروج انجام شود؟`
 
 ```
 دنگی دنگی
-خرج مشترک را در اتاق ثبت کنید. دفتر روزانه جدا می‌ماند.
+خرج مشترک را در گروه ثبت کنید. دفتر روزانه جدا می‌ماند.
 
-[ساخت اتاق]
-۲ از ۳ اتاق ساخته‌شده
+[ساخت گروه]
+۲ از ۳ گروه ساخته‌شده
 
-اتاق‌های شما
+گروه‌های شما
 [image] سفر شمال
         ۴ عضو · سازنده
 [image] ناهار جمعه
@@ -451,14 +451,14 @@ Logout confirm: `خروج انجام شود؟`
 
 Header uses the section title pattern. No back link: this is a root nav destination.
 
-Primary action: `primaryButton` `ساخت اتاق` with Phosphor `Plus`. Goes to `/app/dong/new`.
+Primary action: `primaryButton` `ساخت گروه` with Phosphor `Plus`. Goes to `/app/dong/new`.
 
-Quota line under the button: `{owned} از ۳ اتاق ساخته‌شده`, Persian digits. `ownedCount` and `ownedLimit` come from `GET /rooms`. Joined rooms do not count.
+Quota line under the button: `{owned} از ۳ گروه ساخته‌شده`, Persian digits. `ownedCount` and `ownedLimit` come from `GET /rooms`. Joined rooms do not count.
 
 If `ownedCount >= 3`:
 
-- Disable `ساخت اتاق` (`disabled:opacity-45`)
-- Show helper: `سقف ساخت ۳ اتاق پر است. هنوز می‌توانید با لینک دعوت به اتاق دیگران بپیوندید.`
+- Disable `ساخت گروه` (`disabled:opacity-45`)
+- Show helper: `سقف ساخت ۳ گروه پر است. هنوز می‌توانید با لینک دعوت به گروه دیگران بپیوندید.`
 - Direct visit to `/app/dong/new` shows the same limit state and a back link, and does not submit.
 
 Room list: vertical stack `gap-2.5`. Each row is the Settings-style sunken link to `/app/dong/{id}`:
@@ -475,9 +475,9 @@ Sort is API order: `updated_at` descending.
 Dashed empty card:
 
 - Icon: `UsersThree` duotone
-- Title: `هنوز اتاقی ندارید`
-- Body: `یک اتاق بسازید یا لینک دعوت را باز کنید. هر نفر حداکثر ۳ اتاق می‌سازد.`
-- Primary: `ساخت اتاق`
+- Title: `هنوز گروهی ندارید`
+- Body: `یک گروه بسازید یا لینک دعوت را باز کنید. هر نفر حداکثر ۳ گروه می‌سازد.`
+- Primary: `ساخت گروه`
 
 ### Loading
 
@@ -486,7 +486,7 @@ Header stays. Then three pulse rows `h-16 rounded-2xl bg-sunken`.
 ### Errors
 
 - 401: login redirect
-- Network: sunken alert `فهرست اتاق‌ها بارگذاری نشد.` + `secondaryButton` `تلاش دوباره`
+- Network: sunken alert `فهرست گروه‌ها بارگذاری نشد.` + `secondaryButton` `تلاش دوباره`
 - Offline: same alert, copy `برای دنگی دنگی به اینترنت وصل شوید.` Daily ledger remains available from the nav.
 
 ### Dark mode
@@ -496,9 +496,9 @@ List rows `bg-sunken`. Thumb fallback `bg-brand-soft`. Disabled create stays ora
 ### Copy
 
 Title: `دنگی دنگی`  
-Subtitle: `خرج مشترک را در اتاق ثبت کنید. دفتر روزانه جدا می‌ماند.`  
-Create: `ساخت اتاق`  
-Quota: `{n} از ۳ اتاق ساخته‌شده`  
+Subtitle: `خرج مشترک را در گروه ثبت کنید. دفتر روزانه جدا می‌ماند.`  
+Create: `ساخت گروه`  
+Quota: `{n} از ۳ گروه ساخته‌شده`  
 Owner badge in meta: `سازنده`  
 Member count: `{n} عضو`
 
@@ -509,35 +509,35 @@ Member count: `{n} عضو`
 **Purpose:** Name a room and optionally set an image.  
 **Create route:** `/app/dong/new`  
 **Edit route:** `/app/dong/new?room={roomId}`  
-**Auth:** required. Edit is owner only. Non-owner opening edit goes back to the room with toast `فقط سازنده می‌تواند اتاق را ویرایش کند.`
+**Auth:** required. Edit is owner only. Non-owner opening edit goes back to the room with toast `فقط سازنده می‌تواند گروه را ویرایش کند.`
 
 Create API accepts name only. Image uploads after the room exists: `POST /rooms/:id/image`.
 
 ### Layout
 
 ```
-‹ دنگی دنگی          or  ‹ اتاق
-ساخت اتاق                 ویرایش اتاق
+‹ دنگی دنگی          or  ‹ گروه
+ساخت گروه                 ویرایش گروه
 
-نام اتاق
+نام گروه
 [ سفر شمال ]
 
-تصویر اتاق (اختیاری)
+تصویر گروه (اختیاری)
 [preview  or  empty sunken well]
 [انتخاب تصویر]
 [حذف تصویر]   only if a preview exists
 
-[ساختن اتاق]   or  [ذخیره تغییرات]
+[ساختن گروه]   or  [ذخیره تغییرات]
 ```
 
-Back: create → `/app/dong` label `دنگی دنگی`. Edit → `/app/dong/{id}` label `اتاق`.
+Back: create → `/app/dong` label `دنگی دنگی`. Edit → `/app/dong/{id}` label `گروه`.
 
 Name field:
 
-- Label `نام اتاق`
+- Label `نام گروه`
 - 2 to 40 characters after trim
 - Helper `مثلاً سفر شمال یا ناهار جمعه.`
-- Error `نام اتاق باید بین ۲ تا ۴۰ نویسه باشد.`
+- Error `نام گروه باید بین ۲ تا ۴۰ نویسه باشد.`
 
 Image:
 
@@ -553,7 +553,7 @@ Image:
 1. Validate name
 2. `POST /rooms`
 3. If a file is chosen, `POST /rooms/:id/image`
-4. If image upload fails, still open the room and toast `اتاق ساخته شد. تصویر ذخیره نشد.`
+4. If image upload fails, still open the room and toast `گروه ساخته شد. تصویر ذخیره نشد.`
 5. Success: open `/app/dong/{id}`
 
 If `POST /rooms` returns `room_limit`, show the limit helper and do not navigate.
@@ -562,7 +562,7 @@ If `POST /rooms` returns `room_limit`, show the limit helper and do not navigate
 
 1. `PATCH /rooms/:id` with `{ name }` (card number is edited on the room page, not here)
 2. If a new file is chosen, upload image
-3. Toast `اتاق ذخیره شد.` Return to the room
+3. Toast `گروه ذخیره شد.` Return to the room
 
 ### States
 
@@ -576,10 +576,10 @@ If `POST /rooms` returns `room_limit`, show the limit helper and do not navigate
 - `unsupported_type` or 415: `فقط تصویر JPEG، PNG یا WebP پذیرفته می‌شود.`
 - File over 4 MB: `حجم تصویر باید کمتر از ۴ مگابایت باشد.`
 - 403: toast and return to room
-- 404: `اتاق پیدا نشد.` + link back to list
+- 404: `گروه پیدا نشد.` + link back to list
 - Network: `ذخیره انجام نشد. اتصال را بررسی کنید.`
 
-**Limit empty/block on create:** dashed card, title `سقف ساخت اتاق پر است`, body `حداکثر ۳ اتاق می‌توانید بسازید. برای پیوستن به اتاق دیگران لینک دعوت را باز کنید.`, action `بازگشت به دنگی دنگی`.
+**Limit empty/block on create:** dashed card, title `سقف ساخت گروه پر است`, body `حداکثر ۳ گروه می‌توانید بسازید. برای پیوستن به گروه دیگران لینک دعوت را باز کنید.`, action `بازگشت به دنگی دنگی`.
 
 ### Dark mode
 
@@ -587,13 +587,13 @@ Preview well `bg-sunken`. File button secondary sunken. Page charcoal.
 
 ### Copy
 
-Create title: `ساخت اتاق`  
-Edit title: `ویرایش اتاق`  
-Name: `نام اتاق`  
-Image: `تصویر اتاق (اختیاری)`  
+Create title: `ساخت گروه`  
+Edit title: `ویرایش گروه`  
+Name: `نام گروه`  
+Image: `تصویر گروه (اختیاری)`  
 Pick: `انتخاب تصویر`  
 Remove: `حذف تصویر`  
-Create submit: `ساختن اتاق`  
+Create submit: `ساختن گروه`  
 Edit submit: `ذخیره تغییرات`
 
 ---
@@ -601,7 +601,7 @@ Edit submit: `ذخیره تغییرات`
 ## 9. `/app/dong/[roomId]` room
 
 **Purpose:** Members, debts, owner expense calculator, card number, receipts, chat.  
-**Auth:** required. Non-member: `این اتاق برای شما نیست.` + link to `/app/dong`. Missing room: `اتاق پیدا نشد.`
+**Auth:** required. Non-member: `این گروه برای شما نیست.` + link to `/app/dong`. Missing room: `گروه پیدا نشد.`
 
 Owner and member see the same page. Owner-only controls are hidden for members, not merely disabled.
 
@@ -611,7 +611,7 @@ Each room section is its own tab. The tab row sits under the header and shows on
 
 Tab labels: `خلاصه` `خرج‌ها` `رسیدها` `گفتگو`
 
-If the chat tab is not open and the room has unread messages from other members, show that count on the chat tab with Persian digits. Opening the chat tab marks those messages read.
+If the chat tab is not open and the room has unread messages from other members, show that count on the chat tab with Persian digits. Opening the chat tab marks those messages read. When the signed-in user has any unread Dongi message, the bottom-nav `دنگی دنگی` item shows the same unread total. Logged-out visitors see no badge. `GET /rooms` returns `unread_count` on each group and `unreadTotal`.
 
 ```
 ‹ دنگی دنگی                         [share] ویرایش
@@ -624,7 +624,7 @@ If the chat tab is not open and the room has unread messages from other members,
   مانده‌ها
   شماره کارت
   اعضا
-  حذف اتاق (owner)
+  حذف گروه (owner)
 ```
 
 Debts, card, members, and delete room live on `خلاصه`. Expenses, receipts, and chat each occupy their own tab. Do not stack the four sections on one scrolling page.
@@ -701,7 +701,7 @@ On success close the sheet, refresh room, toast `خرج ثبت شد.`
 
 Members do not see `ثبت خرج`.
 
-Expense empty: dashed card `هنوز خرجی در این اتاق نیست.` Owner body `مبلغ را وارد کنید تا بین اعضا تقسیم شود.` Member body `وقتی سازنده خرج ثبت کند، سهم شما اینجا می‌آید.`
+Expense empty: dashed card `هنوز خرجی در این گروه نیست.` Owner body `مبلغ را وارد کنید تا بین اعضا تقسیم شود.` Member body `وقتی سازنده خرج ثبت کند، سهم شما اینجا می‌آید.`
 
 ### Receipts
 
@@ -733,13 +733,15 @@ Bubble layout:
 
 Composer: rounded pill textarea that grows from one line up to 120px, max 1000 chars, Enter sends, Shift+Enter inserts a newline. Composer text is `text-base` (16px) so focusing it does not zoom the page. Circular brand send button with Phosphor `PaperPlaneTilt`. Empty send disabled. Counter appears after 900: `{n} / ۱۰۰۰`.
 
+On a coarse-pointer phone, the open chat tab does not pinch-zoom, double-tap zoom, or zoom when the composer is focused. Leaving the chat tab restores the normal viewport. Message scrolling and typing stay available.
+
 Chat empty: centered pill `هنوز پیامی نیست. برای هماهنگی تسویه بنویسید.`
 
 If the socket drops, keep the composer, show `text-xs text-warning` `اتصال گفتگو قطع شد. پیام‌های جدید ممکن است دیر برسند.` Retry join on reconnect. Sending still uses POST.
 
 ### Owner destructive action
 
-At the bottom, owner only: `dangerButton` `حذف اتاق`. Two-step: second label `اتاق حذف شود؟`. Then `DELETE /rooms/:id`, toast `اتاق حذف شد.`, go to `/app/dong`. Members never see this.
+At the bottom, owner only: `dangerButton` `حذف گروه`. Two-step: second label `گروه حذف شود؟`. Then `DELETE /rooms/:id`, toast `گروه حذف شد.`, go to `/app/dong`. Members never see this. Delete hides the group from the owner, members, lists, invites, and the 3-group create limit. Messages, expenses, receipts, members, and files stay in the database. Admin can still read a deleted group and its log.
 
 ### Loading
 
@@ -778,14 +780,14 @@ Receipts heading: `رسیدها`
 Add receipt: `افزودن رسید`  
 Chat heading: `گفتگو`  
 Send: `ارسال`  
-Delete room: `حذف اتاق`
+Delete room: `حذف گروه`
 
 ---
 
 ## 10. `/app/dong/join/[token]`
 
 **Purpose:** Invite landing, then login or signup, then join.  
-**Auth:** landing is public. Join requires a session.
+**Auth:** landing is public. Join requires a session. The page metadata describes the invite. Title is the group name. Description says the link is a Dongi Dongi invite. If the group has an image, Open Graph and Twitter previews use `/api/backend/files/invites/{token}`. Share also sends that description with the link. A deleted or missing invite falls back to generic invite metadata and the app icon.
 
 ### Flow
 
@@ -793,7 +795,7 @@ Delete room: `حذف اتاق`
 2. `GET /invites/:token` with no login
 3. Show room name, image, owner nickname
 4. If logged out: primary `ورود و پیوستن` → `/app/login?next=/app/dong/join/{token}` and secondary `ساخت حساب و پیوستن` → `/app/signup?next=...`
-5. If logged in: primary `پیوستن به اتاق` → `POST /invites/:token/join`
+5. If logged in: primary `پیوستن به گروه` → `POST /invites/:token/join`
 6. Success: replace to `/app/dong/{roomId}`
 7. If already a member, join still succeeds (`ON CONFLICT DO NOTHING`) and opens the room
 
@@ -805,14 +807,14 @@ Keep bottom nav. Dongi item is active.
 دعوت به دنگی دنگی
 [image]
 سفر شمال
-مینا شما را به این اتاق دعوت کرده.
+مینا شما را به این گروه دعوت کرده.
 
 [ورود و پیوستن]
 [ساخت حساب و پیوستن]
 دفتر روزانه با این دعوت جابه‌جا نمی‌شود.
 ```
 
-Logged-in variant replaces the two auth buttons with `پیوستن به اتاق`.
+Logged-in variant replaces the two auth buttons with `پیوستن به گروه`.
 
 Image `w-full max-h-48 rounded-2xl object-cover`. Fallback well `h-32 rounded-2xl bg-sunken` with `UsersThree`.
 
@@ -820,7 +822,7 @@ Image `w-full max-h-48 rounded-2xl object-cover`. Fallback well `h-32 rounded-2x
 
 **Loading invite:** pulse image and title.
 
-**Invalid token / 404:** dashed card, title `دعوت معتبر نیست`, body `این لینک منقضی یا اشتباه است. از سازنده اتاق لینک تازه بگیرید.`, action `رفتن به دنگی دنگی`. If logged out, that action goes to login with `next=/app/dong`.
+**Invalid token / 404:** dashed card, title `دعوت معتبر نیست`, body `این لینک منقضی یا اشتباه است. از سازنده گروه لینک تازه بگیرید.`, action `رفتن به دنگی دنگی`. If logged out, that action goes to login with `next=/app/dong`.
 
 **Join busy:** `در حال پیوستن…`
 
@@ -837,10 +839,10 @@ Invite card uses page background, not a new panel color. Image fallback `bg-sunk
 ### Copy
 
 Title: `دعوت به دنگی دنگی`  
-Body: `{nickname} شما را به این اتاق دعوت کرده.`  
+Body: `{nickname} شما را به این گروه دعوت کرده.`  
 Login CTA: `ورود و پیوستن`  
 Signup CTA: `ساخت حساب و پیوستن`  
-Join CTA: `پیوستن به اتاق`  
+Join CTA: `پیوستن به گروه`  
 Privacy line: `دفتر روزانه با این دعوت جابه‌جا نمی‌شود.`
 
 ---
@@ -885,7 +887,7 @@ Count chips, `chipClass`, one active table at a time. Each chip shows its Persia
 | Chip | fa |
 | --- | --- |
 | users | کاربران |
-| rooms | اتاق‌ها |
+| rooms | گروه‌ها |
 | messages | پیام‌ها |
 | expenses | خرج‌ها |
 | receipts | رسیدها |
@@ -895,7 +897,7 @@ Count chips, `chipClass`, one active table at a time. Each chip shows its Persia
 
 Each table:
 
-- Search field `inputClass` with a magnifier and placeholder `نام، شماره، اتاق یا متن پیام`, filtering visible rows by nickname, phone, room name, message body, or card digits. Show the visible count beside it.
+- Search field `inputClass` with a magnifier and placeholder `نام، شماره، گروه یا متن پیام`, filtering visible rows by nickname, phone, room name, message body, or card digits. Show the visible count beside it.
 - Desktop from 768px: real `<table>` with `text-sm`, sunken header, row border `border-line`, surface `bg-surface rounded-2xl` wrap, horizontal scroll if needed. Columns stay packed to the inline start, and the table card is only as wide as its columns. Message body wraps.
 - Mobile under 768px: stacked `rounded-2xl bg-surface p-4` records. The first field is the title. Every other field has its column label.
 - Phone numbers and card numbers use `dir="ltr"` and tabular figures so RTL does not reverse the groups
@@ -907,7 +909,7 @@ Each table:
 
 **کاربران:** nickname, phone, created_at. No password hash. No ledger totals.
 
-**اتاق‌ها:** name, owner nickname, owner phone, created_at. Card number lives on the cards tab, not repeated here.
+**گروه‌ها:** name, owner nickname, owner phone, created_at. Card number lives on the cards tab, not repeated here.
 
 **پیام‌ها:** room name, nickname, body, created_at. Body wraps. Cap is the API 200 newest.
 
@@ -940,7 +942,7 @@ Admin uses the same dark tokens. Tables `bg-surface` on `bg-bg`. Header text `te
 Login title: `ورود مدیر`  
 Page title: `مدیریت دنگی دنگی`  
 Search placeholder label: `جستجو`  
-Search placeholder: `نام، شماره، اتاق یا متن پیام`  
+Search placeholder: `نام، شماره، گروه یا متن پیام`  
 Logout: `خروج مدیر`
 
 ---
@@ -963,7 +965,7 @@ Keep the existing offline banner. Dongi pages add their own network empty/error.
 
 ### Toasts
 
-Use existing toast tones. Dongi success examples: `لینک دعوت کپی شد.`, `شماره کارت کپی شد.`, `نام نمایشی ذخیره شد.`, `خرج ثبت شد.`, `اتاق حذف شد.`, `از حساب خارج شدید.`
+Use existing toast tones. Dongi success examples: `لینک دعوت کپی شد.`, `شماره کارت کپی شد.`, `نام نمایشی ذخیره شد.`, `خرج ثبت شد.`, `گروه حذف شد.`, `از حساب خارج شدید.`
 
 ### What not to change
 

@@ -40,3 +40,10 @@ export async function dongFetch(path: string, init: RequestInit = {}) {
 export function fileUrl(path: string) {
   return `/api/backend${path}`;
 }
+
+export const DONG_UNREAD_EVENT = "dakhl:dong-unread";
+
+export function notifyDongUnread() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(DONG_UNREAD_EVENT));
+}

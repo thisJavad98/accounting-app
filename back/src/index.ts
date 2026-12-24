@@ -101,6 +101,24 @@ async function roomOr404(roomId: string) {
     invite_token: string;
     card_number: string | null;
     created_at: string;
+    deleted_at: string | null;
+  }>(
+    `SELECT * FROM dong_rooms WHERE id = $1 AND deleted_at IS NULL`,
+    [roomId],
+  );
+  return result.rows[0] ?? null;
+}
+
+async function roomRecord(roomId: string) {
+  const result = await query<{
+    id: string;
+    owner_id: string;
+    name: string;
+    image_path: string | null;
+    invite_token: string;
+    card_number: string | null;
+    created_at: string;
+    deleted_at: string | null;
   }>(`SELECT * FROM dong_rooms WHERE id = $1`, [roomId]);
   return result.rows[0] ?? null;
 }
@@ -214,25 +232,36 @@ app.get("/rooms", requireUser, async (req: AuthedRequest, res) => {
   const rooms = await query(
     `SELECT r.id, r.name, r.image_path, r.owner_id, r.created_at,
             (r.owner_id = $1) AS owned,
-            (SELECT count(*) FROM dong_members m WHERE m.room_id = r.id) AS member_count
+            (SELECT count(*) FROM dong_members m WHERE m.room_id = r.id) AS member_count,
+            (SELECT count(*) FROM dong_messages msg
+              WHERE msg.room_id = r.id
+                AND msg.user_id <> $1
+                AND msg.created_at > coalesce(mem.last_read_at, mem.joined_at)
+            ) AS unread_count
      FROM dong_rooms r
      JOIN dong_members mem ON mem.room_id = r.id
-     WHERE mem.user_id = $1
+     WHERE mem.user_id = $1 AND r.deleted_at IS NULL
      ORDER BY r.updated_at DESC`,
     [req.user!.id],
   );
   const owned = await query<{ count: string }>(
-    `SELECT count(*)::text AS count FROM dong_rooms WHERE owner_id = $1`,
+    `SELECT count(*)::text AS count FROM dong_rooms WHERE owner_id = $1 AND deleted_at IS NULL`,
     [req.user!.id],
   );
-  res.json({ rooms: rooms.rows, ownedCount: Number(owned.rows[0]?.count ?? 0), ownedLimit: 3 });
+  const unreadTotal = rooms.rows.reduce((sum, room) => sum + Number(room.unread_count ?? 0), 0);
+  res.json({
+    rooms: rooms.rows,
+    ownedCount: Number(owned.rows[0]?.count ?? 0),
+    ownedLimit: 3,
+    unreadTotal,
+  });
 });
 
 app.post("/rooms", requireUser, async (req: AuthedRequest, res) => {
   const name = String(req.body?.name ?? "").trim();
   if (name.length < 2 || name.length > 40) return sendError(res, 400, "invalid_input");
   const owned = await query<{ count: string }>(
-    `SELECT count(*)::text AS count FROM dong_rooms WHERE owner_id = $1`,
+    `SELECT count(*)::text AS count FROM dong_rooms WHERE owner_id = $1 AND deleted_at IS NULL`,
     [req.user!.id],
   );
   if (Number(owned.rows[0]?.count ?? 0) >= 3) return sendError(res, 409, "room_limit");
@@ -253,7 +282,7 @@ app.get("/invites/:token", async (req, res) => {
   const found = await query(
     `SELECT r.id, r.name, r.image_path, u.nickname AS owner_nickname
      FROM dong_rooms r JOIN users u ON u.id = r.owner_id
-     WHERE r.invite_token = $1`,
+     WHERE r.invite_token = $1 AND r.deleted_at IS NULL`,
     [routeParam(req.params.token)],
   );
   if (!found.rows[0]) return sendError(res, 404, "not_found");
@@ -261,7 +290,10 @@ app.get("/invites/:token", async (req, res) => {
 });
 
 app.post("/invites/:token/join", requireUser, async (req: AuthedRequest, res) => {
-  const found = await query<{ id: string }>(`SELECT id FROM dong_rooms WHERE invite_token = $1`, [routeParam(req.params.token)]);
+  const found = await query<{ id: string }>(
+    `SELECT id FROM dong_rooms WHERE invite_token = $1 AND deleted_at IS NULL`,
+    [routeParam(req.params.token)],
+  );
   const room = found.rows[0];
   if (!room) return sendError(res, 404, "not_found");
   await query(
@@ -349,7 +381,7 @@ app.delete("/rooms/:id", requireUser, async (req: AuthedRequest, res) => {
   const room = await roomOr404(routeParam(req.params.id));
   if (!room) return sendError(res, 404, "not_found");
   if (room.owner_id !== req.user!.id) return sendError(res, 403, "forbidden");
-  await query(`DELETE FROM dong_rooms WHERE id = $1`, [room.id]);
+  await query(`UPDATE dong_rooms SET deleted_at = now(), updated_at = now() WHERE id = $1 AND deleted_at IS NULL`, [room.id]);
   res.json({ ok: true });
 });
 
@@ -478,7 +510,7 @@ app.patch("/rooms/:id/shares/:expenseId/:userId", requireUser, async (req: Authe
 
 app.get("/files/invites/:token", async (req, res) => {
   const found = await query<{ image_path: string | null }>(
-    `SELECT image_path FROM dong_rooms WHERE invite_token = $1`,
+    `SELECT image_path FROM dong_rooms WHERE invite_token = $1 AND deleted_at IS NULL`,
     [routeParam(req.params.token)],
   );
   const imagePath = found.rows[0]?.image_path;
@@ -514,10 +546,11 @@ app.get("/files/avatars/:userId", requireUserOrAdmin, async (req: AuthedRequest,
 });
 
 app.get("/files/rooms/:id", requireUserOrAdmin, async (req: AuthedRequest, res) => {
-  const room = await roomOr404(routeParam(req.params.id));
+  const admin = await adminFromRequest(req);
+  const room = admin ? await roomRecord(routeParam(req.params.id)) : await roomOr404(routeParam(req.params.id));
   if (!room?.image_path) return sendError(res, 404, "not_found");
   const member = req.user ? await membership(room.id, req.user.id) : null;
-  if (!member && !(await adminFromRequest(req))) {
+  if (!member && !admin) {
     return sendError(res, 403, "forbidden");
   }
   if (!(await sendStoredFile(res, room.image_path))) return sendError(res, 404, "not_found");
@@ -530,8 +563,11 @@ app.get("/files/receipts/:id", requireUserOrAdmin, async (req: AuthedRequest, re
   );
   const receipt = found.rows[0];
   if (!receipt) return sendError(res, 404, "not_found");
+  const admin = await adminFromRequest(req);
+  const room = admin ? await roomRecord(receipt.room_id) : await roomOr404(receipt.room_id);
+  if (!room) return sendError(res, 404, "not_found");
   const member = req.user ? await membership(receipt.room_id, req.user.id) : null;
-  if (!member && !(await adminFromRequest(req))) {
+  if (!member && !admin) {
     return sendError(res, 403, "forbidden");
   }
   if (!(await sendStoredFile(res, receipt.image_path))) return sendError(res, 404, "not_found");
@@ -563,7 +599,7 @@ app.get("/admin/overview", requireAdmin, async (_req, res) => {
   const [users, rooms, messages, expenses] = await Promise.all([
     query(`SELECT id, phone, nickname, created_at FROM users ORDER BY created_at DESC`),
     query(
-      `SELECT r.id, r.name, r.card_number, r.created_at, u.nickname AS owner_nickname, u.phone AS owner_phone
+      `SELECT r.id, r.name, r.card_number, r.created_at, r.deleted_at, u.nickname AS owner_nickname, u.phone AS owner_phone
        FROM dong_rooms r JOIN users u ON u.id = r.owner_id ORDER BY r.created_at DESC`,
     ),
     query(

@@ -2,7 +2,11 @@
 
 import { CalendarDots, GearSix, Plus, UsersThree, Vault, type Icon } from "@phosphor-icons/react";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { DONG_UNREAD_EVENT, dongFetch } from "@/lib/dong-api";
+import { formatNumber } from "@/lib/format";
 import { AppLink } from "./app-link";
+import { useAuth } from "./auth-provider";
 import { PoweredByCredit } from "./powered-by-footer";
 import { useStore } from "./store";
 
@@ -43,8 +47,39 @@ function isNavActive(pathname: string, href: NavHref): boolean {
 }
 
 export function BottomNav() {
-  const { t, openSheet } = useStore();
+  const { t, settings, openSheet } = useStore();
+  const { user } = useAuth();
   const pathname = usePathname();
+  const [unread, setUnread] = useState(0);
+  const locale = settings.locale;
+  const shownUnread = user ? unread : 0;
+
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    const load = () => {
+      void dongFetch("/rooms")
+        .then((data) => {
+          if (alive) setUnread(Number(data.unreadTotal ?? 0));
+        })
+        .catch(() => {
+          if (alive) setUnread(0);
+        });
+    };
+    load();
+    const timer = window.setInterval(load, 8000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    window.addEventListener(DONG_UNREAD_EVENT, load);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+      window.removeEventListener(DONG_UNREAD_EVENT, load);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [user, pathname]);
 
   const items: { href: NavHref; label: string; icon: Icon }[] = [
     { href: "/app", label: t.nav.day, icon: CalendarDots },
@@ -55,17 +90,27 @@ export function BottomNav() {
 
   function renderItem({ href, label, icon: Glyph }: { href: NavHref; label: string; icon: Icon }) {
     const active = isNavActive(pathname, href);
+    const showUnread = href === "/app/dong" && shownUnread > 0;
+    const unreadLabel = formatNumber(shownUnread, locale, 0);
     return (
       <li key={href} className="min-w-0">
         <AppLink
           href={href}
           data-tour-target={tourTargets[href]}
           aria-current={active ? "page" : undefined}
+          aria-label={showUnread ? `${label}، ${t.dong.unreadAria(unreadLabel)}` : undefined}
           className={`flex h-16 min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[10px] font-medium leading-none whitespace-nowrap transition-colors min-[360px]:text-[11px] min-[400px]:text-xs ${
             active ? "text-brand-ink" : "text-muted"
           }`}
         >
-          <Glyph size={24} weight={active ? "fill" : "regular"} aria-hidden />
+          <span className="relative">
+            <Glyph size={24} weight={active ? "fill" : "regular"} aria-hidden />
+            {showUnread && (
+              <span className="absolute -top-1.5 -end-2 inline-flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold leading-4 text-white">
+                {shownUnread > 99 ? `${formatNumber(99, locale, 0)}+` : unreadLabel}
+              </span>
+            )}
+          </span>
           {label}
         </AppLink>
       </li>

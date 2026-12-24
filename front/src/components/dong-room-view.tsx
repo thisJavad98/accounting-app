@@ -4,12 +4,13 @@ import { Camera, CaretLeft, Copy, ShareNetwork, UsersThree } from "@phosphor-ico
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatDateTime } from "@/lib/dates";
-import { dongFetch, DongApiError, fileUrl } from "@/lib/dong-api";
+import { dongFetch, DongApiError, fileUrl, notifyDongUnread } from "@/lib/dong-api";
 import { detectCardBank } from "@/lib/card-bank";
 import { digitsOnly, displayAmountToRial, formatCardDisplay, formatCardInput, rialToDisplayInput } from "@/lib/dong-money";
 import { formatMoneyInput, formatNumber } from "@/lib/format";
 import { useLivePrices } from "@/lib/use-live-prices";
 import { AppLink } from "./app-link";
+import { ChatZoomLock } from "./chat-zoom-lock";
 import { DongChat } from "./dong-chat";
 import { DongGate } from "./dong-gate";
 import { DongMoney } from "./dong-money";
@@ -124,7 +125,9 @@ function DongRoomBody() {
       const chatData = await dongFetch(`/rooms/${roomId}/messages`);
       setMessages(chatData.messages);
       setUnread(tabRef.current === "chat" ? 0 : Number(chatData.unreadCount ?? 0));
-      if (tabRef.current === "chat") void dongFetch(`/rooms/${roomId}/read`, { method: "POST" }).catch(() => undefined);
+      if (tabRef.current === "chat") {
+        void dongFetch(`/rooms/${roomId}/read`, { method: "POST" }).then(() => notifyDongUnread()).catch(() => undefined);
+      }
       setStatus("ready");
       setError("");
       setChatDropped(false);
@@ -149,7 +152,9 @@ function DongRoomBody() {
         if (!alive) return;
         setMessages(chatData.messages);
         setUnread(tabRef.current === "chat" ? 0 : Number(chatData.unreadCount ?? 0));
-        if (tabRef.current === "chat") void dongFetch(`/rooms/${roomId}/read`, { method: "POST" }).catch(() => undefined);
+        if (tabRef.current === "chat") {
+          void dongFetch(`/rooms/${roomId}/read`, { method: "POST" }).then(() => notifyDongUnread()).catch(() => undefined);
+        }
         setStatus("ready");
         setError("");
         setChatDropped(false);
@@ -176,7 +181,7 @@ function DongRoomBody() {
           setChatDropped(false);
           if (tabRef.current === "chat") {
             setUnread(0);
-            void dongFetch(`/rooms/${roomId}/read`, { method: "POST" }).catch(() => undefined);
+            void dongFetch(`/rooms/${roomId}/read`, { method: "POST" }).then(() => notifyDongUnread()).catch(() => undefined);
           } else {
             setUnread(Number(chatData.unreadCount ?? 0));
           }
@@ -189,7 +194,7 @@ function DongRoomBody() {
   useEffect(() => {
     tabRef.current = tab;
     if (tab !== "chat" || status !== "ready") return;
-    void dongFetch(`/rooms/${roomId}/read`, { method: "POST" }).catch(() => undefined);
+    void dongFetch(`/rooms/${roomId}/read`, { method: "POST" }).then(() => notifyDongUnread()).catch(() => undefined);
   }, [roomId, status, tab]);
 
   const totalRial = useMemo(
@@ -222,7 +227,7 @@ function DongRoomBody() {
     router.replace(`${pathname}${suffix}`, { scroll: false });
     if (next === "chat") {
       setUnread(0);
-      void dongFetch(`/rooms/${roomId}/read`, { method: "POST" }).catch(() => undefined);
+      void dongFetch(`/rooms/${roomId}/read`, { method: "POST" }).then(() => notifyDongUnread()).catch(() => undefined);
     }
   }
 
@@ -350,6 +355,7 @@ function DongRoomBody() {
     }
     try {
       await dongFetch(`/rooms/${roomId}`, { method: "DELETE" });
+      notifyDongUnread();
       notify(t.dong.roomDeleted);
       router.replace("/app/dong");
     } catch {
@@ -404,6 +410,7 @@ function DongRoomBody() {
 
   return (
     <div className={chatTab ? "flex h-[100dvh] min-h-0 flex-col overflow-hidden pb-[calc(6.75rem+env(safe-area-inset-bottom))] -mb-48" : "flex flex-col gap-5 px-5 pt-[max(env(safe-area-inset-top),1.5rem)] pb-6"}>
+      {chatTab && <ChatZoomLock />}
       <div className={chatTab ? "shrink-0 px-5 pt-[max(env(safe-area-inset-top),1.5rem)]" : "flex flex-col gap-5"}>
         <div className="flex items-center justify-between gap-2">
           <AppLink href="/app/dong" className="inline-flex min-h-8 w-fit shrink-0 items-center gap-1 text-sm font-semibold text-muted">
@@ -763,7 +770,11 @@ function DongRoomBody() {
                 className="flex min-h-13 items-center gap-3 rounded-2xl bg-sunken px-4 text-start text-sm font-semibold text-ink"
                 onClick={() => {
                   setShareOpen(false);
-                  void navigator.share({ url: inviteUrl, title: data.room.name }).catch(() => undefined);
+                  void navigator.share({
+                    url: inviteUrl,
+                    title: data.room.name,
+                    text: t.dong.shareInviteText(data.room.name),
+                  }).catch(() => undefined);
                 }}
               >
                 <ShareNetwork size={20} aria-hidden />

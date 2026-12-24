@@ -15,6 +15,37 @@ export type ReleaseNote = {
 /** Newest production release first. Add a new entry whenever production ships user-facing changes. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: "2026-12-24-dongi-groups",
+    date: { fa: "۳ دی ۱۴۰۵", en: "24 December 2026" },
+    title: { fa: "دنگی دنگی گروه شد و گفتگو زوم نمی‌شود", en: "Dongi Dongi uses groups, and chat no longer zooms" },
+    items: [
+      {
+        fa: "دنگی دنگی در صفحهٔ معرفی دخل آمده است.",
+        en: "Dongi Dongi is introduced on the Dakhl landing page.",
+      },
+      {
+        fa: "اگر پیام خوانده‌نشده داشته باشید، نشان آن روی دنگی دنگی در نوار پایین دیده می‌شود.",
+        en: "Unread Dongi messages show a badge on Dongi Dongi in the bottom bar.",
+      },
+      {
+        fa: "می‌توانید گروه را حذف کنید. گروه از فهرست شما کنار می‌رود.",
+        en: "You can delete a group. It leaves your list.",
+      },
+      {
+        fa: "به‌جای اتاق، نام این بخش گروه است.",
+        en: "These spaces are now called groups.",
+      },
+      {
+        fa: "لینک دعوت توضیح دارد و اگر گروه تصویر داشته باشد، همان تصویر در پیش‌نمایش لینک دیده می‌شود.",
+        en: "An invite link includes a description, and the group image appears in the preview when the group has one.",
+      },
+      {
+        fa: "در گفتگو، صفحه روی موبایل زوم نمی‌شود.",
+        en: "On a phone, the chat page no longer zooms.",
+      },
+    ],
+  },
+  {
     id: "2026-12-24-input-zoom",
     date: { fa: "۳ دی ۱۴۰۵", en: "24 December 2026" },
     title: { fa: "انتخاب ورودی صفحه را بزرگ نمی‌کند", en: "Focusing a field no longer zooms the page" },
@@ -31,12 +62,12 @@ export const RELEASES: ReleaseNote[] = [
     title: { fa: "دنگی دنگی برای خرج مشترک", en: "Dongi Dongi for shared expenses" },
     items: [
       {
-        fa: "دنگی دنگی در نوار پایین اضافه شده. با شماره موبایل وارد شوید، اتاق بسازید و با لینک دعوت دوستانتان را اضافه کنید.",
-        en: "Dongi Dongi is on the bottom bar. Sign in with a mobile number, create a room, and invite friends with a link.",
+        fa: "دنگی دنگی در نوار پایین اضافه شده. با شماره موبایل وارد شوید، گروه بسازید و با لینک دعوت دوستانتان را اضافه کنید.",
+        en: "Dongi Dongi is on the bottom bar. Sign in with a mobile number, create a group, and invite friends with a link.",
       },
       {
-        fa: "خرج، رسید و گفتگو داخل هر اتاق ثبت می‌شود. مانده‌ها نشان می‌دهد چه کسی هنوز تسویه نکرده است.",
-        en: "Each room keeps expenses, receipts, and chat. Balances show who has not settled yet.",
+        fa: "خرج، رسید و گفتگو داخل هر گروه ثبت می‌شود. مانده‌ها نشان می‌دهد چه کسی هنوز تسویه نکرده است.",
+        en: "Each group keeps expenses, receipts, and chat. Balances show who has not settled yet.",
       },
       {
         fa: "دفتر روزانه و پس‌انداز همچنان روی همین دستگاه می‌ماند و برای دنگی دنگی فرستاده نمی‌شود.",

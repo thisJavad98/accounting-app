@@ -8,6 +8,7 @@ import { Bento } from "./bento";
 import { Hero } from "./hero";
 import { LandingNav } from "./nav";
 import { InstallSection } from "./install";
+import { DongShowcase } from "./dong-showcase";
 import { NewFeatures } from "./new-features";
 import {
   BankMarquee,
@@ -35,6 +36,7 @@ export function Landing() {
       <main>
         <Hero copy={copy} locale={locale} />
         <NewFeatures copy={copy} locale={locale} />
+        <DongShowcase copy={copy} />
         <SmsStory copy={copy} />
         <SavingsShowcase copy={copy} locale={locale} />
         <PortfolioShowcase copy={copy} locale={locale} />

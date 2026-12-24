@@ -177,6 +177,17 @@ select,
   html {
     touch-action: pan-x pan-y;
   }
+
+  html[data-chat-zoom-lock="1"],
+  html[data-chat-zoom-lock="1"] body {
+    touch-action: pan-y;
+    overscroll-behavior: none;
+  }
+
+  html[data-chat-zoom-lock="1"] .dong-chat-wall,
+  html[data-chat-zoom-lock="1"] .dong-chat-wall * {
+    touch-action: pan-y;
+  }
 }
 
 /* Mobile: block long-press text selection / callout; keep form fields editable. */

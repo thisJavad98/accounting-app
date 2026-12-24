@@ -15,7 +15,7 @@ import { chipClass, inputClass, primaryButton, secondaryButton } from "@/compone
 
 type Overview = {
   users: { id: string; phone: string; nickname: string; created_at: string }[];
-  rooms: { id: string; name: string; card_number: string | null; owner_nickname: string; owner_phone: string; created_at: string }[];
+  rooms: { id: string; name: string; card_number: string | null; owner_nickname: string; owner_phone: string; created_at: string; deleted_at: string | null }[];
   messages: { id: string; body: string; room_name: string; nickname: string; created_at: string }[];
   expenses: { id: string; title: string; amount_rial: string; room_name: string; created_at: string }[];
   receipts: { id: string; room_name: string; created_at: string }[];
@@ -220,7 +220,7 @@ function AdminInner() {
                 empty={copy.empty}
                 headers={[copy.rooms, copy.owner, copy.phone, copy.created]}
                 rows={filtered.rooms.map((room) => [
-                  room.name,
+                  room.deleted_at ? `${room.name} · ${copy.deleted}` : room.name,
                   room.owner_nickname,
                   <Ltr key="phone">{formatPhoneDisplay(room.owner_phone, locale)}</Ltr>,
                   formatDateTime(Date.parse(room.created_at), locale),

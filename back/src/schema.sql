@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS dong_rooms (
   invite_token text NOT NULL UNIQUE,
   card_number text,
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  deleted_at timestamptz
 );
 
 CREATE TABLE IF NOT EXISTS dong_members (
