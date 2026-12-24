@@ -98,7 +98,7 @@ export function NewFeatures({ copy, locale }: { copy: LandingCopy; locale: Local
                     type="button"
                     aria-pressed={unit === value}
                     onClick={() => setUnit(value)}
-                    className="min-h-11 rounded-full px-2 text-sm font-bold text-muted transition-colors hover:bg-sunken hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink aria-pressed:bg-brand aria-pressed:text-on-brand aria-pressed:hover:bg-brand"
+                    className="min-h-11 rounded-full px-2 text-sm font-bold text-muted transition-colors hover:bg-sunken hover:text-ink aria-pressed:bg-brand aria-pressed:text-on-brand aria-pressed:hover:bg-brand"
                   >
                     {currencies[value].label}
                   </button>
@@ -138,7 +138,7 @@ export function NewFeatures({ copy, locale }: { copy: LandingCopy; locale: Local
 
             <Link
               href="/app/settings"
-              className="mt-auto inline-flex min-h-11 items-center gap-2 self-start rounded-full border border-line px-4 text-sm font-bold text-brand-ink transition-colors hover:border-brand hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              className="mt-auto inline-flex min-h-11 items-center gap-2 self-start rounded-full border border-line px-4 text-sm font-bold text-brand-ink transition-colors hover:border-brand hover:bg-brand-soft"
             >
               {updates.action}
               <ArrowUpRight size={16} weight="bold" className="rtl:-scale-x-100" aria-hidden />

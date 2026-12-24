@@ -71,7 +71,7 @@ function SettingsAccountCard() {
     return (
       <AppLink
         href="/app/login?next=/app/dong"
-        className="flex min-h-14 items-center gap-3 rounded-2xl bg-sunken p-3 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        className="flex min-h-14 items-center gap-3 rounded-2xl bg-sunken p-3 text-start"
       >
         <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
           <SignIn size={22} weight="duotone" aria-hidden />
@@ -88,7 +88,7 @@ function SettingsAccountCard() {
     <AppLink
       href="/app/profile"
       aria-label={t.auth.accountAria(user.nickname)}
-      className="flex min-h-14 items-center gap-3 rounded-2xl bg-sunken p-3 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      className="flex min-h-14 items-center gap-3 rounded-2xl bg-sunken p-3 text-start"
     >
       <UserAvatar userId={user.id} hasAvatar={Boolean(user.hasAvatar)} size={40} />
       <span className="flex min-w-0 flex-1 flex-col">
@@ -250,7 +250,7 @@ export function SettingsView() {
       <div className="flex flex-col gap-2">
         <AppLink
           href="/app/reports"
-          className="flex min-h-14 items-center gap-3 rounded-2xl bg-sunken p-3 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          className="flex min-h-14 items-center gap-3 rounded-2xl bg-sunken p-3 text-start"
         >
           <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
             <PiggyBank size={22} weight="duotone" aria-hidden />
@@ -263,7 +263,7 @@ export function SettingsView() {
         </AppLink>
         <AppLink
           href="/app/categories"
-          className="flex min-h-14 items-center gap-3 rounded-2xl bg-sunken p-3 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          className="flex min-h-14 items-center gap-3 rounded-2xl bg-sunken p-3 text-start"
         >
           <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
             <SquaresFour size={22} weight="duotone" aria-hidden />
@@ -282,7 +282,7 @@ export function SettingsView() {
           event.currentTarget.focus();
           openSheet({ type: "onboarding" });
         }}
-        className="flex min-h-14 items-center gap-3 rounded-2xl bg-sunken p-3 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        className="flex min-h-14 items-center gap-3 rounded-2xl bg-sunken p-3 text-start"
       >
         <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
           <BookOpen size={22} weight="duotone" aria-hidden />

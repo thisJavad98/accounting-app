@@ -75,6 +75,7 @@ export function DongJoinView() {
       <h1 className="text-2xl font-black tracking-tight">{t.dong.joinTitle}</h1>
       {invite.image_path ? (
         <DeferredImage
+          skeleton
           src={fileUrl(`/files/invites/${params.token}`)}
           className="min-h-32 max-h-48 w-full rounded-2xl bg-sunken text-brand-ink"
           imgClassName="max-h-48 w-full object-cover"

@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS dong_members (
   role text NOT NULL CHECK (role IN ('owner', 'member')),
   joined_at timestamptz NOT NULL DEFAULT now(),
   last_read_at timestamptz,
+  payment_cards jsonb CHECK (jsonb_array_length(payment_cards) <= 2),
   PRIMARY KEY (room_id, user_id)
 );
 

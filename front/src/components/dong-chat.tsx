@@ -263,7 +263,7 @@ export function DongChat({
         {draft.length > 900 && (
           <p className="px-3 pb-1 text-[11px] text-muted">{copy.charCount(formatNumber(draft.length, locale, 0))}</p>
         )}
-        <div className="rounded-[22px] border border-line bg-surface focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15">
+        <div className="rounded-[22px] border border-line bg-surface has-[textarea:focus]:border-brand has-[textarea:focus]:ring-4 has-[textarea:focus]:ring-brand/15">
           {reply && (
             <div className="flex items-start gap-2 border-b border-line/70 px-3 py-2">
               <span className="mt-0.5 w-0.5 self-stretch rounded-full bg-brand" aria-hidden />

@@ -382,10 +382,15 @@ app.get("/rooms/:id", requireUser, async (req: AuthedRequest, res) => {
   if (!room) return sendError(res, 404, "not_found");
   if (!(await membership(room.id, req.user!.id))) return sendError(res, 403, "forbidden");
   const members = await query(
-    `SELECT u.id, u.nickname, u.phone, m.role, (u.avatar_path IS NOT NULL) AS has_avatar
+    `SELECT u.id, u.nickname, u.phone, m.role, (u.avatar_path IS NOT NULL) AS has_avatar,
+            coalesce(m.payment_cards,
+              CASE WHEN m.role = 'owner' AND $2::text IS NOT NULL
+                   THEN jsonb_build_array(jsonb_build_object('number', $2::text, 'firstName', '', 'lastName', ''))
+                   ELSE '[]'::jsonb END
+            ) AS cards
      FROM dong_members m JOIN users u ON u.id = m.user_id
      WHERE m.room_id = $1 ORDER BY m.joined_at`,
-    [room.id],
+    [room.id, room.card_number],
   );
   const expenses = await query(
     `SELECT e.id, e.title, e.amount_rial, e.created_at,
@@ -415,6 +420,7 @@ app.get("/rooms/:id", requireUser, async (req: AuthedRequest, res) => {
   );
   const isOwner = room.owner_id === req.user!.id;
   const { invite_token: inviteToken, ...publicRoom } = room;
+  res.set("Cache-Control", "private, no-store");
   res.json({
     room: {
       ...publicRoom,
@@ -426,6 +432,47 @@ app.get("/rooms/:id", requireUser, async (req: AuthedRequest, res) => {
     receipts: receipts.rows,
     debts: debts.rows,
   });
+});
+
+app.patch("/rooms/:id/cards", requireUser, async (req: AuthedRequest, res) => {
+  const roomId = routeParam(req.params.id);
+  const userId = req.user!.id;
+  if (!isUuid(roomId) || !(await roomOr404(roomId))) return sendError(res, 404, "not_found");
+  if (!(await membership(roomId, userId))) return sendError(res, 403, "forbidden");
+
+  const input: unknown = req.body?.cards;
+  if (!Array.isArray(input) || input.length > 2) return sendError(res, 400, "invalid_card");
+  const cards: { number: string; firstName: string; lastName: string }[] = [];
+  for (const card of input) {
+    if (typeof card?.number !== "string" || typeof card.firstName !== "string" || typeof card.lastName !== "string") {
+      return sendError(res, 400, "invalid_card");
+    }
+    const number = normalizeCardNumber(card.number);
+    const firstName = card.firstName.trim();
+    const lastName = card.lastName.trim();
+    if (!number || !firstName || !lastName || firstName.length > 60 || lastName.length > 60) {
+      return sendError(res, 400, "invalid_card");
+    }
+    if (cards.some((saved) => saved.number === number)) return sendError(res, 400, "duplicate_card");
+    cards.push({ number, firstName, lastName });
+  }
+
+  const updated = await query(
+    `WITH saved AS (
+       UPDATE dong_members m SET payment_cards = $1
+       FROM dong_rooms r
+       WHERE m.room_id = r.id AND r.id = $2 AND m.user_id = $3 AND r.deleted_at IS NULL
+       RETURNING m.room_id
+     ), cleared_legacy AS (
+       UPDATE dong_rooms r SET card_number = NULL
+       FROM saved
+       WHERE r.id = saved.room_id AND r.owner_id = $3 AND r.card_number IS NOT NULL
+     )
+     SELECT room_id FROM saved`,
+    [JSON.stringify(cards), roomId, userId],
+  );
+  if (!updated.rowCount) return sendError(res, 404, "not_found");
+  res.sendStatus(204);
 });
 
 app.patch("/rooms/:id", requireUser, async (req: AuthedRequest, res) => {

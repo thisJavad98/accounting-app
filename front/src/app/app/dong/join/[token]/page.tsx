@@ -30,10 +30,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { token } = await params;
   const invite = await loadInvite(token);
-  const title = invite ? `${invite.name} · دنگی دنگی` : "دعوت دنگی دنگی";
+  const title = invite ? `${invite.name} · دَنگی دُنگی` : "دعوت دَنگی دُنگی";
   const description = invite
-    ? `این لینک دعوت دنگی دنگی است. ${invite.owner_nickname} شما را به گروه «${invite.name}» دعوت کرده.`
-    : "این لینک دعوت دنگی دنگی است. با آن می‌توانید به گروه بپیوندید.";
+    ? `این لینک دعوت دَنگی دُنگی است. ${invite.owner_nickname} شما را به گروه «${invite.name}» دعوت کرده.`
+    : "این لینک دعوت دَنگی دُنگی است. با آن می‌توانید به گروه بپیوندید.";
   const image = invite?.image_path
     ? `${SITE_URL}/api/backend/files/invites/${encodeURIComponent(token)}`
     : `${SITE_URL}/brand/icon-512.png`;

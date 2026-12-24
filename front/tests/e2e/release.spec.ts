@@ -7,7 +7,7 @@ test("release notes open after onboarding and the update button is available", a
 
   const notes = page.getByRole("dialog", { name: "دخل به‌روز شد" });
   await expect(notes).toBeVisible();
-  await expect(notes.getByText("در گفتگو، صفحه روی موبایل زوم نمی‌شود.", { exact: true })).toBeVisible();
+  await expect(notes.getByText("هر عضو گروه می‌تواند تا دو کارت با نام و نام خانوادگی صاحب کارت برای تسویه ثبت کند.", { exact: true })).toBeVisible();
   await expect(notes.getByRole("button", { name: "به‌روزرسانی برنامه" })).toBeVisible();
   await notes.getByRole("button", { name: "متوجه شدم", exact: true }).click();
   await expect(notes).toBeHidden();

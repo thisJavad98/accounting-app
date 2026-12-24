@@ -28,13 +28,14 @@ function isRoomTab(value: string | null): value is RoomTab {
   return ROOM_TABS.includes(value as RoomTab);
 }
 
-type Member = { id: string; nickname: string; role: string; has_avatar?: boolean };
+type PaymentCard = { number: string; firstName: string; lastName: string };
+type Member = { id: string; nickname: string; role: string; has_avatar?: boolean; cards: PaymentCard[] };
 type Share = { userId: string; amountRial: string | number; paid: boolean; nickname: string };
 type Expense = { id: string; title: string; amount_rial: string | number; created_at: string; shares: Share[] };
 type Debt = { user_id: string; nickname: string; unpaid_rial: string | number; settled: boolean };
 type Message = DongChatMessage;
 type RoomDetail = {
-  room: { id: string; name: string; card_number: string | null; invitePath: string | null; isOwner: boolean; image_path: string | null };
+  room: { id: string; name: string; invitePath: string | null; isOwner: boolean; image_path: string | null };
   members: Member[];
   expenses: Expense[];
   receipts: { id: string }[];
@@ -43,6 +44,7 @@ type RoomDetail = {
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const EMPTY_CARD: PaymentCard = { number: "", firstName: "", lastName: "" };
 
 export function DongRoomView() {
   return (
@@ -103,7 +105,6 @@ function DongRoomBody() {
   const [error, setError] = useState("");
   const [status, setStatus] = useState<"loading" | "ready" | "missing" | "forbidden">("loading");
   const [expenseOpen, setExpenseOpen] = useState(false);
-  const [cardOpen, setCardOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -113,8 +114,9 @@ function DongRoomBody() {
   const [expenseError, setExpenseError] = useState("");
   const [expenseBusy, setExpenseBusy] = useState(false);
   const [shareBusy, setShareBusy] = useState<string | null>(null);
-  const [card, setCard] = useState("");
+  const [cardDraft, setCardDraft] = useState<PaymentCard[] | null>(null);
   const [cardError, setCardError] = useState("");
+  const [cardBusy, setCardBusy] = useState(false);
   const [chatDropped, setChatDropped] = useState(false);
   const [chatBusy, setChatBusy] = useState(false);
   const chatBusyRef = useRef(false);
@@ -126,7 +128,6 @@ function DongRoomBody() {
     try {
       const detail = await dongFetch(`/rooms/${roomId}`);
       setData(detail);
-      setCard(formatCardInput(detail.room.card_number ?? "", locale));
       const chatData = await dongFetch(`/rooms/${roomId}/messages`);
       setMessages(chatData.messages);
       setUnread(tabRef.current === "chat" ? 0 : Number(chatData.unreadCount ?? 0));
@@ -144,7 +145,7 @@ function DongRoomBody() {
         setStatus("ready");
       }
     }
-  }, [locale, roomId, t.dong.loadError]);
+  }, [roomId, t.dong.loadError]);
 
   useEffect(() => {
     let alive = true;
@@ -152,7 +153,6 @@ function DongRoomBody() {
       .then(async (detail) => {
         if (!alive) return;
         setData(detail);
-        setCard(formatCardInput(detail.room.card_number ?? "", locale));
         const chatData = await dongFetch(`/rooms/${roomId}/messages`);
         if (!alive) return;
         setMessages(chatData.messages);
@@ -176,7 +176,7 @@ function DongRoomBody() {
     return () => {
       alive = false;
     };
-  }, [locale, roomId, t.dong.loadError]);
+  }, [roomId, t.dong.loadError]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -296,22 +296,43 @@ function DongRoomBody() {
     }
   }
 
-  async function saveCard(next: string) {
-    const digits = digitsOnly(next);
-    if (digits && digits.length !== 16) {
+  function updateCard(index: number, card: PaymentCard) {
+    setCardDraft((draft) => draft?.map((value, slot) => slot === index ? card : value) ?? null);
+    setCardError("");
+  }
+
+  async function saveCards() {
+    if (!cardDraft || cardBusy) return;
+    const cards = cardDraft.map(({ number, firstName, lastName }) => ({
+      number: digitsOnly(number),
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+    })).filter(({ number, firstName, lastName }) => number || firstName || lastName);
+    if (cards.some(({ number }) => number.length !== 16)) {
       setCardError(t.dong.cardError);
       return;
     }
+    if (cards.some(({ firstName, lastName }) => !firstName || !lastName)) {
+      setCardError(t.dong.cardNameError);
+      return;
+    }
+    if (new Set(cards.map(({ number }) => number)).size !== cards.length) {
+      setCardError(t.dong.duplicateCard);
+      return;
+    }
+    setCardBusy(true);
+    setCardError("");
     try {
-      await dongFetch(`/rooms/${roomId}`, {
+      await dongFetch(`/rooms/${roomId}/cards`, {
         method: "PATCH",
-        body: JSON.stringify({ cardNumber: digits, name: data?.room.name }),
+        body: JSON.stringify({ cards }),
       });
-      setCardOpen(false);
-      setCardError("");
       await load();
+      setCardDraft(null);
     } catch {
       setCardError(t.dong.saveError);
+    } finally {
+      setCardBusy(false);
     }
   }
 
@@ -424,6 +445,10 @@ function DongRoomBody() {
   const myUnpaid = Number(data.debts.find((item) => item.user_id === user?.id)?.unpaid_rial ?? 0);
   const openDebt = data.debts.reduce((sum, item) => sum + Number(item.unpaid_rial || 0), 0);
   const debtorCount = data.members.filter((member) => Number(data.debts.find((item) => item.user_id === member.id)?.unpaid_rial ?? 0) > 0).length;
+  const myCards = data.members.find((member) => member.id === user?.id)?.cards ?? [];
+  const paymentCards = data.members.flatMap((member) =>
+    (member.cards ?? []).map((card) => ({ member, card })),
+  );
 
   return (
     <div className={chatTab ? "flex h-[100dvh] min-h-0 flex-col overflow-hidden pb-[calc(6.75rem+env(safe-area-inset-bottom))] -mb-48" : "flex flex-col gap-5 px-5 pt-[max(env(safe-area-inset-top),1.5rem)] pb-6"}>
@@ -456,6 +481,7 @@ function DongRoomBody() {
           <span className={`grid shrink-0 place-items-center overflow-hidden rounded-2xl bg-brand-soft text-brand-ink ${chatTab ? "size-11" : "size-[72px]"}`}>
             {data.room.image_path ? (
               <DeferredImage
+                skeleton
                 src={fileUrl(`/files/rooms/${roomId}`)}
                 className={chatTab ? "size-11" : "size-[72px]"}
                 imgClassName={`${chatTab ? "size-11" : "size-[72px]"} object-cover`}
@@ -556,25 +582,33 @@ function DongRoomBody() {
             </>
           )}
 
-          <div className="flex flex-col gap-3">
-            <h2 className="font-bold">{t.dong.card}</h2>
-            {data.room.card_number ? (
-              <div className="flex items-center justify-between gap-3 rounded-2xl bg-sunken p-3">
-                <CardBankLine card={data.room.card_number} locale={locale} unknown={t.dong.bankUnknown} />
-                <button type="button" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-ink" onClick={() => void copyText(data.room.card_number ?? "", t.dong.cardCopied)}>
-                  <Copy size={16} aria-hidden />
-                  {t.dong.copyCard}
-                </button>
-              </div>
-            ) : data.room.isOwner ? (
-              <button type="button" className={secondaryButton} onClick={() => setCardOpen(true)}>{t.dong.saveCard}</button>
-            ) : (
-              <p className="text-sm text-muted">{t.dong.cardMissing}</p>
+          <section className="flex flex-col gap-3">
+            <h2 className="font-bold">{t.dong.paymentCards}</h2>
+            {paymentCards.length > 0 && (
+              <ul className="flex flex-col gap-2">
+                {paymentCards.map(({ member, card }) => (
+                  <li key={`${member.id}-${card.number}`} className="rounded-2xl bg-sunken p-3">
+                    <p className="mb-2 break-words text-sm text-muted" dir="auto">
+                      {[member.nickname, [card.firstName, card.lastName].filter(Boolean).join(" ")].filter(Boolean).join(" · ")}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <CardBankLine card={card.number} locale={locale} unknown={t.dong.bankUnknown} />
+                      <button type="button" className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand-ink" onClick={() => void copyText(card.number, t.dong.cardCopied)}>
+                        <Copy size={16} aria-hidden />
+                        {t.dong.copyCard}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
-            {data.room.isOwner && data.room.card_number && (
-              <button type="button" className={ghostButton} onClick={() => setCardOpen(true)}>{t.dong.card}</button>
-            )}
-          </div>
+            <button type="button" className={secondaryButton} onClick={() => {
+              setCardError("");
+              setCardDraft([myCards[0] ?? EMPTY_CARD, myCards[1] ?? EMPTY_CARD]);
+            }}>
+              {myCards.length ? t.dong.editCards : t.dong.addCards}
+            </button>
+          </section>
 
           <div className="flex flex-col gap-2">
             <h2 className="font-bold">{t.dong.membersHeading}</h2>
@@ -832,25 +866,46 @@ function DongRoomBody() {
         </Sheet>
       )}
 
-      {cardOpen && (
-        <Sheet title={t.dong.card} description={t.dong.cardHint} onClose={() => setCardOpen(false)}>
-          <div className="flex flex-col gap-4">
-            <input
-              className={inputClass}
-              dir="ltr"
-              inputMode="numeric"
-              value={card}
-              onChange={(e) => setCard(formatCardInput(e.target.value, locale))}
-            />
-            {digitsOnly(card).length >= 6 && (
-              <CardBankLine card={card} locale={locale} unknown={t.dong.bankUnknown} compact />
-            )}
-            {cardError && <p className="text-sm text-danger">{cardError}</p>}
-            <button type="button" className={primaryButton} onClick={() => void saveCard(card)}>{t.dong.saveCard}</button>
-            {data.room.card_number && (
-              <button type="button" className={ghostButton} onClick={() => void saveCard("")}>{t.dong.removeCard}</button>
-            )}
-          </div>
+      {cardDraft && (
+        <Sheet title={t.dong.editCards} description={t.dong.cardHint} onClose={() => {
+          if (!cardBusy) setCardDraft(null);
+        }}>
+          <form className="flex flex-col gap-4" onSubmit={(event) => {
+            event.preventDefault();
+            void saveCards();
+          }}>
+            {cardDraft.map((card, index) => (
+              <fieldset key={index} disabled={cardBusy} className="space-y-3 rounded-2xl border border-line p-3">
+                <legend className="px-1 text-sm font-bold">{t.dong.cardSlot(formatNumber(index + 1, locale, 0))}</legend>
+                <label className="block space-y-1 text-sm font-medium">
+                  <span>{t.dong.card}</span>
+                  <input className={inputClass} dir="ltr" inputMode="numeric" autoComplete="off"
+                    value={formatCardInput(card.number, locale)}
+                    onChange={(event) => updateCard(index, { ...card, number: digitsOnly(event.target.value).slice(0, 16) })} />
+                </label>
+                {card.number.length >= 6 && (
+                  <CardBankLine card={card.number} locale={locale} unknown={t.dong.bankUnknown} compact />
+                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="min-w-0 space-y-1 text-sm font-medium">
+                    <span>{t.dong.cardFirstName}</span>
+                    <input className={inputClass} dir="auto" maxLength={60}
+                      value={card.firstName} onChange={(event) => updateCard(index, { ...card, firstName: event.target.value })} />
+                  </label>
+                  <label className="min-w-0 space-y-1 text-sm font-medium">
+                    <span>{t.dong.cardLastName}</span>
+                    <input className={inputClass} dir="auto" maxLength={60}
+                      value={card.lastName} onChange={(event) => updateCard(index, { ...card, lastName: event.target.value })} />
+                  </label>
+                </div>
+                {(card.number || card.firstName || card.lastName) && (
+                  <button type="button" className={ghostButton} onClick={() => updateCard(index, EMPTY_CARD)}>{t.dong.removeCard}</button>
+                )}
+              </fieldset>
+            ))}
+            {cardError && <p className="text-sm text-danger" role="alert">{cardError}</p>}
+            <button type="submit" className={primaryButton} disabled={cardBusy}>{t.dong.saveCards}</button>
+          </form>
         </Sheet>
       )}
 

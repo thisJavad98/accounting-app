@@ -9,21 +9,27 @@ export function DeferredImage({
   className = "",
   imgClassName = "",
   fallback,
+  skeleton = false,
 }: {
   src: string;
   alt?: string;
   className?: string;
   imgClassName?: string;
   fallback: ReactNode;
+  skeleton?: boolean;
 }) {
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const ready = loadedSrc === src;
   const failed = failedSrc === src;
+  const pending = !ready && !failed;
 
   return (
-    <span className={`relative grid overflow-hidden ${className}`}>
-      {(!ready || failed) && (
+    <span className={`relative grid overflow-hidden ${className}`} aria-busy={skeleton && pending}>
+      {skeleton && pending && (
+        <span aria-hidden className="absolute inset-0 animate-pulse bg-line motion-reduce:animate-none" />
+      )}
+      {(failed || (pending && !skeleton)) && (
         <span className="col-start-1 row-start-1 grid size-full place-items-center">{fallback}</span>
       )}
       {!failed && (

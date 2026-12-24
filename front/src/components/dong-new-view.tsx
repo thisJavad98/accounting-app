@@ -175,6 +175,7 @@ function DongNewBody() {
             <p className="text-sm font-medium">{t.dong.roomImage}</p>
             {preview ? (
               <DeferredImage
+                skeleton
                 src={preview}
                 className="min-h-32 max-h-48 w-full rounded-2xl bg-sunken text-brand-ink"
                 imgClassName="max-h-48 w-full object-cover"

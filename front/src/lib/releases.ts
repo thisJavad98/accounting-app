@@ -15,16 +15,35 @@ export type ReleaseNote = {
 /** Newest production release first. Add a new entry whenever production ships user-facing changes. */
 export const RELEASES: ReleaseNote[] = [
   {
-    id: "2026-12-24-dongi-groups",
+    id: "2026-12-24-dongi-cards-onboarding",
     date: { fa: "۳ دی ۱۴۰۵", en: "24 December 2026" },
-    title: { fa: "دنگی دنگی گروه شد و گفتگو زوم نمی‌شود", en: "Dongi Dongi uses groups, and chat no longer zooms" },
+    title: { fa: "کارت‌های تسویه و راهنمای کامل‌تر", en: "Settlement cards and a fuller getting-started guide" },
     items: [
       {
-        fa: "دنگی دنگی در صفحهٔ معرفی دخل آمده است.",
+        fa: "هر عضو گروه می‌تواند تا دو کارت با نام و نام خانوادگی صاحب کارت برای تسویه ثبت کند.",
+        en: "Each group member can add up to two settlement cards with the cardholder's first and last names.",
+      },
+      {
+        fa: "راهنمای شروع با توضیح گروه‌ها، تقسیم خرج، کارت‌ها، رسیدها و گفتگو کامل‌تر شده است.",
+        en: "The getting-started guide now covers groups, expense splitting, settlement cards, receipts, and chat.",
+      },
+      {
+        fa: "تصویر گروه‌ها و پروفایل‌ها هنگام بارگذاری جای‌نگهدار دارند و کادر فوکوس پنجره‌ها در موبایل برطرف شده است.",
+        en: "Group and profile images have loading skeletons, and mobile dialogs open without a focus border.",
+      },
+    ],
+  },
+  {
+    id: "2026-12-24-dongi-groups",
+    date: { fa: "۳ دی ۱۴۰۵", en: "24 December 2026" },
+    title: { fa: "دَنگی دُنگی گروه شد و گفتگو زوم نمی‌شود", en: "Dongi Dongi uses groups, and chat no longer zooms" },
+    items: [
+      {
+        fa: "دَنگی دُنگی در صفحهٔ معرفی دخل آمده است.",
         en: "Dongi Dongi is introduced on the Dakhl landing page.",
       },
       {
-        fa: "اگر پیام خوانده‌نشده داشته باشید، نشان آن روی دنگی دنگی در نوار پایین دیده می‌شود.",
+        fa: "اگر پیام خوانده‌نشده داشته باشید، نشان آن روی دَنگی دُنگی در نوار پایین دیده می‌شود.",
         en: "Unread Dongi messages show a badge on Dongi Dongi in the bottom bar.",
       },
       {
@@ -59,10 +78,10 @@ export const RELEASES: ReleaseNote[] = [
   {
     id: "2026-12-24-dongi",
     date: { fa: "۳ دی ۱۴۰۵", en: "24 December 2026" },
-    title: { fa: "دنگی دنگی برای خرج مشترک", en: "Dongi Dongi for shared expenses" },
+    title: { fa: "دَنگی دُنگی برای خرج مشترک", en: "Dongi Dongi for shared expenses" },
     items: [
       {
-        fa: "دنگی دنگی در نوار پایین اضافه شده. با شماره موبایل وارد شوید، گروه بسازید و با لینک دعوت دوستانتان را اضافه کنید.",
+        fa: "دَنگی دُنگی در نوار پایین اضافه شده. با شماره موبایل وارد شوید، گروه بسازید و با لینک دعوت دوستانتان را اضافه کنید.",
         en: "Dongi Dongi is on the bottom bar. Sign in with a mobile number, create a group, and invite friends with a link.",
       },
       {
@@ -70,7 +89,7 @@ export const RELEASES: ReleaseNote[] = [
         en: "Each group keeps expenses, receipts, and chat. Balances show who has not settled yet.",
       },
       {
-        fa: "دفتر روزانه و پس‌انداز همچنان روی همین دستگاه می‌ماند و برای دنگی دنگی فرستاده نمی‌شود.",
+        fa: "دفتر روزانه و پس‌انداز همچنان روی همین دستگاه می‌ماند و برای دَنگی دُنگی فرستاده نمی‌شود.",
         en: "The daily ledger and savings stay on this device and are not sent for Dongi Dongi.",
       },
     ],

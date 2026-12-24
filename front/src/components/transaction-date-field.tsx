@@ -32,7 +32,7 @@ export function TransactionDateField({ id, label, value, onChange, locale, error
   const fa = locale === "fa";
   const Previous = fa ? CaretRight : CaretLeft;
   const Next = fa ? CaretLeft : CaretRight;
-  const navClass = "flex size-10 items-center justify-center rounded-full text-muted hover:bg-sunken focus-visible:ring-2 focus-visible:ring-brand";
+  const navClass = "flex size-10 items-center justify-center rounded-full text-muted hover:bg-sunken";
   const days = month ? monthDays(month, locale) : [];
   const lead = days.length ? weekdayIndex(days[0], locale) : 0;
 
@@ -87,7 +87,7 @@ export function TransactionDateField({ id, label, value, onChange, locale, error
                 aria-label={formatDayLong(day, locale)}
                 aria-pressed={selected === day}
                 aria-current={day === today ? "date" : undefined}
-                className={`min-h-9 rounded-lg text-sm font-medium focus-visible:ring-2 focus-visible:ring-brand ${selected === day ? "bg-brand text-on-brand" : "hover:bg-sunken"}`}
+                className={`min-h-9 rounded-lg text-sm font-medium ${selected === day ? "bg-brand text-on-brand" : "hover:bg-sunken"}`}
                 onClick={() => {
                   onChange(formatDateInput(day, locale));
                   setMonth(null);

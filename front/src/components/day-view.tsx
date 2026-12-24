@@ -107,7 +107,7 @@ export function DayView() {
       <LiveMarketTicker />
       <div className="flex flex-col gap-7 px-5 pt-5">
       <header className="flex items-center justify-between gap-2">
-        <AppLink href="/" prefetch={false} className="inline-flex items-center rounded-lg focus-visible:ring-2 focus-visible:ring-brand" aria-label={t.appName}>
+        <AppLink href="/" prefetch={false} className="inline-flex items-center rounded-lg" aria-label={t.appName}>
           <LogoWordmark height={28} alt="" tone="orange" />
         </AppLink>
         <div className="flex items-center gap-1">
@@ -116,7 +116,7 @@ export function DayView() {
             type="button"
             onClick={() => openSheet({ type: "calendar" })}
             aria-label={`${t.day.openCalendar}, ${formatMonth(selectedDay, locale)}`}
-            className="-me-2 inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-muted transition-colors active:bg-sunken focus-visible:ring-2 focus-visible:ring-brand"
+            className="-me-2 inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-muted transition-colors active:bg-sunken"
           >
             <CalendarBlank size={16} weight="bold" aria-hidden />
             {formatMonth(selectedDay, locale)}

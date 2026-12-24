@@ -30,6 +30,8 @@ async function proxy(request: Request, path: string[]) {
   const responseHeaders = new Headers();
   const contentTypeOut = upstream.headers.get("content-type");
   if (contentTypeOut) responseHeaders.set("content-type", contentTypeOut);
+  const cacheControl = upstream.headers.get("cache-control");
+  if (cacheControl) responseHeaders.set("cache-control", cacheControl);
   const setCookie = upstream.headers.getSetCookie?.() ?? [];
   for (const cookieValue of setCookie) responseHeaders.append("set-cookie", cookieValue);
   if (setCookie.length === 0) {

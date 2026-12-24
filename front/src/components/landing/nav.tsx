@@ -24,7 +24,7 @@ export function LandingNav({ copy, locale }: { copy: LandingCopy; locale: Locale
       }`}
     >
       <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-5 md:px-8">
-        <a href="#top" className="inline-flex shrink-0 items-center rounded-lg focus-visible:ring-2 focus-visible:ring-brand" aria-label={copy.brand}>
+        <a href="#top" className="inline-flex shrink-0 items-center rounded-lg" aria-label={copy.brand}>
           <LogoWordmark height={28} alt="" tone="orange" />
         </a>
         <div className="flex min-w-0 items-center gap-1 sm:gap-2">

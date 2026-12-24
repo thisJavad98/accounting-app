@@ -38,7 +38,7 @@ export function TransactionRow({
       <button
         type="button"
         onClick={() => openSheet({ type: "tx", id: tx.id })}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl py-3 text-start transition-colors active:bg-sunken focus-visible:ring-2 focus-visible:ring-brand"
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl py-3 text-start transition-colors active:bg-sunken"
       >
         <span
           className={`inline-flex size-11 shrink-0 items-center justify-center rounded-2xl ${

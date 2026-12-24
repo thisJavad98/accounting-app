@@ -12,7 +12,7 @@ export function TransactionSearchLink() {
       href="/app/transactions"
       aria-label={label}
       title={label}
-      className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-sunken focus-visible:ring-2 focus-visible:ring-brand"
+      className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-sunken"
     >
       <MagnifyingGlass size={21} weight="bold" aria-hidden />
     </AppLink>

@@ -23,6 +23,7 @@ export function useOnboardingDialog(step: number) {
   }, []);
 
   useEffect(() => {
+    dialogRef.current?.scrollTo({ top: 0 });
     headingRef.current?.focus({ preventScroll: true });
   }, [step]);
 

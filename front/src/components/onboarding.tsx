@@ -7,9 +7,14 @@ import {
   CaretRight,
   ChatText,
   Check,
+  CreditCard,
+  DownloadSimple,
   Plus,
+  Receipt,
   ShieldCheck,
   ShoppingBag,
+  UsersThree,
+  Vault,
 } from "@phosphor-icons/react";
 import { motion, useReducedMotion } from "motion/react";
 import { usePathname, useRouter } from "next/navigation";
@@ -23,12 +28,12 @@ import { useStore } from "./store";
 import { primaryButton } from "./ui";
 import { useOnboardingDialog } from "./use-onboarding-dialog";
 
-const stepIds = ["privacy", "manual", "sms", "reports"] as const;
+const stepIds = ["privacy", "manual", "sms", "reports", "savings", "dongGroups", "dongExpenses", "dongCards", "dongChat", "backup"] as const;
 type Step = (typeof stepIds)[number];
 
 const previewCard = "w-full max-w-[16rem] rounded-2xl border border-line bg-surface p-3.5";
 const previewIcon = "flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink";
-const textButton = "inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-muted hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+const textButton = "inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-muted hover:bg-sunken";
 
 function OnboardingPreview({ step }: { step: Step }) {
   const { t, settings } = useStore();
@@ -48,6 +53,31 @@ function OnboardingPreview({ step }: { step: Step }) {
             </li>
           ))}
         </ul>
+      </div>
+    );
+  }
+
+  const featurePreviews = {
+    savings: { icon: Vault, title: t.nav.portfolio, labels: [t.onboarding.savingsAssets, t.onboarding.savingsValue] },
+    dongGroups: { icon: UsersThree, title: t.nav.dong, labels: [t.dong.create, t.dong.shareInvite] },
+    dongExpenses: { icon: Receipt, title: t.dong.expenses, labels: [t.dong.splitEqual, t.dong.splitCustom] },
+    dongCards: { icon: CreditCard, title: t.dong.paymentCards, labels: [t.dong.cardSlot(formatNumber(1, settings.locale)), t.dong.cardSlot(formatNumber(2, settings.locale))] },
+    dongChat: { icon: ChatText, title: t.dong.chat, labels: [t.onboarding.chatReply, t.onboarding.chatRead] },
+    backup: { icon: DownloadSimple, title: t.onboarding.backupFiles, labels: ["JSON", "CSV"] },
+  };
+  if (step in featurePreviews) {
+    const { icon: Icon, title, labels } = featurePreviews[step as keyof typeof featurePreviews];
+    return (
+      <div aria-hidden="true" className="flex min-h-40 flex-col justify-center gap-4 rounded-[1.4rem] bg-sunken p-5 md:min-h-76 md:rounded-[1.75rem] md:p-6">
+        <span className="flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand-ink">
+          <Icon size={28} weight="duotone" />
+        </span>
+        <p className="text-xl font-black">{title}</p>
+        <div className="flex flex-wrap gap-2">
+          {labels.map((label) => (
+            <span key={label} className="rounded-xl bg-surface px-3 py-2 text-sm font-semibold">{label}</span>
+          ))}
+        </div>
       </div>
     );
   }
@@ -173,19 +203,17 @@ export function Onboarding() {
         event.preventDefault();
         finish();
       }}
-      className="fixed inset-0 m-auto h-dvh max-h-dvh w-full max-w-none overflow-y-auto bg-bg text-ink backdrop:bg-zinc-950/60 md:h-fit md:max-h-[calc(100dvh-3rem)] md:max-w-[48rem] md:rounded-[2rem] md:border md:border-line md:shadow-2xl"
+      className="fixed inset-0 m-auto h-dvh max-h-dvh w-full max-w-none overflow-y-auto overscroll-contain border-0 bg-bg text-ink outline-none backdrop:bg-zinc-950/60 md:h-fit md:max-h-[calc(100dvh-3rem)] md:max-w-[54rem] md:rounded-[2rem] md:shadow-2xl"
     >
       <div className="mx-auto flex min-h-dvh w-full flex-col px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-7 md:min-h-0 md:p-8">
-        <header className="flex items-center justify-between gap-3">
-          <span className="flex items-center">
+        <header className="flex shrink-0 items-center justify-between gap-3">
+          <span className="flex shrink-0 items-center">
             <LogoWordmark height={28} alt={t.appName} tone="orange" />
           </span>
-          <button type="button" className={textButton} onClick={() => finish()}>
-            {last ? copy.finish : copy.skip}
-          </button>
+          <button type="button" className={textButton} onClick={() => finish()}>{copy.skip}</button>
         </header>
 
-        <div className="mt-4 flex flex-1 flex-col justify-center md:mt-5 md:grid md:grid-cols-[1.08fr_1fr] md:items-center md:gap-9">
+        <div className="mt-4 flex flex-1 flex-col justify-center md:mt-5 md:grid md:grid-cols-[0.85fr_1.15fr] md:items-center md:gap-8">
           <motion.div
             key={step}
             initial={reduce ? false : { opacity: 0, y: 7 }}
@@ -196,16 +224,9 @@ export function Onboarding() {
           </motion.div>
 
           <div className="mt-5 md:mt-0">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold text-muted">
+            <div className="flex items-center justify-between gap-3 text-xs font-semibold text-muted">
               <span>{copy.guide}</span>
-              <div className="flex gap-1.5" role="img" aria-label={progressText}>
-                {stepIds.map((id, i) => (
-                  <span
-                    key={id}
-                    className={`h-1 rounded-full ${i === index ? "w-5 bg-brand" : i < index ? "w-2.5 bg-brand/45" : "w-2.5 bg-line"}`}
-                  />
-                ))}
-              </div>
+              <span>{progressText}</span>
             </div>
             <h1
               id={titleId}
@@ -214,15 +235,22 @@ export function Onboarding() {
               className="mt-2.5 text-[clamp(1.7rem,5.6vw,2.4rem)] leading-[1.27] font-black tracking-tight text-balance focus:outline-none"
             >
               {copy[`${step}Title`]}
-              <span className="sr-only"> {progressText}</span>
             </h1>
             <p id={descriptionId} className="mt-2.5 max-w-[35ch] text-sm leading-[1.95] text-muted md:text-[0.94rem]">
               {copy[`${step}Body`]}
             </p>
+            <ul className="mt-4 space-y-3 text-sm leading-relaxed">
+              {copy[`${step}Details`].map((detail) => (
+                <li key={detail} className="flex items-start gap-2">
+                  <Check size={16} weight="bold" className="mt-1 shrink-0 text-brand" aria-hidden />
+                  <span>{detail}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
 
-        <footer className="mt-5 flex items-center justify-end gap-3 border-t border-line pt-4 md:mt-6">
+        <footer className="sticky bottom-0 -mx-5 mt-5 flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line bg-bg px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:-mx-7 sm:px-7 md:static md:mx-0 md:mt-6 md:px-0 md:pb-0">
           {index > 0 && (
             <button type="button" className={`me-auto ${textButton}`} onClick={() => setIndex(index - 1)}>
               <CaretRight size={16} weight="bold" className="rotate-180 rtl:rotate-0" aria-hidden />
@@ -232,11 +260,14 @@ export function Onboarding() {
           <button
             type="button"
             onClick={() => last ? startTour() : setIndex(index + 1)}
-            className={`${primaryButton} min-w-0 flex-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:max-w-64`}
+            className={`${primaryButton} min-w-0 flex-1 md:max-w-64`}
           >
             {last ? copy.startTour : copy.next}
             <ArrowRight size={18} weight="bold" className="rtl:rotate-180" aria-hidden />
           </button>
+          {last && (
+            <button type="button" className={`w-full justify-center ${textButton}`} onClick={finish}>{copy.finish}</button>
+          )}
         </footer>
       </div>
     </dialog>

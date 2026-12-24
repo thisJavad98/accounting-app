@@ -293,7 +293,7 @@ export function TransactionSheet({
               return (
                 <label
                   key={value}
-                  className={`inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors focus-within:ring-2 focus-within:ring-brand ${
+                  className={`inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors has-[input:focus-visible]:underline has-[input:focus-visible]:underline-offset-4 ${
                     active ? "bg-surface text-ink shadow-sm" : "text-muted"
                   }`}
                 >
@@ -506,7 +506,7 @@ export function TransactionSheet({
           <fieldset className="flex flex-wrap gap-2">
             <legend className="mb-2 text-sm font-semibold">{words.classification}</legend>
             {([false, true] as const).map((value) => (
-              <label key={String(value)} className={`${chipClass(unnecessary === value)} cursor-pointer focus-within:ring-2 focus-within:ring-brand`}>
+              <label key={String(value)} className={`${chipClass(unnecessary === value)} cursor-pointer has-[input:focus-visible]:underline has-[input:focus-visible]:underline-offset-4`}>
                 <input type="radio" name={`${ids}-unnecessary`} checked={unnecessary === value} onChange={() => setUnnecessary(value)} className="sr-only" />
                 {value ? words.unnecessary : words.necessary}
               </label>

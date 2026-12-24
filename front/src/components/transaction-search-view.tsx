@@ -176,7 +176,7 @@ export function TransactionSearchView() {
   return (
     <div className="flex flex-col gap-5 px-5 pt-5">
       <header className="flex items-center gap-2">
-        <AppLink href="/app" aria-label={words.home} className="-ms-2 flex size-10 items-center justify-center rounded-full text-muted hover:bg-sunken focus-visible:ring-2 focus-visible:ring-brand">
+        <AppLink href="/app" aria-label={words.home} className="-ms-2 flex size-10 items-center justify-center rounded-full text-muted hover:bg-sunken">
           <Back size={20} aria-hidden />
         </AppLink>
         <h1 className="text-xl font-bold tracking-tight">{words.title}</h1>
@@ -191,7 +191,7 @@ export function TransactionSearchView() {
       </div>
 
       <details className="rounded-2xl border border-line bg-surface">
-        <summary className="cursor-pointer rounded-2xl px-4 py-3 font-semibold focus-visible:ring-2 focus-visible:ring-brand">
+        <summary className="cursor-pointer rounded-2xl px-4 py-3 font-semibold">
           <span className="ms-1 inline-flex items-center gap-2"><SlidersHorizontal size={18} aria-hidden />{words.filters}{indicators.length > 0 && ` (${formatNumber(indicators.length, locale)})`}</span>
         </summary>
         <form className="flex flex-col gap-4 border-t border-line p-4" onSubmit={apply}>
@@ -256,7 +256,7 @@ export function TransactionSearchView() {
           <ul aria-label={words.active} className="contents">
             {indicators.map((label, index) => <li key={`${label}-${index}`} className="max-w-full break-words rounded-full bg-brand-soft px-3 py-1 text-xs font-medium text-brand-ink">{label}</li>)}
           </ul>
-          <button type="button" className="min-h-9 rounded-full px-3 text-sm font-semibold text-brand-ink hover:bg-sunken focus-visible:ring-2 focus-visible:ring-brand" onClick={clear}>{words.clear}</button>
+          <button type="button" className="min-h-9 rounded-full px-3 text-sm font-semibold text-brand-ink hover:bg-sunken" onClick={clear}>{words.clear}</button>
         </div>
       )}
 
@@ -277,7 +277,7 @@ export function TransactionSearchView() {
                 ))}
               </div>
             ))}
-            <button type="button" onClick={exportResults} disabled={deferredQuery !== query} className="inline-flex min-h-9 items-center gap-2 self-start rounded-full px-2 text-sm font-semibold text-brand-ink hover:bg-sunken focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50">
+            <button type="button" onClick={exportResults} disabled={deferredQuery !== query} className="inline-flex min-h-9 items-center gap-2 self-start rounded-full px-2 text-sm font-semibold text-brand-ink hover:bg-sunken disabled:opacity-50">
               <DownloadSimple size={17} aria-hidden />{words.export}
             </button>
           </div>
@@ -301,9 +301,9 @@ export function TransactionSearchView() {
       )}
       {lastPage > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <button type="button" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 0} className="min-h-10 rounded-full bg-sunken px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-40">{words.previous}</button>
+          <button type="button" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 0} className="min-h-10 rounded-full bg-sunken px-3 text-sm font-semibold disabled:opacity-40">{words.previous}</button>
           <span className="text-xs tabular-nums text-muted" aria-live="polite">{formatNumber(start + 1, locale)}–{formatNumber(end, locale)} {words.range} {formatNumber(results.length, locale)}</span>
-          <button type="button" onClick={() => setPage(currentPage + 1)} disabled={currentPage === lastPage} className="min-h-10 rounded-full bg-sunken px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-40">{words.next}</button>
+          <button type="button" onClick={() => setPage(currentPage + 1)} disabled={currentPage === lastPage} className="min-h-10 rounded-full bg-sunken px-3 text-sm font-semibold disabled:opacity-40">{words.next}</button>
         </div>
       )}
     </div>

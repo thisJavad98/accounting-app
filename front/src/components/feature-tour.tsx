@@ -13,6 +13,7 @@ const steps = [
   { target: "day", title: "day" },
   { target: "settings", title: "settings" },
   { target: "savings", title: "portfolio" },
+  { target: "dong", title: "dong" },
 ] as const;
 
 export function FeatureTour() {
@@ -76,7 +77,7 @@ export function FeatureTour() {
         event.preventDefault();
         finish();
       }}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-transparent text-ink backdrop:bg-transparent"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden border-0 bg-transparent text-ink backdrop:bg-transparent"
     >
       <div
         className="pointer-events-none absolute inset-0 bg-zinc-950/70"

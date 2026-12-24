@@ -10,7 +10,7 @@ Settings has install guidance, light, dark and system themes, language, currency
 
 It is an installable PWA: manifest with maskable icons, screenshots and shortcuts, and a service worker that precaches the app shell. After you open `/app` once online (or install to the home screen), day, month, reports, search, and settings work offline. Data stays in IndexedDB on the device. In-app navigation falls back to cached HTML when there is no network. The approved wordmark lives in `front/public/brand/` and is rendered by `front/src/components/logo.tsx`. `front/src/app/icon.svg` is the favicon and `/icons/{192,512,maskable,maskable-192,apple}` serves the approved PNG icons.
 
-The repository is split into `front/` (Next.js PWA) and `back/` (Express + PostgreSQL for accounts and دنگی دنگی). Personal ledger data stays in the browser. Login is required only for دنگی دنگی.
+The repository is split into `front/` (Next.js PWA) and `back/` (Express + PostgreSQL for accounts and دَنگی دُنگی). Personal ledger data stays in the browser. Login is required only for دَنگی دُنگی.
 
 ## Run
 
