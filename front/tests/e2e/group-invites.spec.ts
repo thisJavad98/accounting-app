@@ -1,0 +1,112 @@
+import { expect, test, type Page } from "@playwright/test";
+import { PWA_OPEN_URL, SITE_URL } from "../../src/lib/site";
+
+const token = "1234567890abcdef1234567890abcdef1234";
+const roomId = "12345678-1234-4234-8234-123456789abc";
+const invitePath = `/app/dong/join/${token}`;
+const user = { id: "12345678-1234-4234-8234-123456789def", nickname: "Invite member", phone: "09120000000", hasAvatar: false };
+
+async function mockApi(page: Page, initialUser = false, member = false) {
+  let signedIn = initialUser;
+  let joined = member;
+  let joins = 0;
+  let failPreview = false;
+  await page.route("**/api/backend/**", (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/api/backend", "");
+    if (path === "/auth/me") return route.fulfill(signedIn ? { json: { user } } : { status: 401, json: { error: "unauthorized" } });
+    if (path === "/auth/login" || path === "/auth/signup") { signedIn = true; return route.fulfill({ json: { user } }); }
+    if (path === `/invites/${token}`) return route.fulfill(failPreview ? { status: 500, json: { error: "server_error" } } : {
+      json: { invite: { id: roomId, name: "Shared trip", owner_nickname: "Group creator", image_path: null, isMember: joined } },
+    });
+    if (path === `/invites/${token}/join`) { joins++; joined = true; return route.fulfill({ json: { roomId } }); }
+    if (path === `/rooms/${roomId}`) return route.fulfill({ json: {
+      room: { id: roomId, name: "Shared trip", isOwner: true, image_path: null, invitePath },
+      members: [{ ...user, role: "owner", cards: [] }], expenses: [], debts: [], receipts: [],
+    } });
+    if (path === `/rooms/${roomId}/messages`) return route.fulfill({ json: { messages: [], unreadCount: 0 } });
+    if (path === "/rooms") return route.fulfill({ json: { rooms: [], ownedCount: 0, unreadTotal: 0 } });
+    return route.fulfill({ json: { ok: true } });
+  });
+  return { joins: () => joins, failPreview: (value: boolean) => { failPreview = value; } };
+}
+
+async function setup(page: Page, standalone = false, fresh = false, clipboard = "") {
+  await page.context().addCookies([{ name: "dk_lang", value: "en", url: test.info().project.use.baseURL! }]);
+  await page.addInitScript(({ standalone, fresh, clipboard }) => {
+    if (!fresh) localStorage.setItem("dakhl:onboarding:v1", "1");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-24-pwa-group-invites");
+    if (standalone) Object.defineProperty(navigator, "standalone", { configurable: true, value: true });
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+      async readText() { sessionStorage.setItem("clipboardReads", String(Number(sessionStorage.getItem("clipboardReads") ?? "0") + 1)); return clipboard; },
+      async writeText(value: string) { sessionStorage.setItem("copiedInvite", value); },
+    } });
+  }, { standalone, fresh, clipboard });
+}
+
+for (const mode of ["login", "signup"] as const) {
+  test(`${mode} continues the invite and joins exactly once`, async ({ page }) => {
+    await setup(page);
+    const api = await mockApi(page);
+    await page.goto(invitePath);
+    await page.getByRole("link", { name: mode === "login" ? "Log in and join" : "Create account and join", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/app/${mode}\\?next=`));
+    await page.locator('input[type="tel"]').fill("09120000000");
+    if (mode === "signup") await page.locator('input[autocomplete="nickname"]').fill("Invite member");
+    await page.locator('input[type="password"]').fill("Valid password");
+    await page.locator('form button[type="submit"]').click();
+    await expect(page).toHaveURL(new RegExp(`/app/dong/${roomId}$`));
+    await expect(page.getByRole("heading", { name: "Shared trip", exact: true })).toBeVisible();
+    expect(api.joins()).toBe(1);
+  });
+}
+
+test("an existing member opens the group directly in standalone mode", async ({ page }) => {
+  await setup(page, true);
+  const api = await mockApi(page, true, true);
+  await page.goto(invitePath);
+  await expect(page).toHaveURL(new RegExp(`/app/dong/${roomId}$`));
+  expect(api.joins()).toBe(0);
+});
+
+test("iPhone browser offers a copied invite and a direct installed-app launch link", async ({ page }) => {
+  await setup(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1" }));
+  await mockApi(page);
+  await page.goto(invitePath);
+  await page.getByRole("button", { name: "Copy invite for Dakhl", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Open installed Dakhl", exact: true })).toHaveAttribute("href", PWA_OPEN_URL);
+  expect(await page.evaluate(() => sessionStorage.getItem("copiedInvite"))).toBe(SITE_URL + invitePath);
+});
+
+test("a copied invite opens and joins inside the PWA after a user tap", async ({ page }) => {
+  await setup(page, true, false, SITE_URL + invitePath);
+  const api = await mockApi(page, true);
+  await page.goto("/app");
+  const sheet = page.getByRole("dialog", { name: "Continue from clipboard", exact: true });
+  await expect(sheet).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem("clipboardReads"))).toBeNull();
+  await sheet.getByRole("button", { name: "Open copied group invite", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/app/dong/${roomId}$`));
+  expect(api.joins()).toBe(1);
+});
+
+test("a pending invite survives a launch that lands on the PWA home", async ({ page }) => {
+  await setup(page, true, true);
+  await page.addInitScript(({ token }) => localStorage.setItem("dakhl:pending-group-invite", JSON.stringify({ token, join: true, expiresAt: Date.now() + 60000 })), { token });
+  const api = await mockApi(page, true);
+  await page.goto("/app");
+  await expect(page).toHaveURL(new RegExp(`/app/dong/${roomId}$`));
+  expect(api.joins()).toBe(1);
+  expect(await page.evaluate(() => localStorage.getItem("dakhl:pending-group-invite"))).toBeNull();
+});
+
+test("failed invite previews show retry and recover", async ({ page }) => {
+  await setup(page);
+  const api = await mockApi(page);
+  api.failPreview(true);
+  await page.goto(invitePath);
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Could not join");
+  api.failPreview(false);
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Dongi Dongi invite", exact: true })).toBeVisible();
+});

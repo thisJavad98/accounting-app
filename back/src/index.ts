@@ -367,7 +367,9 @@ app.get("/invites/:token", async (req, res) => {
     [routeParam(req.params.token)],
   );
   if (!found.rows[0]) return sendError(res, 404, "not_found");
-  res.json({ invite: found.rows[0] });
+  const user = await userFromRequest(req);
+  const isMember = Boolean(user && await membership(found.rows[0].id, user.id));
+  res.set("Cache-Control", "private, no-store").json({ invite: { ...found.rows[0], isMember } });
 });
 
 app.post("/invites/:token/join", requireUser, async (req: AuthedRequest, res) => {

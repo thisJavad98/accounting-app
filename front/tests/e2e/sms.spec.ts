@@ -25,7 +25,7 @@ test("clipboard import requires review, preserves rial fields and deduplicates a
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL }]);
   await context.addInitScript((text) => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-24-background-notifications");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-24-pwa-group-invites");
     Object.defineProperty(navigator, "clipboard", {
       value: {
         readText: async () => {
@@ -40,7 +40,7 @@ test("clipboard import requires review, preserves rial fields and deduplicates a
   page.on("request", (request) => payloads.push(`${request.url()} ${request.postData() ?? ""}`));
   page.on("console", (event) => payloads.push(event.text()));
   await page.goto("/app#paste-sms");
-  const paste = page.getByRole("dialog", { name: "Bank SMS arrived" });
+  const paste = page.getByRole("dialog", { name: "Continue from clipboard" });
   await expect(paste).toBeVisible();
   await expect(page).toHaveURL(/\/app$/);
   expect(await page.locator("html").getAttribute("data-clipboard-reads")).toBeNull();
@@ -76,7 +76,7 @@ test("the iPhone guide tests the offline-capable import path without writing rec
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
   await page.addInitScript(() => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-24-background-notifications");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-24-pwa-group-invites");
   });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/app/settings/sms-ios");

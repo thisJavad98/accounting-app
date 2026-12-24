@@ -15,6 +15,25 @@ export type ReleaseNote = {
 /** Newest production release first. Add a new entry whenever production ships user-facing changes. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: "2026-12-24-pwa-group-invites",
+    date: { fa: "۳ دی ۱۴۰۵", en: "24 December 2026" },
+    title: { fa: "ادامهٔ دعوت گروه در برنامهٔ نصب‌شده", en: "Continue group invites in installed Dakhl" },
+    items: [
+      {
+        fa: "بعد از انتخاب «ورود و پیوستن» یا «ساخت حساب و پیوستن»، عضویت در گروه خودکار تکمیل می‌شود.",
+        en: "Joining completes automatically after Log in and join or Create account and join.",
+      },
+      {
+        fa: "دعوت کپی‌شده را در برنامه باز کنید. در آیفون و آیپد، راهنمای کپی دعوت و باز کردن نسخهٔ صفحهٔ اصلی در صفحهٔ دعوت آمده است.",
+        en: "Open copied invites inside Dakhl. The invite page guides iPhone and iPad users through copying the link and opening the Home Screen app.",
+      },
+      {
+        fa: "لینک‌های اشتراک‌گذاری از نشانی اصلی دخل استفاده می‌کنند و باز شدن در پنجرهٔ فعلی برنامه در مرورگرهای پشتیبانی‌شده تنظیم شده است.",
+        en: "Shared links use Dakhl's production address, and supported browsers can open them in the existing installed-app window.",
+      },
+    ],
+  },
+  {
     id: "2026-12-24-background-notifications",
     date: { fa: "۳ دی ۱۴۰۵", en: "24 December 2026" },
     title: { fa: "اعلان پیام‌ها و یادآوری‌های دخل", en: "Messages and reminders with background notifications" },

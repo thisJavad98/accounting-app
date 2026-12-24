@@ -28,7 +28,7 @@ export function DongListView() {
 }
 
 function DongListBody() {
-  const { t, settings } = useStore();
+  const { t, settings, openSheet } = useStore();
   const [rooms, setRooms] = useState<Room[] | null>(null);
   const [ownedCount, setOwnedCount] = useState(0);
   const [error, setError] = useState("");
@@ -88,6 +88,7 @@ function DongListBody() {
         </AppLink>
       )}
       <p className="text-sm text-muted">{t.dong.limitHint(formatNumber(ownedCount, locale, 0))}</p>
+      <button type="button" className={secondaryButton} onClick={() => openSheet({ type: "group-invite" })}>{t.dong.joinWithLink}</button>
       {error && (
         <div className="flex flex-col gap-3 rounded-2xl bg-sunken p-4">
           <p className="text-sm font-semibold text-danger" role="alert">{error}</p>

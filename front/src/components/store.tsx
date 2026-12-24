@@ -18,6 +18,7 @@ import { intakeSms, type PreparedSms } from "@/lib/sms-intake";
 import { intakeReceipt, parseReceiptExtract, type PreparedReceipt } from "@/lib/receipt";
 import { consumeSmsHandover } from "@/lib/sms-handover";
 import { isStandaloneApp } from "@/lib/standalone";
+import { pendingGroupInvite } from "@/lib/group-invite";
 import { hasConnectionMarker, testSmsConnection, writeShortcutStatus } from "@/lib/sms/connection";
 import { MAX_SMS_LENGTH } from "@/lib/sms-parser";
 import { isCustomCategoryId, newCustomCategoryId, parseFavoriteCategories } from "@/lib/categories";
@@ -45,6 +46,7 @@ export type TxSheetDraft = {
 export type Sheet =
   | { type: "add" }
   | { type: "onboarding" }
+  | { type: "group-invite"; text?: string }
   | { type: "feature-tour" }
   | { type: "sms"; text?: string }
   | { type: "receipt" }
@@ -336,7 +338,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       // webapp:// opens the installed PWA at its start URL and drops any path.
       // Offer the clipboard read after a tap; iOS will not allow a silent paste.
-      if (offerStandalonePaste && isStandaloneApp() && hasSeenOnboarding() && !pasteOfferDismissed.current) {
+      if (offerStandalonePaste && isStandaloneApp() && hasSeenOnboarding() &&
+          !location.pathname.startsWith("/app/dong/join/") &&
+          (!pendingGroupInvite() || location.pathname !== "/app") && !pasteOfferDismissed.current) {
         setSheet((current) => current ?? { type: "paste" });
       }
     };
@@ -382,6 +386,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!ready || pathname !== "/app" || sheet || transactions.length || hasSeenOnboarding()) return;
+    if (isStandaloneApp() && pendingGroupInvite()) return;
     const timer = window.setTimeout(() => {
       if (!hasSeenOnboarding() && !smsBusy.current) {
         setSheet((current) => current ?? { type: "onboarding" });

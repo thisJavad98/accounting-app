@@ -12,6 +12,7 @@ import { FeatureTour } from "./feature-tour";
 import { Onboarding } from "./onboarding";
 import { SmsPasteSheet } from "./sms-paste-sheet";
 import { SmsSheet } from "./sms-sheet";
+import { GroupInviteSheet } from "./group-invite-sheet";
 import { useStore } from "./store";
 import { TransactionSheet } from "./transaction-sheet";
 
@@ -30,6 +31,7 @@ export function Sheets() {
         <ConfirmReceiptSheet key={`confirm-receipt-${sheet.tx.id}`} tx={sheet.tx} review={sheet.review} old={sheet.old} />
       )}
       {sheet?.type === "paste" && <SmsPasteSheet key="paste" />}
+      {sheet?.type === "group-invite" && <GroupInviteSheet key="group-invite" initial={sheet.text} />}
       {sheet?.type === "calendar" && <CalendarSheet key="calendar" />}
       {sheet?.type === "confirm" && (
         <ConfirmSmsSheet key={`confirm-${sheet.tx.id}`} tx={sheet.tx} review={sheet.review} old={sheet.old} />

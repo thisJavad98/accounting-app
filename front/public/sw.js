@@ -1,4 +1,4 @@
-const CACHE = "dakhl-shell-2026-12-24-push";
+const CACHE = "dakhl-shell-2026-12-24-pwa-invites";
 const SHELL = [
   "/app",
   "/app/transactions",

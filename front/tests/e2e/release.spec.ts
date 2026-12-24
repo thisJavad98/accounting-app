@@ -7,7 +7,7 @@ test("release notes open after onboarding and the update button is available", a
 
   const notes = page.getByRole("dialog", { name: "دخل به‌روز شد" });
   await expect(notes).toBeVisible();
-  await expect(notes.getByText("در تنظیمات، اعلان‌های این دستگاه را برای پیام‌های جدید گروه و سهم‌های پرداخت‌نشده فعال کنید.", { exact: true })).toBeVisible();
+  await expect(notes.getByText("بعد از انتخاب «ورود و پیوستن» یا «ساخت حساب و پیوستن»، عضویت در گروه خودکار تکمیل می‌شود.", { exact: true })).toBeVisible();
   await expect(notes.getByRole("button", { name: "به‌روزرسانی برنامه" })).toBeVisible();
   await notes.getByRole("button", { name: "متوجه شدم", exact: true }).click();
   await expect(notes).toBeHidden();

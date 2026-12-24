@@ -11,6 +11,7 @@ import { ToastViewport } from "@/components/toast";
 import { ReleaseNotes } from "@/components/release-notes";
 import { WhatsNew } from "@/components/whats-new";
 import { PushLifecycle } from "@/components/push-lifecycle";
+import { GroupInviteHandoff } from "@/components/group-invite-handoff";
 
 export const metadata: Metadata = { title: "دخل | Dakhl" };
 
@@ -29,6 +30,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
         <StoreProvider>
           <AuthProvider>
           <PushLifecycle />
+          <GroupInviteHandoff />
           <OfflineBanner />
           <main className="flex flex-1 flex-col pb-48">{children}</main>
           <BottomNav />

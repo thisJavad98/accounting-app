@@ -265,6 +265,12 @@ export function Onboarding() {
             {last ? copy.startTour : copy.next}
             <ArrowRight size={18} weight="bold" className="rtl:rotate-180" aria-hidden />
           </button>
+          {index === 0 && (
+            <button type="button" className={`w-full justify-center ${textButton}`} onClick={() => {
+              markOnboardingSeen();
+              openSheet({ type: "group-invite" });
+            }}>{t.dong.joinWithLink}</button>
+          )}
           {last && (
             <button type="button" className={`w-full justify-center ${textButton}`} onClick={finish}>{copy.finish}</button>
           )}

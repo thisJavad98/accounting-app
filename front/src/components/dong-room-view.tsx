@@ -9,6 +9,7 @@ import { detectCardBank } from "@/lib/card-bank";
 import { digitsOnly, displayAmountToRial, formatCardDisplay, formatCardInput, rialToDisplayInput } from "@/lib/dong-money";
 import { formatMoneyInput, formatNumber } from "@/lib/format";
 import { useLivePrices } from "@/lib/use-live-prices";
+import { SITE_URL } from "@/lib/site";
 import { AppLink } from "./app-link";
 import { ChatZoomLock } from "./chat-zoom-lock";
 import { DeferredImage } from "./deferred-image";
@@ -432,7 +433,7 @@ function DongRoomBody() {
   }
 
   const inviteUrl = data.room.invitePath
-    ? `${typeof window === "undefined" ? "" : window.location.origin}${data.room.invitePath}`
+    ? new URL(data.room.invitePath, process.env.NODE_ENV === "production" || typeof window === "undefined" ? SITE_URL : window.location.origin).href
     : "";
 
   const tabs: { id: RoomTab; label: string }[] = [
