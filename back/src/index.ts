@@ -138,6 +138,7 @@ async function unreadCount(roomId: string, userId: string) {
      JOIN dong_members mem ON mem.room_id = m.room_id AND mem.user_id = $2
      WHERE m.room_id = $1
        AND m.user_id <> $2
+       AND m.deleted_at IS NULL
        AND m.created_at > coalesce(mem.last_read_at, mem.joined_at)`,
     [roomId, userId],
   );
@@ -149,6 +150,77 @@ async function markRoomRead(roomId: string, userId: string) {
     `UPDATE dong_members SET last_read_at = now() WHERE room_id = $1 AND user_id = $2`,
     [roomId, userId],
   );
+}
+
+type MessageRow = {
+  id: string;
+  body: string;
+  created_at: string;
+  deleted: boolean;
+  user_id: string;
+  nickname: string;
+  has_avatar: boolean;
+  seen: boolean;
+  reply_id: string | null;
+  reply_nickname: string | null;
+  reply_body: string | null;
+  reply_deleted: boolean | null;
+};
+
+function publicMessage(row: MessageRow) {
+  return {
+    id: row.id,
+    body: row.deleted ? "" : row.body,
+    created_at: row.created_at,
+    deleted: row.deleted,
+    user_id: row.user_id,
+    nickname: row.nickname,
+    has_avatar: row.has_avatar,
+    seen: row.seen,
+    reply: row.reply_id
+      ? {
+          id: row.reply_id,
+          nickname: row.reply_nickname ?? "",
+          body: row.reply_deleted ? "" : (row.reply_body ?? ""),
+          deleted: Boolean(row.reply_deleted),
+        }
+      : null,
+  };
+}
+
+async function loadMessages(roomId: string) {
+  const messages = await query<MessageRow>(
+    `SELECT m.id,
+            CASE WHEN m.deleted_at IS NULL THEN m.body ELSE '' END AS body,
+            m.created_at,
+            (m.deleted_at IS NOT NULL) AS deleted,
+            u.id AS user_id,
+            u.nickname,
+            (u.avatar_path IS NOT NULL) AS has_avatar,
+            EXISTS (
+              SELECT 1 FROM dong_members seen
+              WHERE seen.room_id = m.room_id
+                AND seen.user_id <> m.user_id
+                AND seen.last_read_at IS NOT NULL
+                AND seen.last_read_at >= m.created_at
+            ) AS seen,
+            reply.id AS reply_id,
+            reply_user.nickname AS reply_nickname,
+            CASE WHEN reply.deleted_at IS NULL THEN reply.body ELSE '' END AS reply_body,
+            (reply.deleted_at IS NOT NULL) AS reply_deleted
+     FROM (
+       SELECT * FROM dong_messages
+       WHERE room_id = $1
+       ORDER BY created_at DESC
+       LIMIT 200
+     ) m
+     JOIN users u ON u.id = m.user_id
+     LEFT JOIN dong_messages reply ON reply.id = m.reply_to
+     LEFT JOIN users reply_user ON reply_user.id = reply.user_id
+     ORDER BY m.created_at ASC`,
+    [roomId],
+  );
+  return messages.rows.map(publicMessage);
 }
 
 app.get("/health", async (_req, res) => {
@@ -236,6 +308,7 @@ app.get("/rooms", requireUser, async (req: AuthedRequest, res) => {
             (SELECT count(*) FROM dong_messages msg
               WHERE msg.room_id = r.id
                 AND msg.user_id <> $1
+                AND msg.deleted_at IS NULL
                 AND msg.created_at > coalesce(mem.last_read_at, mem.joined_at)
             ) AS unread_count
      FROM dong_rooms r
@@ -413,19 +486,7 @@ app.get("/rooms/:id/messages", requireUser, async (req: AuthedRequest, res) => {
   const room = await roomOr404(routeParam(req.params.id));
   if (!room) return sendError(res, 404, "not_found");
   if (!(await membership(room.id, req.user!.id))) return sendError(res, 403, "forbidden");
-  const messages = await query(
-    `SELECT id, body, created_at, user_id, nickname, has_avatar FROM (
-       SELECT m.id, m.body, m.created_at, u.id AS user_id, u.nickname,
-              (u.avatar_path IS NOT NULL) AS has_avatar
-       FROM dong_messages m JOIN users u ON u.id = m.user_id
-       WHERE m.room_id = $1
-       ORDER BY m.created_at DESC
-       LIMIT 200
-     ) recent
-     ORDER BY created_at ASC`,
-    [room.id],
-  );
-  res.json({ messages: messages.rows, unreadCount: await unreadCount(room.id, req.user!.id) });
+  res.json({ messages: await loadMessages(room.id), unreadCount: await unreadCount(room.id, req.user!.id) });
 });
 
 app.post("/rooms/:id/read", requireUser, async (req: AuthedRequest, res) => {
@@ -442,20 +503,44 @@ app.post("/rooms/:id/messages", requireUser, async (req: AuthedRequest, res) => 
   if (!(await membership(room.id, req.user!.id))) return sendError(res, 403, "forbidden");
   const body = String(req.body?.body ?? "").trim();
   if (!body || body.length > 1000) return sendError(res, 400, "invalid_input");
-  const created = await query(
-    `INSERT INTO dong_messages (room_id, user_id, body) VALUES ($1, $2, $3)
-     RETURNING id, body, created_at`,
-    [room.id, req.user!.id, body],
+  const replyTo = req.body?.replyTo == null || req.body?.replyTo === "" ? null : String(req.body.replyTo);
+  if (replyTo && !isUuid(replyTo)) return sendError(res, 400, "invalid_input");
+  if (replyTo) {
+    const parent = await query<{ id: string }>(
+      `SELECT id FROM dong_messages WHERE id = $1 AND room_id = $2`,
+      [replyTo, room.id],
+    );
+    if (!parent.rows[0]) return sendError(res, 404, "not_found");
+  }
+  const created = await query<{ id: string }>(
+    `INSERT INTO dong_messages (room_id, user_id, body, reply_to) VALUES ($1, $2, $3, $4)
+     RETURNING id`,
+    [room.id, req.user!.id, body, replyTo],
   );
-  const message = {
-    ...created.rows[0],
-    user_id: req.user!.id,
-    nickname: req.user!.nickname,
-    has_avatar: Boolean(req.user!.avatar_path),
-  };
+  const messages = await loadMessages(room.id);
+  const message = messages.find((item) => item.id === created.rows[0].id);
+  if (!message) return sendError(res, 500, "request_failed");
   io.to(room.id).emit("message", message);
   await query(`UPDATE dong_rooms SET updated_at = now() WHERE id = $1`, [room.id]);
   res.status(201).json({ message });
+});
+
+app.delete("/rooms/:id/messages/:messageId", requireUser, async (req: AuthedRequest, res) => {
+  const room = await roomOr404(routeParam(req.params.id));
+  if (!room) return sendError(res, 404, "not_found");
+  if (!(await membership(room.id, req.user!.id))) return sendError(res, 403, "forbidden");
+  const messageId = routeParam(req.params.messageId);
+  if (!isUuid(messageId)) return sendError(res, 404, "not_found");
+  const updated = await query(
+    `UPDATE dong_messages
+     SET deleted_at = now()
+     WHERE id = $1 AND room_id = $2 AND user_id = $3 AND deleted_at IS NULL
+     RETURNING id`,
+    [messageId, room.id, req.user!.id],
+  );
+  if (!updated.rows[0]) return sendError(res, 404, "not_found");
+  io.to(room.id).emit("message-deleted", { id: messageId });
+  res.json({ ok: true });
 });
 
 app.post("/rooms/:id/expenses", requireUser, async (req: AuthedRequest, res) => {
@@ -603,7 +688,7 @@ app.get("/admin/overview", requireAdmin, async (_req, res) => {
        FROM dong_rooms r JOIN users u ON u.id = r.owner_id ORDER BY r.created_at DESC`,
     ),
     query(
-      `SELECT m.id, m.body, m.created_at, r.name AS room_name, u.nickname
+      `SELECT m.id, m.body, m.created_at, m.deleted_at, r.name AS room_name, u.nickname
        FROM dong_messages m
        JOIN dong_rooms r ON r.id = m.room_id
        JOIN users u ON u.id = m.user_id

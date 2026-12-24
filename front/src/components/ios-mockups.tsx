@@ -26,8 +26,8 @@ import {
   WifiHigh,
   type Icon,
 } from "@phosphor-icons/react";
-import Image from "next/image";
 import type { Locale } from "@/lib/types";
+import { DeferredNextImage } from "@/components/deferred-image";
 
 /* iOS 27 system palette, fixed so the mockups read like real iPhone screenshots in either app theme. */
 const BLUE = "#007aff";
@@ -477,7 +477,14 @@ export function SmsArrivesScreen({ label, locale, sender, sms }: { label: string
     <Phone label={label} className="bg-white">
       <StatusBar />
       <div className="absolute inset-x-0 top-9 bottom-0">
-        <Image src={`/landing/${locale}-light-sms.png`} alt="" fill sizes="236px" className="object-cover object-top" />
+        <DeferredNextImage
+          src={`/landing/${locale}-light-sms.png`}
+          alt=""
+          fill
+          sizes="236px"
+          className="object-cover object-top"
+          fallback={<ChatCircle size={28} weight="duotone" aria-hidden />}
+        />
       </div>
       <div className={`relative mx-2 mt-1 flex gap-2 rounded-[1.4rem] p-2.5 ${GLASS}`}>
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#34c759] text-white">

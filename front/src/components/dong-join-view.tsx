@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { dongFetch, DongApiError, fileUrl } from "@/lib/dong-api";
 import { AppLink } from "./app-link";
+import { DeferredImage } from "./deferred-image";
 import { useAuth } from "./auth-provider";
 import { useStore } from "./store";
 import { primaryButton, secondaryButton } from "./ui";
@@ -73,8 +74,12 @@ export function DongJoinView() {
     <div className="flex flex-col gap-5 px-5 pt-[max(env(safe-area-inset-top),1.5rem)]">
       <h1 className="text-2xl font-black tracking-tight">{t.dong.joinTitle}</h1>
       {invite.image_path ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={fileUrl(`/files/invites/${params.token}`)} alt="" className="max-h-48 w-full rounded-2xl object-cover" />
+        <DeferredImage
+          src={fileUrl(`/files/invites/${params.token}`)}
+          className="min-h-32 max-h-48 w-full rounded-2xl bg-sunken text-brand-ink"
+          imgClassName="max-h-48 w-full object-cover"
+          fallback={<UsersThree size={32} weight="duotone" aria-hidden />}
+        />
       ) : (
         <div className="grid h-32 place-items-center rounded-2xl bg-sunken text-brand-ink">
           <UsersThree size={32} weight="duotone" aria-hidden />

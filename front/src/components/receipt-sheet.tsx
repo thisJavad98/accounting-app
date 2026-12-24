@@ -1,8 +1,9 @@
 "use client";
 
-import { Camera, Image as ImageIcon } from "@phosphor-icons/react";
+import { Camera, Image as ImageIcon, Receipt } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 import { convertReceiptImage, MAX_RECEIPT_BYTES } from "@/lib/receipt";
+import { DeferredImage } from "./deferred-image";
 import { Sheet } from "./sheet";
 import { useStore } from "./store";
 import { primaryButton, secondaryButton } from "./ui";
@@ -53,9 +54,12 @@ export function ReceiptSheet() {
     <Sheet title={copy.title} description={copy.body} onClose={closeSheet}>
       <div className="flex flex-col gap-4">
         {preview && (
-          // Local object URL preview; the image is not stored in the ledger.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={preview} alt="" className="max-h-64 w-full rounded-2xl object-contain bg-sunken" />
+          <DeferredImage
+            src={preview}
+            className="min-h-40 max-h-64 w-full rounded-2xl bg-sunken text-brand-ink"
+            imgClassName="max-h-64 w-full object-contain"
+            fallback={<Receipt size={28} weight="duotone" aria-hidden />}
+          />
         )}
         <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" className="sr-only" onChange={(event) => void choose(event.target.files?.[0])} />
         <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(event) => void choose(event.target.files?.[0])} />

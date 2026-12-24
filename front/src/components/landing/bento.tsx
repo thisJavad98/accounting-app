@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowsHorizontal, Coins, CurrencyDollar, Wallet } from "@phosphor-icons/react";
+import { ArrowsHorizontal, Coins, CurrencyDollar, DeviceMobile, Wallet } from "@phosphor-icons/react";
 import {
   animate,
   AnimatePresence,
@@ -11,8 +11,8 @@ import {
   useReducedMotion,
   useTransform,
 } from "motion/react";
-import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { DeferredNextImage } from "@/components/deferred-image";
 import type { LandingCopy } from "@/lib/landing-copy";
 import { toPersianDigits } from "@/lib/format";
 import type { Locale } from "@/lib/types";
@@ -100,20 +100,22 @@ function ThemeCompare({ locale, hint }: { locale: Locale; hint: string }) {
       role="img"
       aria-label={hint}
     >
-      <Image
+      <DeferredNextImage
         src={`/landing/${locale}-light-day.png`}
         alt=""
         fill
         sizes="(min-width: 768px) 400px, 90vw"
         className="object-cover object-top"
+        fallback={<DeviceMobile size={28} weight="duotone" aria-hidden />}
       />
       <motion.div className="absolute inset-0" style={{ clipPath: clip }}>
-        <Image
+        <DeferredNextImage
           src={`/landing/${locale}-dark-day.png`}
           alt=""
           fill
           sizes="(min-width: 768px) 400px, 90vw"
           className="object-cover object-top"
+          fallback={<DeviceMobile size={28} weight="duotone" aria-hidden />}
         />
       </motion.div>
       <motion.div

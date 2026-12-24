@@ -463,7 +463,7 @@ If `ownedCount >= 3`:
 
 Room list: vertical stack `gap-2.5`. Each row is the Settings-style sunken link to `/app/dong/{id}`:
 
-- Thumbnail `size-12 rounded-2xl object-cover bg-surface`. If no image, `UsersThree` in `bg-brand-soft text-brand-ink`.
+- Thumbnail `size-12 rounded-2xl object-cover bg-surface`. If no image, `UsersThree` in `bg-brand-soft text-brand-ink`. Until a room photo loads, keep that same `UsersThree` mark in the well. If the photo fails, keep the mark.
 - Name `font-bold truncate`
 - Meta `text-xs text-muted`: `{n} عضو` and, if `owned`, ` · سازنده`
 - Caret
@@ -545,7 +545,7 @@ Image:
 - Accept `image/jpeg`, `image/png`, `image/webp`
 - Max 4 MB, matching `back/src/files.ts`
 - Picker: hidden file input + `secondaryButton` `انتخاب تصویر` with Phosphor `Image`
-- Preview: `max-h-48 w-full rounded-2xl object-cover bg-sunken`
+- Preview: `max-h-48 w-full rounded-2xl object-cover bg-sunken`. Until the preview loads, show the `Image` mark in that well.
 - Remove: `ghostButton` `حذف تصویر` clears the local preview. On edit, removing an existing image is local-only unless a later API can clear `image_path`. Current API can replace the image and cannot delete it. If the user removes a preview of an already saved image, keep the saved image and toast `حذف تصویر ذخیره‌شده در این نسخه ممکن نیست.` Do not invent a delete endpoint in the UI.
 
 ### Create submit
@@ -632,7 +632,8 @@ Debts, card, members, and delete room live on `خلاصه`. Expenses, receipts, 
 Header:
 
 - Back to `/app/dong`
-- Room image `size-[72px] rounded-2xl object-cover`. Fallback icon well.
+- Room image `size-[72px] rounded-2xl object-cover`. Fallback icon well. Until the photo loads, show `UsersThree` in that well. If the photo fails, keep the mark.
+- Profile photos, bank marks, and receipt thumbnails keep their relevant default (`UserCircle`, `Bank`, or `Receipt`) until the image loads, and again if it fails. Do not replace the approved wordmark with typed text while it loads.
 - `h1` room name
 - Meta: `{n} عضو`
 - Owner actions sit on the top row: a share icon, then `ویرایش`
@@ -705,7 +706,7 @@ Expense empty: dashed card `هنوز خرجی در این گروه نیست.` Ow
 
 ### Receipts
 
-Grid `grid-cols-2 gap-2`. Each image `rounded-2xl object-cover aspect-square bg-sunken`. Tap opens Sheet with the full image `max-h-[70dvh] object-contain`.
+Grid `grid-cols-2 gap-2`. Each image `rounded-2xl object-cover aspect-square bg-sunken`. Until a receipt loads, show `Receipt` in the well. Tap opens Sheet with the full image `max-h-[70dvh] object-contain`, with the same receipt mark until that image loads.
 
 Owner: `secondaryButton` `افزودن رسید` with `Camera` / file picker, same type and 4 MB limits as room image. Members cannot upload.
 
@@ -725,13 +726,21 @@ Bubble layout:
 - Others: align to inline-start, `bg-[var(--chat-other)] text-ink`. Light `--chat-other` is `--surface`. Dark `--chat-other` is `--elevated`.
 - Consecutive messages from the same person on the same day group tightly. The last bubble in a group keeps a small outer tail corner (`rounded-[18px]` with a 4px outer corner).
 - Nickname `text-[12px] font-bold text-brand-ink` on the first bubble of another member’s group. Own bubbles omit nickname.
-- Each member’s profile photo sits beside the last bubble of a group. If they have no photo, show the default user mark.
+- Each member’s profile photo sits beside the last bubble of a group. If they have no photo, show the default user mark. Until a photo loads, keep that default mark.
 - Time sits inside the bubble at the bottom inline-end, `text-[11px]`, own time `--chat-own-time`, other time `--chat-other-time`, 24h Persian digits
+- Own undeleted messages show one tick (`Check`) after the message is sent, and two ticks (`Checks`) after at least one other member has read the room. Accessible names: `ارسال شد` and `دیده شد`. Other members’ messages have no ticks. Deleted messages have no ticks.
 - Date pills centered above the first message of each day: `امروز`, `دیروز`, otherwise `formatDayLong`. Pill fill is `--chat-date`.
 - Body `text-[15px] leading-snug`, `dir="auto"`, preserve line breaks
+- A reply shows a quote inside the bubble: the original nickname and a one-line snippet. If the original was deleted, the snippet is `این پیام حذف شد`.
+- A deleted message stays in the thread as italic muted `این پیام حذف شد`.
+- Tap, long-press, or context menu opens a sheet `گزینه‌های پیام` with `پاسخ`. The author of an undeleted message also sees `حذف پیام`, then `پیام حذف شود؟`.
 - Stick to the latest message unless the user has scrolled up
 
-Composer: rounded pill textarea that grows from one line up to 120px, max 1000 chars, Enter sends, Shift+Enter inserts a newline. Composer text is `text-base` (16px) so focusing it does not zoom the page. Circular brand send button with Phosphor `PaperPlaneTilt`. Empty send disabled. Counter appears after 900: `{n} / ۱۰۰۰`.
+Composer: one rounded tray (`rounded-[22px] border border-line bg-surface`) holding a borderless textarea that grows from one line up to 120px, max 1000 chars, Enter sends, Shift+Enter inserts a newline. The tray uses one focus treatment: brand border and the soft brand ring. Composer text is `text-base` (16px) so focusing it does not zoom the page. Circular brand send button with Phosphor `PaperPlaneTilt`. Empty send disabled. Counter appears after 900: `{n} / ۱۰۰۰`. While replying, a strip above the field shows `پاسخ به {name}`, the snippet, and a cancel control `لغو پاسخ`. Send posts `replyTo` with the body. A failed send keeps the draft and the reply strip.
+
+`DELETE /rooms/:id/messages/:messageId` soft-deletes only the author’s own message. Members then see the deleted placeholder. The row stays in the database so admin can still read the original body, marked `حذف‌شده`.
+
+Seen is true when any other member’s `last_read_at` is at or after the message time. Opening the chat tab and the 2.5s poll both mark the room read, and the next poll refreshes ticks.
 
 On a coarse-pointer phone, the open chat tab does not pinch-zoom, double-tap zoom, or zoom when the composer is focused. Leaving the chat tab restores the normal viewport. Message scrolling and typing stay available.
 
@@ -754,6 +763,7 @@ Pulse header, pulse chips, four pulse cards.
 - Expense fail `share_mismatch`: sheet error `جمع سهم‌ها باید برابر مبلغ کل باشد.`
 - Expense fail `invalid_amount`: `مبلغ معتبر وارد کنید.`
 - Message fail: toast `پیام ارسال نشد.` keep the draft
+- Message delete fail: toast `پیام حذف نشد.`
 - 403/404 as above
 
 ### Dark mode
@@ -780,6 +790,9 @@ Receipts heading: `رسیدها`
 Add receipt: `افزودن رسید`  
 Chat heading: `گفتگو`  
 Send: `ارسال`  
+Reply: `پاسخ`  
+Delete message: `حذف پیام`  
+Deleted message: `این پیام حذف شد`  
 Delete room: `حذف گروه`
 
 ---
@@ -793,7 +806,7 @@ Delete room: `حذف گروه`
 
 1. Open `/app/dong/join/{token}`
 2. `GET /invites/:token` with no login
-3. Show room name, image, owner nickname
+3. Show room name, image, owner nickname. Until the invite photo loads, show `UsersThree` in the image well.
 4. If logged out: primary `ورود و پیوستن` → `/app/login?next=/app/dong/join/{token}` and secondary `ساخت حساب و پیوستن` → `/app/signup?next=...`
 5. If logged in: primary `پیوستن به گروه` → `POST /invites/:token/join`
 6. Success: replace to `/app/dong/{roomId}`
@@ -911,11 +924,11 @@ Each table:
 
 **گروه‌ها:** name, owner nickname, owner phone, created_at. Card number lives on the cards tab, not repeated here.
 
-**پیام‌ها:** room name, nickname, body, created_at. Body wraps. Cap is the API 200 newest.
+**پیام‌ها:** room name, nickname, body, created_at. Body wraps. Cap is the API 200 newest. A deleted message still shows its original body, followed by ` · حذف‌شده`.
 
 **خرج‌ها:** room name, title, amount, created_at.
 
-**رسیدها:** room name, created_at, thumbnail from `/files/receipts/:id` (admin cookie allowed). Thumbnails crop from the top so the receipt text stays visible. Tap opens the image on a surface sheet, with the room name and a close control. Escape also closes it.
+**رسیدها:** room name, created_at, thumbnail from `/files/receipts/:id` (admin cookie allowed). Thumbnails crop from the top so the receipt text stays visible. Until a thumbnail or preview loads, show `Receipt` in the well. Tap opens the image on a surface sheet, with the room name and a close control. Escape also closes it.
 
 **شماره کارت‌ها:** room name, owner nickname, owner phone, card grouped in fours with `-`, bank name, created_at.
 

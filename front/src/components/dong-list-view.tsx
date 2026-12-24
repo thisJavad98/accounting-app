@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { dongFetch, fileUrl } from "@/lib/dong-api";
 import { formatNumber } from "@/lib/format";
 import { AppLink } from "./app-link";
+import { DeferredImage } from "./deferred-image";
 import { DongGate } from "./dong-gate";
 import { useStore } from "./store";
 import { primaryButton, secondaryButton } from "./ui";
@@ -125,8 +126,12 @@ function DongListBody() {
                 >
                   <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-brand-soft text-brand-ink">
                     {room.image_path ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={fileUrl(`/files/rooms/${room.id}`)} alt="" className="size-12 object-cover" />
+                      <DeferredImage
+                        src={fileUrl(`/files/rooms/${room.id}`)}
+                        className="size-12"
+                        imgClassName="size-12 object-cover"
+                        fallback={<UsersThree size={22} weight="duotone" aria-hidden />}
+                      />
                     ) : (
                       <UsersThree size={22} weight="duotone" aria-hidden />
                     )}

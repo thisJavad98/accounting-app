@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, CaretLeft, Copy, ShareNetwork, UsersThree } from "@phosphor-icons/react";
+import { Bank, Camera, CaretLeft, Copy, Receipt, ShareNetwork, UsersThree } from "@phosphor-icons/react";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatDateTime } from "@/lib/dates";
@@ -11,7 +11,8 @@ import { formatMoneyInput, formatNumber } from "@/lib/format";
 import { useLivePrices } from "@/lib/use-live-prices";
 import { AppLink } from "./app-link";
 import { ChatZoomLock } from "./chat-zoom-lock";
-import { DongChat } from "./dong-chat";
+import { DeferredImage } from "./deferred-image";
+import { DongChat, type DongChatMessage } from "./dong-chat";
 import { DongGate } from "./dong-gate";
 import { DongMoney } from "./dong-money";
 import { Sheet } from "./sheet";
@@ -31,7 +32,7 @@ type Member = { id: string; nickname: string; role: string; has_avatar?: boolean
 type Share = { userId: string; amountRial: string | number; paid: boolean; nickname: string };
 type Expense = { id: string; title: string; amount_rial: string | number; created_at: string; shares: Share[] };
 type Debt = { user_id: string; nickname: string; unpaid_rial: string | number; settled: boolean };
-type Message = { id: string; body: string; created_at: string; user_id: string; nickname: string; has_avatar?: boolean };
+type Message = DongChatMessage;
 type RoomDetail = {
   room: { id: string; name: string; card_number: string | null; invitePath: string | null; isOwner: boolean; image_path: string | null };
   members: Member[];
@@ -67,8 +68,12 @@ function CardBankLine({
   return (
     <div className={`flex min-w-0 items-center gap-2 ${compact ? "" : "flex-1"}`}>
       {bank?.icon ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={`/landing/banks/${bank.icon}.svg`} alt="" width={28} height={28} className="size-7 shrink-0" />
+        <DeferredImage
+          src={`/landing/banks/${bank.icon}.svg`}
+          className="size-7 shrink-0"
+          imgClassName="size-7 object-contain"
+          fallback={<Bank size={18} weight="duotone" aria-hidden />}
+        />
       ) : null}
       <div className="min-w-0">
         {!compact && (
@@ -310,21 +315,33 @@ function DongRoomBody() {
     }
   }
 
-  async function sendChat(body: string) {
+  async function sendChat(body: string, replyTo: string | null) {
     const text = body.trim();
-    if (!text || chatBusyRef.current) return;
+    if (!text || chatBusyRef.current) return false;
     chatBusyRef.current = true;
     setChatBusy(true);
     try {
-      await dongFetch(`/rooms/${roomId}/messages`, { method: "POST", body: JSON.stringify({ body: text }) });
+      await dongFetch(`/rooms/${roomId}/messages`, { method: "POST", body: JSON.stringify({ body: text, replyTo }) });
       setChat("");
       const chatData = await dongFetch(`/rooms/${roomId}/messages`);
       setMessages(chatData.messages);
+      return true;
     } catch {
       notify(t.dong.messageFailed, "error");
+      return false;
     } finally {
       chatBusyRef.current = false;
       setChatBusy(false);
+    }
+  }
+
+  async function deleteChat(messageId: string) {
+    try {
+      await dongFetch(`/rooms/${roomId}/messages/${messageId}`, { method: "DELETE" });
+      const chatData = await dongFetch(`/rooms/${roomId}/messages`);
+      setMessages(chatData.messages);
+    } catch {
+      notify(t.dong.messageDeleteFailed, "error");
     }
   }
 
@@ -438,8 +455,12 @@ function DongRoomBody() {
         <div className={`flex items-center gap-3 ${chatTab ? "mt-3" : ""}`}>
           <span className={`grid shrink-0 place-items-center overflow-hidden rounded-2xl bg-brand-soft text-brand-ink ${chatTab ? "size-11" : "size-[72px]"}`}>
             {data.room.image_path ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={fileUrl(`/files/rooms/${roomId}`)} alt="" className={`${chatTab ? "size-11" : "size-[72px]"} object-cover`} />
+              <DeferredImage
+                src={fileUrl(`/files/rooms/${roomId}`)}
+                className={chatTab ? "size-11" : "size-[72px]"}
+                imgClassName={`${chatTab ? "size-11" : "size-[72px]"} object-cover`}
+                fallback={<UsersThree size={chatTab ? 22 : 28} weight="duotone" aria-hidden />}
+              />
             ) : (
               <UsersThree size={chatTab ? 22 : 28} weight="duotone" aria-hidden />
             )}
@@ -663,8 +684,13 @@ function DongRoomBody() {
             <div className="grid grid-cols-2 gap-2">
               {data.receipts.map((receipt) => (
                 <button key={receipt.id} type="button" onClick={() => setReceiptPreview(fileUrl(`/files/receipts/${receipt.id}`))}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={fileUrl(`/files/receipts/${receipt.id}`)} alt={t.dong.receipts} className="aspect-square w-full rounded-2xl bg-sunken object-cover" />
+                  <DeferredImage
+                    src={fileUrl(`/files/receipts/${receipt.id}`)}
+                    alt={t.dong.receipts}
+                    className="aspect-square w-full rounded-2xl bg-sunken text-brand-ink"
+                    imgClassName="aspect-square w-full object-cover"
+                    fallback={<Receipt size={28} weight="duotone" aria-hidden />}
+                  />
                 </button>
               ))}
             </div>
@@ -689,9 +715,19 @@ function DongRoomBody() {
               today: t.dong.today,
               yesterday: t.dong.yesterday,
               charCount: t.dong.charCount,
+              reply: t.dong.reply,
+              replyTo: t.dong.replyTo,
+              cancelReply: t.dong.cancelReply,
+              deleteMessage: t.dong.deleteMessage,
+              deleteMessageConfirm: t.dong.deleteMessageConfirm,
+              deletedMessage: t.dong.deletedMessage,
+              messageActions: t.dong.messageActions,
+              sent: t.dong.sent,
+              seen: t.dong.seen,
             }}
             onDraft={setChat}
-            onSend={(body) => void sendChat(body)}
+            onSend={(body, replyTo) => sendChat(body, replyTo)}
+            onDelete={(id) => void deleteChat(id)}
           />
         </section>
       )}
@@ -820,8 +856,12 @@ function DongRoomBody() {
 
       {receiptPreview && (
         <Sheet title={t.dong.receipts} onClose={() => setReceiptPreview(null)}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={receiptPreview} alt="" className="max-h-[70dvh] w-full object-contain" />
+          <DeferredImage
+            src={receiptPreview}
+            className="min-h-40 w-full bg-sunken text-brand-ink"
+            imgClassName="max-h-[70dvh] w-full object-contain"
+            fallback={<Receipt size={32} weight="duotone" aria-hidden />}
+          />
         </Sheet>
       )}
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { MagnifyingGlass, X } from "@phosphor-icons/react";
+import { MagnifyingGlass, Receipt, X } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { formatDateTime } from "@/lib/dates";
 import { dongFetch, DongApiError, fileUrl } from "@/lib/dong-api";
@@ -8,6 +8,7 @@ import { detectCardBank } from "@/lib/card-bank";
 import { formatCardDisplay, formatPhoneDisplay } from "@/lib/dong-money";
 import { formatNumber } from "@/lib/format";
 import { LogoWordmark } from "@/components/logo";
+import { DeferredImage } from "@/components/deferred-image";
 import { DongMoney } from "@/components/dong-money";
 import { StoreProvider, useStore } from "@/components/store";
 import { ToastViewport } from "@/components/toast";
@@ -16,7 +17,7 @@ import { chipClass, inputClass, primaryButton, secondaryButton } from "@/compone
 type Overview = {
   users: { id: string; phone: string; nickname: string; created_at: string }[];
   rooms: { id: string; name: string; card_number: string | null; owner_nickname: string; owner_phone: string; created_at: string; deleted_at: string | null }[];
-  messages: { id: string; body: string; room_name: string; nickname: string; created_at: string }[];
+  messages: { id: string; body: string; room_name: string; nickname: string; created_at: string; deleted_at: string | null }[];
   expenses: { id: string; title: string; amount_rial: string; room_name: string; created_at: string }[];
   receipts: { id: string; room_name: string; created_at: string }[];
 };
@@ -235,7 +236,9 @@ function AdminInner() {
                 rows={filtered.messages.map((message) => [
                   message.room_name,
                   message.nickname,
-                  <span key="body" className="inline-block max-w-md whitespace-pre-wrap break-words">{message.body}</span>,
+                  <span key="body" className="inline-block max-w-md whitespace-pre-wrap break-words">
+                    {message.deleted_at ? `${message.body} · ${copy.deleted}` : message.body}
+                  </span>,
                   formatDateTime(Date.parse(message.created_at), locale),
                 ])}
               />
@@ -262,8 +265,12 @@ function AdminInner() {
                       className="flex flex-col overflow-hidden rounded-2xl bg-surface text-start"
                       onClick={() => setPreview({ src: fileUrl(`/files/receipts/${receipt.id}`), room: receipt.room_name })}
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={fileUrl(`/files/receipts/${receipt.id}`)} alt="" className="aspect-[4/3] w-full bg-sunken object-cover object-top" />
+                      <DeferredImage
+                        src={fileUrl(`/files/receipts/${receipt.id}`)}
+                        className="aspect-[4/3] w-full bg-sunken text-brand-ink"
+                        imgClassName="aspect-[4/3] w-full object-cover object-top"
+                        fallback={<Receipt size={28} weight="duotone" aria-hidden />}
+                      />
                       <span className="flex flex-col gap-0.5 px-3 py-2.5">
                         <span className="truncate text-sm font-bold">{receipt.room_name}</span>
                         <span className="text-xs text-muted">{formatDateTime(Date.parse(receipt.created_at), locale)}</span>
@@ -304,8 +311,12 @@ function AdminInner() {
                 <X size={18} aria-hidden />
               </button>
             </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={preview.src} alt="" className="max-h-[76dvh] w-full bg-sunken object-contain" />
+            <DeferredImage
+              src={preview.src}
+              className="min-h-40 w-full bg-sunken text-brand-ink"
+              imgClassName="max-h-[76dvh] w-full object-contain"
+              fallback={<Receipt size={32} weight="duotone" aria-hidden />}
+            />
           </div>
         </div>
       )}

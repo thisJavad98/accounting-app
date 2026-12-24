@@ -1,7 +1,8 @@
 "use client";
 
-import Image from "next/image";
+import { DeviceMobile } from "@phosphor-icons/react";
 import type { Locale } from "@/lib/types";
+import { DeferredNextImage } from "@/components/deferred-image";
 
 export type Shot = "day" | "month" | "sms";
 
@@ -27,13 +28,37 @@ export function Screenshot({
       ? { day: "صفحه روزانه دخل", month: "گزارش ماهانه دخل", sms: "پنجره ثبت پیامک بانک" }[shot]
       : { day: "Dakhl day view", month: "Dakhl monthly report", sms: "Bank SMS entry sheet" }[shot];
   const common = { width: WIDTH, height: HEIGHT, sizes, priority };
+  const fallback = <DeviceMobile size={28} weight="duotone" aria-hidden />;
   if (shot !== "day") {
-    return <Image {...common} alt={alt} src={`/landing/${locale}-light-${shot}.png`} className={`h-auto w-full ${className}`} />;
+    return (
+      <DeferredNextImage
+        {...common}
+        alt={alt}
+        src={`/landing/${locale}-light-${shot}.png`}
+        wrapperClassName="w-full"
+        className={`h-auto w-full ${className}`}
+        fallback={fallback}
+      />
+    );
   }
   return (
     <>
-      <Image {...common} alt={alt} src={`/landing/${locale}-light-day.png`} className={`only-light h-auto w-full ${className}`} />
-      <Image {...common} alt={alt} src={`/landing/${locale}-dark-day.png`} className={`only-dark h-auto w-full ${className}`} />
+      <DeferredNextImage
+        {...common}
+        alt={alt}
+        src={`/landing/${locale}-light-day.png`}
+        wrapperClassName="only-light w-full"
+        className={`h-auto w-full ${className}`}
+        fallback={fallback}
+      />
+      <DeferredNextImage
+        {...common}
+        alt={alt}
+        src={`/landing/${locale}-dark-day.png`}
+        wrapperClassName="only-dark w-full"
+        className={`h-auto w-full ${className}`}
+        fallback={fallback}
+      />
     </>
   );
 }

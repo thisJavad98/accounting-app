@@ -15,6 +15,7 @@ import { AccountField, resolveAccountInput } from "./account-field";
 import { Money } from "./money";
 import { CategoryPicker } from "./category-picker";
 import { FieldSelect } from "./field-select";
+import { DeferredImage } from "./deferred-image";
 import { Sheet } from "./sheet";
 import { useStore } from "./store";
 import { TransactionDateField } from "./transaction-date-field";
@@ -148,9 +149,12 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
           <div className="flex items-center gap-3 rounded-2xl bg-sunken p-3">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface text-brand-ink">
               {icon ? (
-                // Existing local source artwork is served by the PWA shell.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={`/landing/banks/${icon}.svg`} alt="" width={24} height={24} />
+                <DeferredImage
+                  src={`/landing/banks/${icon}.svg`}
+                  className="size-6"
+                  imgClassName="size-6 object-contain"
+                  fallback={<Bank size={20} weight="duotone" aria-hidden />}
+                />
               ) : <Bank size={20} weight="duotone" aria-hidden />}
             </span>
             <span className="text-sm font-bold">{definition[locale]}</span>

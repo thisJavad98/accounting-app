@@ -1,9 +1,9 @@
 "use client";
 
 import { ArrowsClockwise, ArrowUpRight, CurrencyCircleDollar, Receipt } from "@phosphor-icons/react";
-import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { DeferredNextImage } from "@/components/deferred-image";
 import type { LandingCopy } from "@/lib/landing-copy";
 import { RELEASES } from "@/lib/releases";
 import type { Locale } from "@/lib/types";
@@ -45,13 +45,15 @@ export function NewFeatures({ copy, locale }: { copy: LandingCopy; locale: Local
           <div className="@container min-w-0">
             <div className="grid gap-3 @min-[26rem]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
               <figure className="flex flex-col items-center rounded-2xl bg-brand-soft px-4 pt-4">
-                <Image
+                <DeferredNextImage
                   src="/landing/receipt-sample.png"
                   alt={receipt.sampleAlt}
                   width={900}
                   height={1200}
                   sizes="208px"
-                  className="aspect-square h-auto w-full max-w-52 rounded-lg object-cover object-top shadow-sm"
+                  wrapperClassName="block w-full max-w-52"
+                  className="aspect-square h-auto w-full rounded-lg object-cover object-top shadow-sm"
+                  fallback={<Receipt size={28} weight="duotone" aria-hidden />}
                 />
                 <figcaption className="px-2 py-2.5 text-center text-xs font-semibold text-brand-ink">{receipt.sample}</figcaption>
               </figure>

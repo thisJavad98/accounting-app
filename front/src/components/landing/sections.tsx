@@ -3,6 +3,7 @@
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Bank,
   ChartDonut,
   ChartLineUp,
   ChatText,
@@ -18,8 +19,8 @@ import {
   Wallet,
 } from "@phosphor-icons/react";
 import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from "motion/react";
-import Image from "next/image";
 import { useRef, useState } from "react";
+import { DeferredNextImage } from "@/components/deferred-image";
 import { formatNumber } from "@/lib/format";
 import type { LandingCopy } from "@/lib/landing-copy";
 import type { Locale } from "@/lib/types";
@@ -461,7 +462,14 @@ export function BankMarquee({ copy }: { copy: LandingCopy }) {
               >
                 {mark.logo ? (
                   <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-white">
-                    <Image src={`/landing/banks/${mark.logo}.svg`} alt="" width={28} height={28} unoptimized />
+                    <DeferredNextImage
+                      src={`/landing/banks/${mark.logo}.svg`}
+                      alt=""
+                      width={28}
+                      height={28}
+                      unoptimized
+                      fallback={<Bank size={18} weight="duotone" aria-hidden />}
+                    />
                   </span>
                 ) : (
                   <span

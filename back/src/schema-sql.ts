@@ -51,6 +51,8 @@ CREATE TABLE IF NOT EXISTS dong_messages (
   room_id uuid NOT NULL REFERENCES dong_rooms(id) ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   body text NOT NULL,
+  reply_to uuid REFERENCES dong_messages(id),
+  deleted_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 

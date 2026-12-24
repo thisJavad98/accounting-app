@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { dongFetch, DongApiError, fileUrl } from "@/lib/dong-api";
 import { AppLink } from "./app-link";
+import { DeferredImage } from "./deferred-image";
 import { DongGate } from "./dong-gate";
 import { useStore } from "./store";
 import { ghostButton, inputClass, primaryButton, secondaryButton } from "./ui";
@@ -173,8 +174,12 @@ function DongNewBody() {
           <div className="flex flex-col gap-3">
             <p className="text-sm font-medium">{t.dong.roomImage}</p>
             {preview ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={preview} alt="" className="max-h-48 w-full rounded-2xl object-cover bg-sunken" />
+              <DeferredImage
+                src={preview}
+                className="min-h-32 max-h-48 w-full rounded-2xl bg-sunken text-brand-ink"
+                imgClassName="max-h-48 w-full object-cover"
+                fallback={<ImageIcon size={28} weight="duotone" aria-hidden />}
+              />
             ) : (
               <div className="grid h-32 place-items-center rounded-2xl bg-sunken text-brand-ink">
                 <ImageIcon size={28} weight="duotone" aria-hidden />
