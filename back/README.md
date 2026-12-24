@@ -1,17 +1,17 @@
-# دخل — بک‌اند
+# Dakhl backend
 
-API اکسپرس برای حساب کاربری و دنگی دنگی. دفتر مالی شخصی روی همین سرور ذخیره نمی‌شود و در IndexedDB مرورگر می‌ماند.
+The Express API handles user accounts and Dongi Dongi. Personal ledger data stays in the browser's IndexedDB.
 
-ورود فقط برای دنگی دنگی، پروفایل و APIهای مربوط لازم است.
+Sign-in is required for Dongi Dongi, user profiles, and their API endpoints.
 
-## پیش‌نیاز
+## Prerequisites
 
-- Node.js نسخهٔ ۲۰.۹ یا جدیدتر
-- PostgreSQL در حال اجرا روی `127.0.0.1:5432`
+- Node.js 20.9 or later
+- PostgreSQL running at `127.0.0.1:5432`
 
-## راه‌اندازی محلی
+## Local setup
 
-از ریشهٔ مخزن:
+Run these commands from the repository root. Skip `createdb dakhl` if the database already exists.
 
 ```bash
 createdb dakhl
@@ -21,40 +21,32 @@ npm --prefix back run db:setup
 npm --prefix back run dev
 ```
 
-اگر پایگاه `dakhl` از قبل ساخته شده، `createdb dakhl` را دوباره اجرا نکنید.
-
-اگر `DATABASE_URL` در `back/.env` کاربر یا رمز می‌خواهد، همان را در فایل بگذارید. مقدار پیش‌فرض این است:
+If PostgreSQL requires a username or password, include the credentials in `DATABASE_URL` in `back/.env`. The default connection URL is:
 
 ```text
 postgres://127.0.0.1:5432/dakhl
 ```
 
-سرور روی `http://127.0.0.1:4000` گوش می‌دهد.
-
-سلامت سرویس:
+The server listens at `http://127.0.0.1:4000`. Run the following health check and look for `{"ok":true}`.
 
 ```bash
 curl http://127.0.0.1:4000/health
 ```
 
-پاسخ موفق: `{"ok":true}`
+## Environment variables
 
-## متغیرهای محیطی
+See [back/.env.example](.env.example) for an example configuration. Keep `back/.env` out of Git.
 
-فایل نمونه: `back/.env.example`
-
-| متغیر | نقش |
+| Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | اتصال PostgreSQL |
-| `PORT` | پورت API، پیش‌فرض `4000` |
-| `SESSION_SECRET` | امضای نشست |
-| `ADMIN_PHONE` و `ADMIN_PASSWORD` | ورود پنل ادمین |
-| `UPLOAD_DIR` | پوشهٔ فایل‌های دنگی، پیش‌فرض `./uploads` |
-| `CORS_ORIGIN` | مبدأ مجاز فرانت، پیش‌فرض `http://localhost:3000` |
+| `DATABASE_URL` | PostgreSQL connection URL |
+| `PORT` | API port. Defaults to `4000`. |
+| `SESSION_SECRET` | Secret used to sign sessions |
+| `ADMIN_PHONE` and `ADMIN_PASSWORD` | Admin panel credentials |
+| `UPLOAD_DIR` | Directory for Dongi Dongi uploads. Defaults to `./uploads`. |
+| `CORS_ORIGIN` | Allowed frontend origin. Defaults to `http://localhost:3000`. |
 
-`back/.env` را در گیت نگذارید.
-
-## دستورهای دیگر
+## Other commands
 
 ```bash
 npm --prefix back start
@@ -62,9 +54,9 @@ npm --prefix back test
 npm --prefix back run typecheck
 ```
 
-فرانت باید جدا اجرا شود. راهنمای آن در [`front/README.md`](../front/README.md) است.
+To start the frontend separately, follow the [frontend setup guide](../front/README.md).
 
-برای اجرای هم‌زمان فرانت و بک از ریشه:
+To start both services, run these commands from the repository root.
 
 ```bash
 npm run db:setup

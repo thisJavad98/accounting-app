@@ -1,15 +1,15 @@
-# دخل — فرانت‌اند
+# Dakhl frontend
 
-اپ Next.js دخل. دفتر روزانه، پس‌انداز، گزارش و تنظیمات بدون ورود کار می‌کنند و داده‌شان در IndexedDB همین مرورگر می‌ماند. بخش دنگی دنگی به بک‌اند محلی نیاز دارد.
+Dakhl is a Next.js app. The daily ledger, savings, reports, and settings work without signing in and keep their data in this browser's IndexedDB. Dongi Dongi requires the backend.
 
-## پیش‌نیاز
+## Prerequisites
 
-- Node.js نسخهٔ ۲۰.۹ یا جدیدتر
-- برای دنگی دنگی: بک‌اند روی `http://127.0.0.1:4000`
+- Node.js 20.9 or later
+- For Dongi Dongi, the backend running at `http://127.0.0.1:4000`
 
-## راه‌اندازی محلی
+## Local setup
 
-از ریشهٔ مخزن:
+Run these commands from the repository root.
 
 ```bash
 npm --prefix front install
@@ -17,19 +17,15 @@ cp front/.env.example front/.env.local
 npm --prefix front run dev
 ```
 
-اپ روی [http://localhost:3000](http://localhost:3000) باز می‌شود. خود دخل در [http://localhost:3000/app](http://localhost:3000/app) است.
+Open the [landing page](http://localhost:3000), the [Dakhl app](http://localhost:3000/app), or the [admin panel](http://localhost:3000/admin). Use `localhost` to access the frontend. Opening `127.0.0.1:3000` may show a blank page.
 
-برای باز کردن لوکال از `localhost` استفاده کنید. روی این پروژه `127.0.0.1:3000` ممکن است صفحهٔ خالی نشان دهد.
+If the backend runs at a different address, set `DAKHL_BACKEND_URL` in `front/.env.local`. The default is `http://127.0.0.1:4000`.
 
-اگر بک‌اند جای دیگری است، در `front/.env.local` مقدار `DAKHL_BACKEND_URL` را عوض کنید. پیش‌فرض `http://127.0.0.1:4000` است.
+## Run with the backend
 
-صفحهٔ ادمین: [http://localhost:3000/admin](http://localhost:3000/admin)
+Follow the [backend setup guide](../back/README.md) to start the backend, then start the frontend.
 
-## اجرای هم‌زمان با بک‌اند
-
-بک‌اند را طبق [`back/README.md`](../back/README.md) بالا بیاورید، بعد فرانت را اجرا کنید.
-
-از ریشهٔ مخزن هم می‌توان هر دو را با هم اجرا کرد:
+You can also run both services from the repository root.
 
 ```bash
 npm --prefix front install
@@ -38,7 +34,7 @@ npm run db:setup
 npm run dev
 ```
 
-## دستورهای دیگر
+## Other commands
 
 ```bash
 npm --prefix front run build
@@ -49,8 +45,8 @@ npm --prefix front run lint
 npm --prefix front run test:e2e
 ```
 
-تست واحد به Node 22 نیاز دارد. تست انتها‌به‌انتها سرور تولید را روی `127.0.0.1:3001` بالا می‌آورد.
+Unit tests require Node.js 22 or later. End-to-end tests start a production server on `127.0.0.1:3001`.
 
-## موتور رسید
+## Receipt engine
 
-خواندن تصویر رسید به سرویس جدا در `receipt-engine/` وابسته است. اگر آن سرویس خاموش باشد، بقیهٔ دخل کار می‌کند و ورود دستی پیشنهاد می‌شود. راهنمای اجرا در [`receipt-engine/README.md`](../receipt-engine/README.md) است.
+Receipt image scanning uses the service in `receipt-engine/`. If the service is offline, Dakhl offers manual entry and the rest of the app stays available. See the [receipt engine setup guide](../receipt-engine/README.md).
