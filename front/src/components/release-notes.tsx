@@ -9,6 +9,7 @@ import {
   hasSeenCurrentRelease,
   markCurrentReleaseSeen,
   unseenReleases,
+  RELEASES,
   type ReleaseNote,
 } from "@/lib/releases";
 import { LogoWordmark } from "./logo";
@@ -27,6 +28,17 @@ export function ReleaseNotes() {
   const locale = settings.locale;
   const onboardingPending = !hasSeenOnboarding() && transactions.length === 0;
   const visible = open && !sheet && !onboardingPending && notes.length > 0;
+  useEffect(() => {
+    const showRelease = () => {
+      if (location.hash !== "#release-notes") return;
+      history.replaceState(history.state, "", location.pathname + location.search);
+      setNotes(RELEASES.slice(0, 1));
+      setOpen(true);
+    };
+    showRelease();
+    window.addEventListener("hashchange", showRelease);
+    return () => window.removeEventListener("hashchange", showRelease);
+  }, []);
 
   useEffect(() => {
     if (sheet || onboardingPending || hasSeenCurrentRelease()) return;

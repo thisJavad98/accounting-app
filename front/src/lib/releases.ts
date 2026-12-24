@@ -15,6 +15,25 @@ export type ReleaseNote = {
 /** Newest production release first. Add a new entry whenever production ships user-facing changes. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: "2026-12-24-background-notifications",
+    date: { fa: "۳ دی ۱۴۰۵", en: "24 December 2026" },
+    title: { fa: "اعلان پیام‌ها و یادآوری‌های دخل", en: "Messages and reminders with background notifications" },
+    items: [
+      {
+        fa: "در تنظیمات، اعلان‌های این دستگاه را برای پیام‌های جدید گروه و سهم‌های پرداخت‌نشده فعال کنید.",
+        en: "Enable device notifications in Settings for new group messages and unpaid expense shares.",
+      },
+      {
+        fa: "یادآوری ثبت خرج روزانه و خبر نسخه‌های جدید هم قابل فعال‌کردن است. هر نوع اعلان را جداگانه انتخاب کنید.",
+        en: "Choose daily expense reminders and release alerts, and customize each notification category.",
+      },
+      {
+        fa: "با اجازهٔ اعلان، مرورگرهای پشتیبانی‌شده در زمان بسته بودن دخل هم اعلان می‌گیرند. در آیفون و آیپد، نسخهٔ صفحهٔ اصلی را باز کنید.",
+        en: "Supported browsers can receive notifications while Dakhl is closed after permission is granted. On iPhone and iPad, use the Home Screen app.",
+      },
+    ],
+  },
+  {
     id: "2026-12-24-dongi-cards-onboarding",
     date: { fa: "۳ دی ۱۴۰۵", en: "24 December 2026" },
     title: { fa: "کارت‌های تسویه و راهنمای کامل‌تر", en: "Settlement cards and a fuller getting-started guide" },

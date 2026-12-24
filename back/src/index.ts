@@ -20,12 +20,15 @@ import {
   verifyPassword,
   type AuthUser,
 } from "./auth.js";
-import { query } from "./db.js";
+import { pool, query } from "./db.js";
 import { env } from "./env.js";
 import { ensureUploadDir, removeUpload, saveUpload, sendStoredFile, upload } from "./files.js";
 import { ensureSchema } from "./schema-ready.js";
 import { normalizeCardNumber, normalizeNickname, normalizePassword, normalizePhone } from "./phone.js";
 import { customSplit, equalSplit, type ShareInput } from "./split.js";
+import { hashToken } from "./auth.js";
+import { pushRouter } from "./push-routes.js";
+import { deliverPushInBackground, queueGroupPush } from "./push.js";
 
 type AuthedRequest = Request & { user?: AuthUser };
 
@@ -49,6 +52,7 @@ app.use(async (_req, _res, next) => {
 });
 
 const authLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 40, standardHeaders: true, legacyHeaders: false });
+app.use("/push", pushRouter);
 
 function sendError(res: Response, status: number, error: string) {
   res.status(status).json({ error });
@@ -267,6 +271,10 @@ app.post("/auth/login", authLimit, async (req, res) => {
 });
 
 app.post("/auth/logout", async (req, res) => {
+  const token: unknown = req.body?.pushDeviceToken;
+  if (typeof token === "string" && /^[a-zA-Z0-9_-]{32,128}$/.test(token)) {
+    await query("UPDATE push_subscriptions SET user_id = NULL WHERE device_token_hash = $1", [hashToken(token)]);
+  }
   await destroyUserSession(req);
   clearSessionCookie(res, SESSION_COOKIE);
   res.json({ ok: true });
@@ -559,13 +567,26 @@ app.post("/rooms/:id/messages", requireUser, async (req: AuthedRequest, res) => 
     );
     if (!parent.rows[0]) return sendError(res, 404, "not_found");
   }
-  const created = await query<{ id: string }>(
-    `INSERT INTO dong_messages (room_id, user_id, body, reply_to) VALUES ($1, $2, $3, $4)
-     RETURNING id`,
-    [room.id, req.user!.id, body, replyTo],
-  );
+  const client = await pool.connect();
+  let messageId: string;
+  try {
+    await client.query("BEGIN");
+    const created = await client.query<{ id: string }>(
+      `INSERT INTO dong_messages (room_id, user_id, body, reply_to) VALUES ($1, $2, $3, $4) RETURNING id`,
+      [room.id, req.user!.id, body, replyTo],
+    );
+    messageId = created.rows[0].id;
+    await queueGroupPush(client, "chat", `chat:${messageId}`, room, req.user!.id);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  deliverPushInBackground();
   const messages = await loadMessages(room.id);
-  const message = messages.find((item) => item.id === created.rows[0].id);
+  const message = messages.find((item) => item.id === messageId);
   if (!message) return sendError(res, 500, "request_failed");
   io.to(room.id).emit("message", message);
   await query(`UPDATE dong_rooms SET updated_at = now() WHERE id = $1`, [room.id]);
@@ -607,19 +628,32 @@ app.post("/rooms/:id/expenses", requireUser, async (req: AuthedRequest, res) => 
     return sendError(res, 400, error instanceof Error ? error.message : "invalid_input");
   }
   if (shares.some((share) => !memberIds.includes(share.userId))) return sendError(res, 400, "invalid_share");
-  const expense = await query(
-    `INSERT INTO dong_expenses (room_id, title, amount_rial) VALUES ($1, $2, $3) RETURNING *`,
-    [room.id, title, amountRial],
-  );
-  for (const share of shares) {
-    const paid = share.userId === room.owner_id;
-    await query(
-      `INSERT INTO dong_shares (expense_id, user_id, amount_rial, paid, paid_at)
-       VALUES ($1, $2, $3, $4, CASE WHEN $4 THEN now() ELSE NULL END)`,
-      [expense.rows[0].id, share.userId, share.amountRial, paid],
+  const client = await pool.connect();
+  let expense;
+  try {
+    await client.query("BEGIN");
+    expense = await client.query(
+      `INSERT INTO dong_expenses (room_id, title, amount_rial) VALUES ($1, $2, $3) RETURNING *`,
+      [room.id, title, amountRial],
     );
+    for (const share of shares) {
+      const paid = share.userId === room.owner_id;
+      await client.query(
+        `INSERT INTO dong_shares (expense_id, user_id, amount_rial, paid, paid_at)
+         VALUES ($1, $2, $3, $4, CASE WHEN $4 THEN now() ELSE NULL END)`,
+        [expense.rows[0].id, share.userId, share.amountRial, paid],
+      );
+    }
+    await queueGroupPush(client, "debt", `expense:${expense.rows[0].id}`, room, req.user!.id);
+    await client.query(`UPDATE dong_rooms SET updated_at = now() WHERE id = $1`, [room.id]);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
   }
-  await query(`UPDATE dong_rooms SET updated_at = now() WHERE id = $1`, [room.id]);
+  deliverPushInBackground();
   res.status(201).json({ expense: expense.rows[0], shares });
 });
 

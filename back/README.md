@@ -62,3 +62,15 @@ To start both services, run these commands from the repository root.
 npm run db:setup
 npm run dev
 ```
+
+## Background notifications
+
+Web Push uses a device subscription created from Settings after the user allows notifications. Group alerts attach to the signed-in user. Logging out detaches that device from group alerts. Personal expense reminders and release alerts also work without an account.
+
+Generate VAPID keys once using the installed `web-push` library and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT`. Keep the private key stable across deployments. Set `APP_ORIGIN` to the frontend origin and `CRON_SECRET` to a random secret. Keep secrets in the local environment or the production project's encrypted environment variables.
+
+The schedules in `back/vercel.json` run expense and unpaid-share reminders daily at 17:30 UTC, around 21:00–22:00 in Tehran on the Hobby plan. Maintenance runs daily at 08:00 UTC, checks the published frontend release catalog, retries pending deliveries, and removes old queue records. New chat messages and expense shares enqueue deliveries in the same database transaction as the event and start delivery immediately after commit.
+
+Delivery failures remain in the database queue for retry. Expired subscriptions are removed on HTTP 404 or 410. Push services can hold accepted messages while a device is offline, subject to their TTL. Browser permission, operating system settings, network connectivity, and push service availability affect delivery.
+
+The backend stores the last expense-entry date for opted-in device reminders. Amounts, transaction titles, and personal ledger records stay in the local ledger. On iOS and iPadOS, users must install the PWA on the Home Screen and enable notifications from a direct interaction. Notifications can be disabled or customized separately on each device.

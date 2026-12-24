@@ -10,6 +10,7 @@ import { StoreProvider } from "@/components/store";
 import { ToastViewport } from "@/components/toast";
 import { ReleaseNotes } from "@/components/release-notes";
 import { WhatsNew } from "@/components/whats-new";
+import { PushLifecycle } from "@/components/push-lifecycle";
 
 export const metadata: Metadata = { title: "دخل | Dakhl" };
 
@@ -27,6 +28,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
       <Suspense fallback={<AppSplash />}>
         <StoreProvider>
           <AuthProvider>
+          <PushLifecycle />
           <OfflineBanner />
           <main className="flex flex-1 flex-col pb-48">{children}</main>
           <BottomNav />

@@ -12,4 +12,9 @@ export const env = {
   adminPassword: process.env.ADMIN_PASSWORD ?? "",
   uploadDir: resolve(process.cwd(), process.env.UPLOAD_DIR ?? "./uploads"),
   corsOrigin: process.env.CORS_ORIGIN ?? "http://localhost:3000",
+  appOrigin: (process.env.APP_ORIGIN ?? process.env.CORS_ORIGIN ?? "http://localhost:3000").replace(/\/$/, ""),
+  vapidPublicKey: process.env.VAPID_PUBLIC_KEY ?? "",
+  vapidPrivateKey: process.env.VAPID_PRIVATE_KEY ?? "",
+  vapidSubject: process.env.VAPID_SUBJECT ?? "",
+  cronSecret: process.env.CRON_SECRET ?? "",
 };

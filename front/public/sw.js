@@ -1,4 +1,4 @@
-const CACHE = "dakhl-shell-2026-12-24-dongi-groups";
+const CACHE = "dakhl-shell-2026-12-24-push";
 const SHELL = [
   "/app",
   "/app/transactions",
@@ -130,12 +130,62 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil((async () => {
     const target = new URL(event.notification.data?.url || "/app/reports/savings", self.location.origin);
-    if (target.origin !== self.location.origin || !target.pathname.startsWith("/app")) return;
+    if (target.origin !== self.location.origin || !(target.pathname === "/app" || target.pathname.startsWith("/app/"))) return;
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const existing = windows.find((client) => new URL(client.url).pathname.startsWith("/app"));
     if (existing) {
       await existing.navigate(target.href);
       await existing.focus();
     } else await self.clients.openWindow(target.href);
+  })());
+});
+
+const PUSH_STATE = "dakhl-push-state";
+const PUSH_STATE_URL = new URL("/__push-settings", self.location.origin).href;
+
+self.addEventListener("message", (event) => {
+  const source = event.source;
+  if (!source || !("url" in source) || new URL(source.url).origin !== self.location.origin) return;
+  if (event.data?.type === "PUSH_SETTINGS") {
+    event.waitUntil((async () => {
+      const cache = await caches.open(PUSH_STATE);
+      await cache.put(PUSH_STATE_URL, Response.json(event.data.config));
+    })());
+  } else if (event.data?.type === "CLEAR_PUSH_SETTINGS") {
+    event.waitUntil(caches.delete(PUSH_STATE));
+  }
+});
+
+self.addEventListener("push", (event) => {
+  event.waitUntil((async () => {
+    let payload = {};
+    try { payload = event.data?.json() ?? {}; } catch { /* Display a generic notification for malformed payloads. */ }
+    const title = typeof payload?.title === "string" && payload.title ? payload.title.slice(0, 200) : "دخل | Dakhl";
+    const body = typeof payload?.body === "string" ? payload.body.slice(0, 500) : "اعلان جدیدی در دخل دارید.";
+    let url = "/app";
+    try {
+      const target = new URL(payload?.url ?? "/app", self.location.origin);
+      if (target.origin === self.location.origin && (target.pathname === "/app" || target.pathname.startsWith("/app/"))) url = target.pathname + target.search + target.hash;
+    } catch { /* Use the app home for invalid notification destinations. */ }
+    await self.registration.showNotification(title, {
+      body, icon: "/icons/192", badge: "/icons/192",
+      tag: typeof payload?.tag === "string" ? payload.tag.slice(0, 150) : "dakhl-notification",
+      data: { url, kind: payload?.kind, id: payload?.id },
+    });
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) client.postMessage({ type: "DAKHL_PUSH", kind: payload?.kind });
+  })());
+});
+
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil((async () => {
+    const configResponse = await (await caches.open(PUSH_STATE)).match(PUSH_STATE_URL);
+    if (!configResponse || !event.oldSubscription) return;
+    const config = await configResponse.json();
+    const subscription = event.newSubscription ?? await self.registration.pushManager.subscribe(event.oldSubscription.options);
+    await fetch("/api/backend/push/subscription", {
+      method: "POST", credentials: "include", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...config, subscription: subscription.toJSON() }),
+    });
   })());
 });

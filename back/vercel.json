@@ -1,0 +1,6 @@
+{
+  "crons": [
+    { "path": "/push/jobs/daily", "schedule": "30 17 * * *" },
+    { "path": "/push/jobs/maintenance", "schedule": "0 8 * * *" }
+  ]
+}

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { dongFetch, type DongUser } from "@/lib/dong-api";
+import { pushDeviceToken } from "@/lib/push-client";
 
 type AuthContextValue = {
   user: DongUser | null;
@@ -69,7 +70,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     async logout() {
       setLoggingOut(true);
-      await dongFetch("/auth/logout", { method: "POST" });
+      let pushDevice: string | null = null;
+      try { pushDevice = pushDeviceToken(); } catch { /* Storage can be disabled. */ }
+      await dongFetch("/auth/logout", { method: "POST", body: JSON.stringify({ pushDeviceToken: pushDevice }) });
       setUser(null);
     },
     async updateNickname(nickname) {
