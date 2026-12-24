@@ -149,7 +149,9 @@ self.addEventListener("message", (event) => {
   if (event.data?.type === "PUSH_SETTINGS") {
     event.waitUntil((async () => {
       const cache = await caches.open(PUSH_STATE);
-      await cache.put(PUSH_STATE_URL, Response.json(event.data.config));
+      await cache.put(PUSH_STATE_URL, new Response(JSON.stringify(event.data.config), {
+        headers: { "content-type": "application/json" },
+      }));
     })());
   } else if (event.data?.type === "CLEAR_PUSH_SETTINGS") {
     event.waitUntil(caches.delete(PUSH_STATE));

@@ -7,6 +7,17 @@ function worker() {
   const handlers = new Map<string, ((event: unknown) => void)[]>();
   const notifications: { title: string; options: NotificationOptions }[] = [];
   const opened: string[] = [];
+  const cached = new Map<string, Response>();
+  const caches = {
+    async open() {
+      return {
+        async put(key: string, value: Response) { cached.set(key, value); },
+        async match(key: string) { return cached.get(key); },
+      };
+    },
+  };
+  class WorkerResponse extends Response {}
+  Object.defineProperty(WorkerResponse, "json", { value: undefined });
   const self = {
     location: { origin: "https://dakhl.example" },
     addEventListener(name: string, handler: (event: unknown) => void) {
@@ -18,13 +29,13 @@ function worker() {
       async openWindow(url: string) { opened.push(url); },
     },
   };
-  runInNewContext(readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8"), { self, URL, Response });
+  runInNewContext(readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8"), { self, URL, Response: WorkerResponse, caches });
   async function dispatch(name: string, event: Record<string, unknown>) {
     const work: Promise<unknown>[] = [];
     for (const handler of handlers.get(name) ?? []) handler({ ...event, waitUntil(promise: Promise<unknown>) { work.push(promise); } });
     await Promise.all(work);
   }
-  return { notifications, opened, dispatch };
+  return { notifications, opened, dispatch, cached };
 }
 
 test("background push displays a notification without any app window", async () => {
@@ -33,6 +44,17 @@ test("background push displays a notification without any app window", async () 
   assert.equal(sw.notifications.length, 1);
   assert.equal(sw.notifications[0].title, "Trip");
   assert.equal(sw.notifications[0].options.data.url, "/app/dong/test?tab=chat");
+});
+
+test("subscription renewal settings persist without the static Response.json API", async () => {
+  const sw = worker();
+  await sw.dispatch("message", {
+    source: { url: "https://dakhl.example/app/settings" },
+    data: { type: "PUSH_SETTINGS", config: { deviceToken: "test-device", locale: "fa" } },
+  });
+  const response = sw.cached.get("https://dakhl.example/__push-settings");
+  assert.ok(response);
+  assert.deepEqual(await response.json(), { deviceToken: "test-device", locale: "fa" });
 });
 
 test("malformed push still produces a visible fallback and external destinations are rejected", async () => {
