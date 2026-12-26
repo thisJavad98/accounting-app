@@ -300,11 +300,12 @@ app.post("/auth/signup", authLimit, async (req, res) => {
   const nickname = normalizeNickname(String(req.body?.nickname ?? ""));
   const password = normalizePassword(String(req.body?.password ?? ""));
   if (!phone || !nickname || !password) return sendError(res, 400, "invalid_input");
+  if (req.body?.acceptedTerms !== true || req.body?.termsVersion !== "2026-12-26") return sendError(res, 400, "terms_required");
   try {
     const created = await query<AuthUser>(
-      `INSERT INTO users (phone, nickname, password_hash) VALUES ($1, $2, $3)
+      `INSERT INTO users (phone, nickname, password_hash, terms_accepted_at, terms_version) VALUES ($1, $2, $3, now(), $4)
        RETURNING id, phone, nickname, avatar_path`,
-      [phone, nickname, await hashPassword(password)],
+      [phone, nickname, await hashPassword(password), "2026-12-26"],
     );
     const user = created.rows[0];
     await issueUserTokens(res, user.id);

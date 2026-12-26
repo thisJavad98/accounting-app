@@ -212,6 +212,7 @@ const fa = {
     pwaBody: "از منوی مرورگر گزینه «نصب برنامه» یا «افزودن به صفحه اصلی» را انتخاب کنید.",
   },
   footer: "داده‌های شما فقط در همین مرورگر ذخیره می‌شود.",
+  terms: "قوانین و مقررات",
 };
 
 export type LandingCopy = typeof fa;
@@ -426,6 +427,7 @@ const en: LandingCopy = {
     pwaBody: "Open the browser menu and choose Install app or Add to Home Screen.",
   },
   footer: "Your data is stored only in this browser.",
+  terms: "Terms and Conditions",
 };
 
 export const landingCopy: Record<Locale, LandingCopy> = { fa, en };

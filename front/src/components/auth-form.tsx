@@ -35,7 +35,8 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [nickname, setNickname] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<{ phone?: string; nickname?: string; password?: string }>({});
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{ phone?: string; nickname?: string; password?: string; terms?: string }>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const copy = t.auth;
@@ -51,13 +52,14 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     if (mode === "signup" && !normalizeNicknameInput(nickname)) nextErrors.nickname = copy.nicknameError;
     if (mode === "signup" && (password.length < 6 || password.length > 72)) nextErrors.password = copy.passwordError;
     if (mode === "login" && !password) nextErrors.password = copy.passwordError;
+    if (mode === "signup" && !acceptedTerms) nextErrors.terms = copy.termsError;
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
 
     setBusy(true);
     setError("");
     try {
-      if (mode === "signup") await signup(phone, nickname, password);
+      if (mode === "signup") await signup(phone, nickname, password, acceptedTerms);
       else await login(phone, password);
       router.replace(next);
     } catch (err) {
@@ -66,6 +68,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       if (status === 429 || code === "rate_limited") setError(copy.errors.rate_limited);
       else if (code === "phone_taken") setFieldErrors({ phone: copy.errors.phone_taken });
       else if (code === "invalid_credentials") setError(copy.errors.invalid_credentials);
+      else if (code === "terms_required") setFieldErrors({ terms: copy.errors.terms_required });
       else if (code === "invalid_input") setError(copy.errors.invalid_input);
       else setError(copy.errors.request_failed);
     } finally {
@@ -151,6 +154,31 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           {mode === "signup" && <span className="text-xs leading-relaxed text-muted">{copy.passwordHelper}</span>}
           {fieldErrors.password && <span className="text-sm text-danger">{fieldErrors.password}</span>}
         </label>
+        {mode === "signup" && (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-start gap-3 text-sm font-medium">
+              <input
+                id="accept-terms"
+                type="checkbox"
+                className="mt-1 size-5 shrink-0 accent-brand"
+                checked={acceptedTerms}
+                disabled={busy}
+                aria-invalid={Boolean(fieldErrors.terms)}
+                aria-label={copy.acceptTermsLabel}
+                aria-describedby={fieldErrors.terms ? "accept-terms-error" : undefined}
+                onChange={(event) => setAcceptedTerms(event.target.checked)}
+              />
+              <p className="leading-relaxed">
+                {copy.acceptTermsBefore && <label htmlFor="accept-terms">{copy.acceptTermsBefore}</label>}
+                <AppLink href="/terms" className="font-semibold text-brand-ink underline-offset-4 hover:underline">
+                  {copy.termsLink}
+                </AppLink>
+                <label htmlFor="accept-terms">{copy.acceptTermsAfter}</label>
+              </p>
+            </div>
+            {fieldErrors.terms && <span id="accept-terms-error" className="text-sm text-danger">{fieldErrors.terms}</span>}
+          </div>
+        )}
         {error && <p className="text-sm font-semibold text-danger" role="alert">{error}</p>}
         {fieldErrors.phone === copy.errors.phone_taken && (
           <AppLink href={`/app/login?next=${encodeURIComponent(next)}`} className="text-sm font-semibold text-brand-ink">

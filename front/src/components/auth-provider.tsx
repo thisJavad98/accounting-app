@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { dongFetch, type DongUser } from "@/lib/dong-api";
+import { TERMS_VERSION } from "@/lib/terms";
 import { pushDeviceToken } from "@/lib/push-client";
 
 type AuthContextValue = {
@@ -10,7 +11,7 @@ type AuthContextValue = {
   loggingOut: boolean;
   refresh: () => Promise<void>;
   login: (phone: string, password: string) => Promise<DongUser>;
-  signup: (phone: string, nickname: string, password: string) => Promise<DongUser>;
+  signup: (phone: string, nickname: string, password: string, acceptedTerms: boolean) => Promise<DongUser>;
   logout: () => Promise<void>;
   updateNickname: (nickname: string) => Promise<DongUser>;
   updateAvatar: (file: File) => Promise<DongUser>;
@@ -62,8 +63,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(data.user);
       return data.user;
     },
-    async signup(phone, nickname, password) {
-      const data = await dongFetch("/auth/signup", { method: "POST", body: JSON.stringify({ phone, nickname, password }) });
+    async signup(phone, nickname, password, acceptedTerms) {
+      const data = await dongFetch("/auth/signup", { method: "POST", body: JSON.stringify({ phone, nickname, password, acceptedTerms, termsVersion: TERMS_VERSION }) });
       setLoggingOut(false);
       setUser(data.user);
       return data.user;

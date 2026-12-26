@@ -445,6 +445,19 @@ export function SettingsView() {
           {fa ? "بازگردانی آخرین تراکنش‌های پاک‌شده" : "Recover last cleared transactions"}
         </button>
       </Section>
+      <AppLink
+        href="/terms"
+        className="flex min-h-14 items-center gap-3 rounded-2xl bg-sunken p-3 text-start"
+      >
+        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
+          <BookOpen size={22} weight="duotone" aria-hidden />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="font-bold">{t.settings.terms}</span>
+          <span className="text-xs text-muted">{t.settings.termsHint}</span>
+        </span>
+        <CaretRight size={18} weight="bold" className="shrink-0 text-faint rtl:rotate-180" aria-hidden />
+      </AppLink>
       {backup && (
         <Sheet title={fa ? "پیش‌نمایش بازیابی" : "Restore preview"} onClose={() => { if (!busy) setBackup(null); }}>
           <div className="flex flex-col gap-4">

@@ -53,6 +53,7 @@ for (const mode of ["login", "signup"] as const) {
     await page.locator('input[type="tel"]').fill("09120000000");
     if (mode === "signup") await page.locator('input[autocomplete="nickname"]').fill("Invite member");
     await page.locator('input[type="password"]').fill("Valid password");
+    if (mode === "signup") await page.getByRole("checkbox").check();
     await page.locator('form button[type="submit"]').click();
     await expect(page).toHaveURL(new RegExp(`/app/dong/${roomId}$`));
     await expect(page.getByRole("heading", { name: "Shared trip", exact: true })).toBeVisible();

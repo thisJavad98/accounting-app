@@ -633,6 +633,7 @@ export function FinalCta({ copy, locale }: { copy: LandingCopy; locale: Locale }
           <LogoWordmark height={24} alt={copy.brand} tone="orange" />
         </span>
         <span>{copy.tagline} {copy.footer}</span>
+        <a href="/terms" className="font-semibold text-ink underline-offset-4 hover:underline">{copy.terms}</a>
         <button
           type="button"
           onClick={() => setLandingLocale(locale === "fa" ? "en" : "fa")}

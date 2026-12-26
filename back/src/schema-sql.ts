@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS users (
   nickname text NOT NULL,
   password_hash text NOT NULL,
   avatar_path text,
+  terms_accepted_at timestamptz,
+  terms_version text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 

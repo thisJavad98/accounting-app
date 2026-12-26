@@ -105,6 +105,8 @@ Forms:
 - Room members see nicknames. Do not show another member phone number in the room UI. The room API returns phones; the client must omit them from member rows.
 - Card numbers are visible to room members because they are needed to settle. Admin may also see them. Mask nothing in the room after the user is a member; copy is the action.
 - Session cookie is httpOnly. The UI never stores the password.
+- Creating a Dongi Dongi account requires an unchecked-by-default checkbox that accepts the Terms and Conditions. The words «قوانین و مقررات» link to `/terms`. Signup stays blocked until the box is checked, and `POST /auth/signup` rejects a request that does not send `acceptedTerms: true` with the current terms version.
+- `/terms` is the public Terms and Conditions page. Settings and the landing footer also link to it.
 
 ### Locale strings
 
