@@ -6,17 +6,17 @@ import express, { type NextFunction, type Request, type Response } from "express
 import { rateLimit } from "express-rate-limit";
 import { Server } from "socket.io";
 import {
-  ADMIN_COOKIE,
-  SESSION_COOKIE,
   adminFromRequest,
-  clearSessionCookie,
-  createAdminSession,
-  createUserSession,
+  adminNeedsUpgrade,
   destroyAdminSession,
   destroyUserSession,
   hashPassword,
-  setSessionCookie,
+  issueAdminTokens,
+  issueUserTokens,
+  refreshAdminAccess,
+  refreshUserAccess,
   userFromRequest,
+  userNeedsUpgrade,
   verifyPassword,
   type AuthUser,
 } from "./auth.js";
@@ -244,8 +244,7 @@ app.post("/auth/signup", authLimit, async (req, res) => {
       [phone, nickname, await hashPassword(password)],
     );
     const user = created.rows[0];
-    const token = await createUserSession(user.id);
-    setSessionCookie(res, SESSION_COOKIE, token);
+    await issueUserTokens(res, user.id);
     res.status(201).json({ user: publicUser(user) });
   } catch (error) {
     if ((error as { code?: string }).code === "23505") return sendError(res, 409, "phone_taken");
@@ -265,8 +264,13 @@ app.post("/auth/login", authLimit, async (req, res) => {
   if (!user || !(await verifyPassword(password, user.password_hash))) {
     return sendError(res, 401, "invalid_credentials");
   }
-  const token = await createUserSession(user.id);
-  setSessionCookie(res, SESSION_COOKIE, token);
+  await issueUserTokens(res, user.id);
+  res.json({ user: publicUser(user) });
+});
+
+app.post("/auth/refresh", authLimit, async (req, res) => {
+  const user = await refreshUserAccess(req, res);
+  if (!user) return sendError(res, 401, "unauthorized");
   res.json({ user: publicUser(user) });
 });
 
@@ -275,14 +279,14 @@ app.post("/auth/logout", async (req, res) => {
   if (typeof token === "string" && /^[a-zA-Z0-9_-]{32,128}$/.test(token)) {
     await query("UPDATE push_subscriptions SET user_id = NULL WHERE device_token_hash = $1", [hashToken(token)]);
   }
-  await destroyUserSession(req);
-  clearSessionCookie(res, SESSION_COOKIE);
+  await destroyUserSession(req, res);
   res.json({ ok: true });
 });
 
 app.get("/auth/me", async (req, res) => {
   const user = await userFromRequest(req);
   if (!user) return sendError(res, 401, "unauthorized");
+  if (await userNeedsUpgrade(req)) await issueUserTokens(res, user.id);
   res.json({ user: publicUser(user) });
 });
 
@@ -747,19 +751,23 @@ app.post("/admin/login", authLimit, async (req, res) => {
   if (!env.adminPhone || !env.adminPassword || phone !== env.adminPhone || password !== env.adminPassword) {
     return sendError(res, 401, "invalid_credentials");
   }
-  const token = await createAdminSession();
-  setSessionCookie(res, ADMIN_COOKIE, token);
+  await issueAdminTokens(res);
+  res.json({ ok: true });
+});
+
+app.post("/admin/refresh", authLimit, async (req, res) => {
+  if (!(await refreshAdminAccess(req, res))) return sendError(res, 401, "unauthorized");
   res.json({ ok: true });
 });
 
 app.post("/admin/logout", async (req, res) => {
-  await destroyAdminSession(req);
-  clearSessionCookie(res, ADMIN_COOKIE);
+  await destroyAdminSession(req, res);
   res.json({ ok: true });
 });
 
 app.get("/admin/me", async (req, res) => {
   if (!(await adminFromRequest(req))) return sendError(res, 401, "unauthorized");
+  if (await adminNeedsUpgrade(req)) await issueAdminTokens(res);
   res.json({ ok: true });
 });
 

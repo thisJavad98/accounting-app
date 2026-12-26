@@ -10,6 +10,11 @@ export class DongApiError extends Error {
   }
 }
 
+const NO_REFRESH = new Set(["/auth/login", "/auth/signup", "/auth/refresh", "/admin/login", "/admin/refresh"]);
+
+let userRefresh: Promise<boolean> | null = null;
+let adminRefresh: Promise<boolean> | null = null;
+
 async function parse(response: Response) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -19,17 +24,41 @@ async function parse(response: Response) {
   return data;
 }
 
-export async function dongFetch(path: string, init: RequestInit = {}) {
+function refreshSession(admin: boolean) {
+  const current = admin ? adminRefresh : userRefresh;
+  if (current) return current;
+  const pending = fetch(admin ? "/api/backend/admin/refresh" : "/api/backend/auth/refresh", {
+    method: "POST",
+    credentials: "include",
+  }).then((response) => response.ok).catch(() => false).finally(() => {
+    if (admin) adminRefresh = null;
+    else userRefresh = null;
+  });
+  if (admin) adminRefresh = pending;
+  else userRefresh = pending;
+  return pending;
+}
+
+async function send(path: string, init: RequestInit) {
   const headers = new Headers(init.headers);
   if (init.body && !(init.body instanceof FormData) && !headers.has("content-type")) {
     headers.set("content-type", "application/json");
   }
+  return fetch(`/api/backend${path}`, {
+    ...init,
+    headers,
+    credentials: "include",
+  });
+}
+
+export async function dongFetch(path: string, init: RequestInit = {}) {
   try {
-    const response = await fetch(`/api/backend${path}`, {
-      ...init,
-      headers,
-      credentials: "include",
-    });
+    let response = await send(path, init);
+    const route = path.split("?")[0] ?? path;
+    if (response.status === 401 && !NO_REFRESH.has(route)) {
+      const refreshed = await refreshSession(route.startsWith("/admin"));
+      if (refreshed) response = await send(path, init);
+    }
     return parse(response);
   } catch (error) {
     if (error instanceof DongApiError) throw error;

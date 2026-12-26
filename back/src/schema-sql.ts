@@ -24,6 +24,16 @@ CREATE TABLE IF NOT EXISTS admin_sessions (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS refresh_tokens (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  token_hash text NOT NULL UNIQUE,
+  role text NOT NULL CHECK (role IN ('user', 'admin')),
+  user_id uuid REFERENCES users(id) ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL,
+  revoked_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS dong_rooms (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   owner_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -89,6 +99,7 @@ CREATE TABLE IF NOT EXISTS dong_files (
 
 CREATE INDEX IF NOT EXISTS users_phone_idx ON users (phone);
 CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions (user_id);
+CREATE INDEX IF NOT EXISTS refresh_tokens_user_idx ON refresh_tokens (user_id);
 CREATE INDEX IF NOT EXISTS dong_rooms_owner_idx ON dong_rooms (owner_id);
 CREATE INDEX IF NOT EXISTS dong_rooms_invite_idx ON dong_rooms (invite_token);
 CREATE INDEX IF NOT EXISTS dong_members_user_idx ON dong_members (user_id);
