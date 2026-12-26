@@ -1,6 +1,8 @@
 "use client";
 
 import { MagnifyingGlass, Receipt, X } from "@phosphor-icons/react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { formatDateTime } from "@/lib/dates";
 import { dongFetch, DongApiError, fileUrl } from "@/lib/dong-api";
@@ -35,6 +37,7 @@ export default function AdminPage() {
 
 function AdminInner() {
   const { t, settings } = useStore();
+  const router = useRouter();
   const copy = t.admin;
   const locale = settings.locale;
   const [ready, setReady] = useState(false);
@@ -220,6 +223,8 @@ function AdminInner() {
               <AdminRecords
                 empty={copy.empty}
                 headers={[copy.rooms, copy.owner, copy.phone, copy.created]}
+                rowHrefs={filtered.rooms.map((room) => `/admin/rooms/${room.id}`)}
+                onOpen={(href) => router.push(href)}
                 rows={filtered.rooms.map((room) => [
                   room.deleted_at ? `${room.name} · ${copy.deleted}` : room.name,
                   room.owner_nickname,
@@ -332,24 +337,36 @@ function EmptyState({ text }: { text: string }) {
   return <p className="rounded-2xl bg-surface px-4 py-8 text-center text-sm text-muted">{text}</p>;
 }
 
-function AdminRecords({ headers, rows, empty, wrap }: { headers: string[]; rows: ReactNode[][]; empty: string; wrap?: number }) {
+function AdminRecords({ headers, rows, empty, wrap, rowHrefs, onOpen }: { headers: string[]; rows: ReactNode[][]; empty: string; wrap?: number; rowHrefs?: string[]; onOpen?: (href: string) => void }) {
   if (rows.length === 0) return <EmptyState text={empty} />;
   return (
     <>
       <div className="flex flex-col gap-2 md:hidden">
-        {rows.map((row, index) => (
-          <article key={index} className="rounded-2xl bg-surface p-4">
-            <div className="text-base font-bold">{row[0]}</div>
-            <dl className="mt-3 flex flex-col gap-2">
-              {row.slice(1).map((cell, cellIndex) => (
-                <div key={cellIndex} className="flex items-start justify-between gap-3 text-sm">
-                  <dt className="shrink-0 text-muted">{headers[cellIndex + 1]}</dt>
-                  <dd className="min-w-0 text-end font-medium">{cell}</dd>
-                </div>
-              ))}
-            </dl>
-          </article>
-        ))}
+        {rows.map((row, index) => {
+          const href = rowHrefs?.[index];
+          const body = (
+            <>
+              <div className="text-base font-bold">{row[0]}</div>
+              <dl className="mt-3 flex flex-col gap-2">
+                {row.slice(1).map((cell, cellIndex) => (
+                  <div key={cellIndex} className="flex items-start justify-between gap-3 text-sm">
+                    <dt className="shrink-0 text-muted">{headers[cellIndex + 1]}</dt>
+                    <dd className="min-w-0 text-end font-medium">{cell}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          );
+          return href ? (
+            <Link key={index} href={href} className="rounded-2xl bg-surface p-4 active:scale-[0.99]">
+              {body}
+            </Link>
+          ) : (
+            <article key={index} className="rounded-2xl bg-surface p-4">
+              {body}
+            </article>
+          );
+        })}
       </div>
       <div className="hidden w-fit max-w-full self-start overflow-auto rounded-2xl bg-surface md:block">
         <table className="text-sm">
@@ -361,13 +378,22 @@ function AdminRecords({ headers, rows, empty, wrap }: { headers: string[]; rows:
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, index) => (
-              <tr key={index} className="border-t border-line/80 hover:bg-sunken/60">
-                {row.map((cell, cellIndex) => (
-                  <td key={cellIndex} className={`px-4 py-3 align-top ${cellIndex === 0 ? "font-semibold" : ""} ${wrap === cellIndex ? "" : "whitespace-nowrap"}`}>{cell}</td>
-                ))}
-              </tr>
-            ))}
+            {rows.map((row, index) => {
+              const href = rowHrefs?.[index];
+              return (
+                <tr
+                  key={index}
+                  className={`border-t border-line/80 hover:bg-sunken/60 ${href ? "cursor-pointer" : ""}`}
+                  onClick={href && onOpen ? () => onOpen(href) : undefined}
+                >
+                  {row.map((cell, cellIndex) => (
+                    <td key={cellIndex} className={`px-4 py-3 align-top ${cellIndex === 0 ? "font-semibold" : ""} ${wrap === cellIndex ? "" : "whitespace-nowrap"}`}>
+                      {href && cellIndex === 0 ? <Link href={href} className="font-semibold text-ink" onClick={(event) => event.stopPropagation()}>{cell}</Link> : cell}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

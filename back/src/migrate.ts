@@ -8,4 +8,12 @@ export async function migrate() {
   await query(`ALTER TABLE dong_rooms ADD COLUMN IF NOT EXISTS deleted_at timestamptz`);
   await query(`ALTER TABLE dong_messages ADD COLUMN IF NOT EXISTS reply_to uuid REFERENCES dong_messages(id)`);
   await query(`ALTER TABLE dong_messages ADD COLUMN IF NOT EXISTS deleted_at timestamptz`);
+  await query(`ALTER TABLE dong_expenses ADD COLUMN IF NOT EXISTS payer_id uuid REFERENCES users(id)`);
+  await query(
+    `UPDATE dong_expenses e
+     SET payer_id = r.owner_id
+     FROM dong_rooms r
+     WHERE e.room_id = r.id AND e.payer_id IS NULL`,
+  );
+  await query(`ALTER TABLE dong_expenses ALTER COLUMN payer_id SET NOT NULL`);
 }

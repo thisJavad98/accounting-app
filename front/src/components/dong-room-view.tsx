@@ -32,25 +32,27 @@ function isRoomTab(value: string | null): value is RoomTab {
 type PaymentCard = { number: string; firstName: string; lastName: string };
 type Member = { id: string; nickname: string; role: string; has_avatar?: boolean; cards: PaymentCard[] };
 type Share = { userId: string; amountRial: string | number; paid: boolean; nickname: string };
-type Expense = { id: string; title: string; amount_rial: string | number; created_at: string; shares: Share[] };
+type Expense = { id: string; title: string; amount_rial: string | number; created_at: string; payer_id: string; payer_nickname: string; shares: Share[] };
 type Debt = { user_id: string; nickname: string; unpaid_rial: string | number; settled: boolean };
 type Message = DongChatMessage;
 type RoomDetail = {
-  room: { id: string; name: string; invitePath: string | null; isOwner: boolean; image_path: string | null };
+  room: { id: string; name: string; invitePath: string | null; isOwner: boolean; image_path: string | null; deleted_at?: string | null };
   members: Member[];
   expenses: Expense[];
   receipts: { id: string }[];
   debts: Debt[];
+  messages?: Message[];
 };
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const EMPTY_CARD: PaymentCard = { number: "", firstName: "", lastName: "" };
 
-export function DongRoomView() {
+export function DongRoomView({ mode = "member" }: { mode?: "member" | "admin" }) {
+  if (mode === "admin") return <DongRoomBody mode="admin" />;
   return (
     <DongGate>
-      <DongRoomBody />
+      <DongRoomBody mode="member" />
     </DongGate>
   );
 }
@@ -88,7 +90,7 @@ function CardBankLine({
   );
 }
 
-function DongRoomBody() {
+function DongRoomBody({ mode }: { mode: "member" | "admin" }) {
   const { t, settings, notify } = useStore();
   const { user } = useAuth();
   const params = useParams<{ roomId: string }>();
@@ -96,6 +98,7 @@ function DongRoomBody() {
   const pathname = usePathname();
   const search = useSearchParams();
   const roomId = params.roomId;
+  const admin = mode === "admin";
   const tab: RoomTab = isRoomTab(search.get("tab")) ? search.get("tab") as RoomTab : "summary";
   const locale = settings.locale;
   const { irrPerUsd } = useLivePrices(settings.currency);
@@ -127,6 +130,16 @@ function DongRoomBody() {
 
   const load = useCallback(async () => {
     try {
+      if (admin) {
+        const detail = await dongFetch(`/admin/rooms/${roomId}`);
+        setData(detail);
+        setMessages(detail.messages ?? []);
+        setUnread(0);
+        setStatus("ready");
+        setError("");
+        setChatDropped(false);
+        return;
+      }
       const detail = await dongFetch(`/rooms/${roomId}`);
       setData(detail);
       const chatData = await dongFetch(`/rooms/${roomId}/messages`);
@@ -139,69 +152,91 @@ function DongRoomBody() {
       setError("");
       setChatDropped(false);
     } catch (err) {
+      if (err instanceof DongApiError && err.status === 401 && admin) {
+        router.replace("/admin");
+        return;
+      }
       if (err instanceof DongApiError && err.status === 404) setStatus("missing");
       else if (err instanceof DongApiError && err.status === 403) setStatus("forbidden");
       else {
-        setError(t.dong.loadError);
+        setError(admin ? t.admin.loadError : t.dong.loadError);
         setStatus("ready");
       }
     }
-  }, [roomId, t.dong.loadError]);
+  }, [admin, roomId, router, t.admin.loadError, t.dong.loadError]);
 
   useEffect(() => {
     let alive = true;
-    void dongFetch(`/rooms/${roomId}`)
-      .then(async (detail) => {
-        if (!alive) return;
-        setData(detail);
-        const chatData = await dongFetch(`/rooms/${roomId}/messages`);
-        if (!alive) return;
-        setMessages(chatData.messages);
-        setUnread(tabRef.current === "chat" ? 0 : Number(chatData.unreadCount ?? 0));
-        if (tabRef.current === "chat") {
-          void dongFetch(`/rooms/${roomId}/read`, { method: "POST" }).then(() => notifyDongUnread()).catch(() => undefined);
-        }
-        setStatus("ready");
-        setError("");
-        setChatDropped(false);
-      })
-      .catch((err) => {
-        if (!alive) return;
-        if (err instanceof DongApiError && err.status === 404) setStatus("missing");
-        else if (err instanceof DongApiError && err.status === 403) setStatus("forbidden");
-        else {
-          setError(t.dong.loadError);
+    const request = admin
+      ? dongFetch(`/admin/rooms/${roomId}`).then((detail) => {
+          if (!alive) return;
+          setData(detail);
+          setMessages(detail.messages ?? []);
+          setUnread(0);
           setStatus("ready");
-        }
-      });
+          setError("");
+          setChatDropped(false);
+        })
+      : dongFetch(`/rooms/${roomId}`).then(async (detail) => {
+          if (!alive) return;
+          setData(detail);
+          const chatData = await dongFetch(`/rooms/${roomId}/messages`);
+          if (!alive) return;
+          setMessages(chatData.messages);
+          setUnread(tabRef.current === "chat" ? 0 : Number(chatData.unreadCount ?? 0));
+          if (tabRef.current === "chat") {
+            void dongFetch(`/rooms/${roomId}/read`, { method: "POST" }).then(() => notifyDongUnread()).catch(() => undefined);
+          }
+          setStatus("ready");
+          setError("");
+          setChatDropped(false);
+        });
+    void request.catch((err) => {
+      if (!alive) return;
+      if (err instanceof DongApiError && err.status === 401 && admin) {
+        router.replace("/admin");
+        return;
+      }
+      if (err instanceof DongApiError && err.status === 404) setStatus("missing");
+      else if (err instanceof DongApiError && err.status === 403) setStatus("forbidden");
+      else {
+        setError(admin ? t.admin.loadError : t.dong.loadError);
+        setStatus("ready");
+      }
+    });
     return () => {
       alive = false;
     };
-  }, [roomId, t.dong.loadError]);
+  }, [admin, roomId, router, t.admin.loadError, t.dong.loadError]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      void dongFetch(`/rooms/${roomId}/messages`)
-        .then((chatData) => {
-          setMessages(chatData.messages);
-          setChatDropped(false);
-          if (tabRef.current === "chat") {
-            setUnread(0);
-            void dongFetch(`/rooms/${roomId}/read`, { method: "POST" }).then(() => notifyDongUnread()).catch(() => undefined);
-          } else {
-            setUnread(Number(chatData.unreadCount ?? 0));
-          }
-        })
-        .catch(() => setChatDropped(true));
+      const request = admin
+        ? dongFetch(`/admin/rooms/${roomId}`).then((detail) => {
+            setData(detail);
+            setMessages(detail.messages ?? []);
+            setChatDropped(false);
+          })
+        : dongFetch(`/rooms/${roomId}/messages`).then((chatData) => {
+            setMessages(chatData.messages);
+            setChatDropped(false);
+            if (tabRef.current === "chat") {
+              setUnread(0);
+              void dongFetch(`/rooms/${roomId}/read`, { method: "POST" }).then(() => notifyDongUnread()).catch(() => undefined);
+            } else {
+              setUnread(Number(chatData.unreadCount ?? 0));
+            }
+          });
+      void request.catch(() => setChatDropped(true));
     }, 2500);
     return () => window.clearInterval(timer);
-  }, [roomId]);
+  }, [admin, roomId]);
 
   useEffect(() => {
     tabRef.current = tab;
-    if (tab !== "chat" || status !== "ready") return;
+    if (admin || tab !== "chat" || status !== "ready") return;
     void dongFetch(`/rooms/${roomId}/read`, { method: "POST" }).then(() => notifyDongUnread()).catch(() => undefined);
-  }, [roomId, status, tab]);
+  }, [admin, roomId, status, tab]);
 
   const totalRial = useMemo(
     () => displayAmountToRial(amount, settings.currency, irrPerUsd),
@@ -231,7 +266,7 @@ function DongRoomBody() {
     else query.set("tab", next);
     const suffix = query.size ? `?${query.toString()}` : "";
     router.replace(`${pathname}${suffix}`, { scroll: false });
-    if (next === "chat") {
+    if (next === "chat" && !admin) {
       setUnread(0);
       void dongFetch(`/rooms/${roomId}/read`, { method: "POST" }).then(() => notifyDongUnread()).catch(() => undefined);
     }
@@ -418,7 +453,7 @@ function DongRoomBody() {
     return (
       <div className="flex flex-col gap-4 px-5 pt-[max(env(safe-area-inset-top),1.5rem)]">
         <p className="text-sm font-semibold text-danger">{status === "missing" ? t.dong.roomMissing : t.dong.notMember}</p>
-        <AppLink href="/app/dong" className={secondaryButton}>{t.dong.backToDong}</AppLink>
+        <AppLink href={admin ? "/admin" : "/app/dong"} className={secondaryButton}>{admin ? t.admin.backToGroups : t.dong.backToDong}</AppLink>
       </div>
     );
   }
@@ -452,15 +487,15 @@ function DongRoomBody() {
   );
 
   return (
-    <div className={chatTab ? "flex h-[100dvh] min-h-0 flex-col overflow-hidden pb-[calc(6.75rem+env(safe-area-inset-bottom))] -mb-48" : "flex flex-col gap-5 px-5 pt-[max(env(safe-area-inset-top),1.5rem)] pb-6"}>
-      {chatTab && <ChatZoomLock />}
+    <div className={chatTab ? `flex min-h-0 flex-col overflow-hidden ${admin ? "h-[100dvh]" : "h-[100dvh] pb-[calc(6.75rem+env(safe-area-inset-bottom))] -mb-48"}` : `flex flex-col gap-5 px-5 pt-[max(env(safe-area-inset-top),1.5rem)] ${admin ? "pb-8" : "pb-6"}`}>
+      {chatTab && !admin && <ChatZoomLock />}
       <div className={chatTab ? "shrink-0 px-5 pt-[max(env(safe-area-inset-top),1.5rem)]" : "flex flex-col gap-5"}>
         <div className="flex items-center justify-between gap-2">
-          <AppLink href="/app/dong" className="inline-flex min-h-8 w-fit shrink-0 items-center gap-1 text-sm font-semibold text-muted">
+          <AppLink href={admin ? "/admin" : "/app/dong"} className="inline-flex min-h-8 w-fit shrink-0 items-center gap-1 text-sm font-semibold text-muted">
             <CaretLeft size={16} weight="bold" className="rtl:rotate-180" aria-hidden />
-            {t.dong.back}
+            {admin ? t.admin.backToGroups : t.dong.back}
           </AppLink>
-          {data.room.isOwner && (
+          {!admin && data.room.isOwner && (
             <div className="flex items-center gap-2">
               {inviteUrl && (
                 <button
@@ -495,9 +530,10 @@ function DongRoomBody() {
           <div className="min-w-0">
             <h1 className={`truncate font-black tracking-tight ${chatTab ? "text-lg" : "text-2xl"}`}>{data.room.name}</h1>
             <p className="text-sm text-muted">{t.dong.members(formatNumber(data.members.length, locale, 0))}</p>
+            {admin && data.room.deleted_at && <p className="text-xs font-semibold text-danger">{t.admin.deleted}</p>}
           </div>
         </div>
-        {myUnpaid > 0 && (
+        {!admin && myUnpaid > 0 && (
           <div role="status" className={`flex items-center justify-between gap-3 rounded-2xl bg-danger/10 px-3 py-2.5 ${chatTab ? "mt-3" : ""}`}>
             <p className="text-sm font-bold text-danger">{t.dong.stillDebtor}</p>
             <DongMoney rial={myUnpaid} className="shrink-0 text-sm font-black text-danger" />
@@ -567,7 +603,7 @@ function DongRoomBody() {
                         </div>
                         {!settled && <DongMoney rial={unpaid} className="shrink-0 text-sm font-black" />}
                       </div>
-                      {data.room.isOwner && !settled && (
+                      {!admin && data.room.isOwner && !settled && (
                         <button
                           type="button"
                           className="mt-2.5 inline-flex h-10 w-full items-center justify-center rounded-full bg-surface text-sm font-semibold text-ink active:scale-[0.98]"
@@ -603,12 +639,14 @@ function DongRoomBody() {
                 ))}
               </ul>
             )}
-            <button type="button" className={secondaryButton} onClick={() => {
-              setCardError("");
-              setCardDraft([myCards[0] ?? EMPTY_CARD, myCards[1] ?? EMPTY_CARD]);
-            }}>
-              {myCards.length ? t.dong.editCards : t.dong.addCards}
-            </button>
+            {!admin && (
+              <button type="button" className={secondaryButton} onClick={() => {
+                setCardError("");
+                setCardDraft([myCards[0] ?? EMPTY_CARD, myCards[1] ?? EMPTY_CARD]);
+              }}>
+                {myCards.length ? t.dong.editCards : t.dong.addCards}
+              </button>
+            )}
           </section>
 
           <div className="flex flex-col gap-2">
@@ -626,7 +664,7 @@ function DongRoomBody() {
             </ul>
           </div>
 
-          {data.room.isOwner && (
+          {!admin && data.room.isOwner && (
             <button type="button" className={dangerButton} onClick={() => void deleteRoom()}>
               {confirmDelete ? t.dong.deleteConfirm : t.dong.deleteRoom}
             </button>
@@ -636,13 +674,13 @@ function DongRoomBody() {
 
       {tab === "expenses" && (
         <section id="dong-panel-expenses" role="tabpanel" aria-labelledby="dong-tab-expenses" className="flex flex-col gap-3">
-          {data.room.isOwner && (
+          {!admin && (
             <button type="button" className={primaryButton} onClick={() => setExpenseOpen(true)}>{t.dong.addExpense}</button>
           )}
           {data.expenses.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-line px-5 py-7">
               <p className="font-bold">{t.dong.expensesEmpty}</p>
-              <p className="mt-1 text-sm text-muted">{data.room.isOwner ? t.dong.expensesEmptyOwner : t.dong.expensesEmptyMember}</p>
+              {!admin && <p className="mt-1 text-sm text-muted">{t.dong.expensesEmptyOwner}</p>}
             </div>
           ) : (
             data.expenses.map((expense) => {
@@ -652,6 +690,7 @@ function DongRoomBody() {
                   <div className="flex items-start justify-between gap-3 px-4 pb-3 pt-3.5">
                     <div className="min-w-0">
                       <p className="truncate font-bold">{expense.title}</p>
+                      <p className="mt-0.5 text-xs text-muted">{t.dong.paidBy(expense.payer_nickname)}</p>
                       <p className="mt-0.5 text-xs text-muted">{formatDateTime(Date.parse(expense.created_at), locale)}</p>
                       <p className="mt-1 text-xs font-semibold text-muted">
                         {t.dong.shareProgress(formatNumber(paidCount, locale, 0), formatNumber(expense.shares.length, locale, 0))}
@@ -661,7 +700,7 @@ function DongRoomBody() {
                   </div>
                   <ul>
                     {expense.shares.map((share) => {
-                      const canToggle = data.room.isOwner && share.userId !== user?.id;
+                      const canToggle = !admin && data.room.isOwner && share.userId !== expense.payer_id;
                       const busy = shareBusy === `${expense.id}:${share.userId}`;
                       const mine = share.userId === user?.id;
                       const member = data.members.find((item) => item.id === share.userId);
@@ -704,7 +743,7 @@ function DongRoomBody() {
 
       {tab === "receipts" && (
         <section id="dong-panel-receipts" role="tabpanel" aria-labelledby="dong-tab-receipts" className="flex flex-col gap-3">
-          {data.room.isOwner && (
+          {!admin && data.room.isOwner && (
             <>
               <input ref={receiptRef} className="hidden" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => void uploadReceipt(e.target.files?.[0])} />
               <button type="button" className={secondaryButton} onClick={() => receiptRef.current?.click()}>
@@ -742,6 +781,7 @@ function DongRoomBody() {
             draft={chat}
             dropped={chatDropped}
             busy={chatBusy}
+            readOnly={admin}
             copy={{
               chatEmpty: t.dong.chatEmpty,
               chatDropped: t.dong.chatDropped,

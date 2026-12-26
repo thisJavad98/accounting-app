@@ -63,11 +63,11 @@ const fa = {
       "نام نمایشی و عکس پروفایل خود را از بخش حساب ویرایش کنید.",
     ],
     dongExpensesTitle: "خرج را ثبت کنید، سهم‌ها را ببینید",
-    dongExpensesBody: "سازندهٔ گروه از بخش «خرج‌ها» مبلغ و عنوان هر هزینه را وارد می‌کند.",
+    dongExpensesBody: "هر عضو گروه از بخش «خرج‌ها» مبلغ و عنوان هزینه را وارد می‌کند.",
     dongExpensesDetails: [
       "مبلغ را مساوی بین اعضا تقسیم کنید یا سهم هر نفر را دستی وارد کنید.",
       "در تقسیم دستی، جمع سهم‌ها باید با مبلغ کل برابر باشد.",
-      "اعضا سهم خود و ماندهٔ پرداخت‌نشدهٔ افراد را می‌بینند.",
+      "سهم کسی که خرج را ثبت کرده تسویه حساب می‌شود و اعضا ماندهٔ پرداخت‌نشده را می‌بینند.",
       "سازنده می‌تواند تصویر رسیدهای گروه را در بخش «رسیدها» اضافه کند.",
     ],
     dongCardsTitle: "کارت‌های تسویه در همان گروه",
@@ -828,7 +828,8 @@ const fa = {
     expenses: "خرج‌ها",
     expensesEmpty: "هنوز خرجی در این گروه نیست.",
     expensesEmptyOwner: "مبلغ را وارد کنید تا بین اعضا تقسیم شود.",
-    expensesEmptyMember: "وقتی سازنده خرج ثبت کند، سهم شما اینجا می‌آید.",
+    expensesEmptyMember: "مبلغ را وارد کنید تا بین اعضا تقسیم شود.",
+    paidBy: (name: string) => `پرداخت‌کننده: ${name}`,
     markPaid: "ثبت تسویه",
     markUnpaid: "برگشت به بدهکار",
     paySaveError: "وضعیت پرداخت ذخیره نشد.",
@@ -918,6 +919,7 @@ const fa = {
     room: "گروه",
     body: "متن",
     amount: "مبلغ",
+    backToGroups: "گروه‌ها",
   },
 };
 
@@ -986,11 +988,11 @@ const en: Dictionary = {
       "Edit your display name and profile photo from your account.",
     ],
     dongExpensesTitle: "Add an expense and split the shares",
-    dongExpensesBody: "The group creator enters each expense title and total in Expenses.",
+    dongExpensesBody: "Any group member can enter an expense title and total in Expenses.",
     dongExpensesDetails: [
       "Split equally between members or enter each share manually.",
       "Custom shares must add up to the expense total.",
-      "Members can see their shares and everyone's unpaid balances.",
+      "The member who recorded the expense is marked settled, and everyone can see unpaid balances.",
       "The creator can add receipt images in the Receipts tab.",
     ],
     dongCardsTitle: "Keep settlement cards in the group",
@@ -1738,7 +1740,8 @@ const en: Dictionary = {
     expenses: "Expenses",
     expensesEmpty: "No expenses in this group yet.",
     expensesEmptyOwner: "Enter an amount to split it among members.",
-    expensesEmptyMember: "When the creator adds an expense, your share appears here.",
+    expensesEmptyMember: "Enter an amount to split it among members.",
+    paidBy: (name: string) => `Paid by ${name}`,
     markPaid: "Record settlement",
     markUnpaid: "Mark unpaid",
     paySaveError: "Payment status was not saved.",
@@ -1828,6 +1831,7 @@ const en: Dictionary = {
     room: "Group",
     body: "Message",
     amount: "Amount",
+    backToGroups: "Groups",
   },
 };
 

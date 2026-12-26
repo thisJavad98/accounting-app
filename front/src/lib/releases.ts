@@ -15,6 +15,25 @@ export type ReleaseNote = {
 /** Newest production release first. Add a new entry whenever production ships user-facing changes. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: "2026-12-26-member-expenses",
+    date: { fa: "۵ دی ۱۴۰۵", en: "26 December 2026" },
+    title: { fa: "هر عضو گروه می‌تواند خرج ثبت کند", en: "Any group member can add an expense" },
+    items: [
+      {
+        fa: "در دَنگی دُنگی، همهٔ اعضای گروه می‌توانند از بخش خرج‌ها هزینه ثبت کنند، نه فقط سازنده.",
+        en: "In Dongi Dongi, every group member can add an expense, not only the creator.",
+      },
+      {
+        fa: "سهم کسی که خرج را ثبت کرده تسویه حساب می‌شود. سازنده همچنان بقیهٔ سهم‌ها را تسویه می‌کند.",
+        en: "The member who recorded the expense is marked settled. The creator still settles the other shares.",
+      },
+      {
+        fa: "روی هر خرج نام پرداخت‌کننده دیده می‌شود.",
+        en: "Each expense shows who paid.",
+      },
+    ],
+  },
+  {
     id: "2026-12-24-pwa-group-invites",
     date: { fa: "۳ دی ۱۴۰۵", en: "24 December 2026" },
     title: { fa: "ادامهٔ دعوت گروه در برنامهٔ نصب‌شده", en: "Continue group invites in installed Dakhl" },

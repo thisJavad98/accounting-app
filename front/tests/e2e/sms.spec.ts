@@ -25,7 +25,7 @@ test("clipboard import requires review, preserves rial fields and deduplicates a
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL }]);
   await context.addInitScript((text) => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-24-pwa-group-invites");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-26-member-expenses");
     Object.defineProperty(navigator, "clipboard", {
       value: {
         readText: async () => {
@@ -76,7 +76,7 @@ test("the iPhone guide tests the offline-capable import path without writing rec
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
   await page.addInitScript(() => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-24-pwa-group-invites");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-26-member-expenses");
   });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/app/settings/sms-ios");

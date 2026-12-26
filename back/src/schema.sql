@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS dong_messages (
 CREATE TABLE IF NOT EXISTS dong_expenses (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   room_id uuid NOT NULL REFERENCES dong_rooms(id) ON DELETE CASCADE,
+  payer_id uuid NOT NULL REFERENCES users(id),
   title text NOT NULL,
   amount_rial bigint NOT NULL CHECK (amount_rial > 0),
   created_at timestamptz NOT NULL DEFAULT now()

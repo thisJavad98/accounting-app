@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 async function prepare(page: import("@playwright/test").Page, denied = false) {
   await page.addInitScript(({ denied }) => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-24-pwa-group-invites");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-26-member-expenses");
     let permission: NotificationPermission = denied ? "denied" : "default";
     Object.defineProperty(Notification, "permission", { configurable: true, get: () => permission });
     Notification.requestPermission = async () => { permission = denied ? "denied" : "granted"; return permission; };

@@ -148,7 +148,7 @@ export async function queueDailyReminders() {
      JOIN dong_shares sh ON sh.expense_id = e.id
      WHERE r.deleted_at IS NULL AND NOT sh.paid AND sh.amount_rial > 0`,
   );
-  for (const room of rooms.rows) await queueGroupPush(pool, "debt", `debt:${day}:${room.id}`, room, room.owner_id);
+  for (const room of rooms.rows) await queueGroupPush(pool, "debt", `debt:${day}:${room.id}`, room, "");
 }
 
 export async function queueReleaseNotifications() {

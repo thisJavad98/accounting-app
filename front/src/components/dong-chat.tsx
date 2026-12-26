@@ -54,6 +54,7 @@ export function DongChat({
   dropped,
   copy,
   busy,
+  readOnly = false,
   onDraft,
   onSend,
   onDelete,
@@ -65,6 +66,7 @@ export function DongChat({
   dropped: boolean;
   copy: ChatCopy;
   busy?: boolean;
+  readOnly?: boolean;
   onDraft: (value: string) => void;
   onSend: (body: string, replyTo: string | null) => boolean | Promise<boolean>;
   onDelete: (id: string) => void;
@@ -130,6 +132,7 @@ export function DongChat({
   }
 
   function openActions(message: DongChatMessage) {
+    if (readOnly) return;
     setConfirmDelete(false);
     setAction(message);
   }
@@ -253,7 +256,7 @@ export function DongChat({
           </ul>
         )}
       </div>
-      <form
+      {!readOnly && <form
         className="shrink-0 bg-bg px-2 pb-2 pt-1"
         onSubmit={(event) => {
           event.preventDefault();
@@ -303,8 +306,8 @@ export function DongChat({
             </button>
           </div>
         </div>
-      </form>
-      {action && (
+      </form>}
+      {action && !readOnly && (
         <Sheet title={copy.messageActions} onClose={() => setAction(null)}>
           <div className="flex flex-col gap-2">
             <button type="button" className="rounded-2xl bg-sunken px-4 py-3 text-start text-sm font-bold" onClick={() => startReply(action)}>

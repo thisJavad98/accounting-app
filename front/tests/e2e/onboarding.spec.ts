@@ -49,7 +49,7 @@ for (const copy of locales) {
   test(`complete ${copy.locale} onboarding and tour fit the viewport and replay`, async ({ page, context, baseURL }) => {
     await context.addCookies([{ name: "dk_lang", value: copy.locale, url: baseURL! }]);
     await page.addInitScript(() => {
-      localStorage.setItem("dakhl:release-notes:seen", "2026-12-24-pwa-group-invites");
+      localStorage.setItem("dakhl:release-notes:seen", "2026-12-26-member-expenses");
     });
     await page.goto("/app");
     const dialog = page.locator("dialog[open]");
@@ -93,7 +93,7 @@ test("SMS sheet focuses without a border and keeps input focus feedback", async 
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
   await page.addInitScript(() => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-24-pwa-group-invites");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-26-member-expenses");
   });
   await page.goto("/app");
   await page.getByRole("button", { name: "Add", exact: true }).click();

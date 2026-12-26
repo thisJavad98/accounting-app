@@ -685,24 +685,25 @@ List newest first. Card `rounded-2xl bg-sunken`:
 
 - Title, total `Money`, time `formatDateTime`, and progress `{paid} از {total} تسویه`
 - Share rows sit in the same card, separated by `border-line`. Each row: avatar, nickname plus ` · شما` for the viewer, status `تسویه` or `بدهکار`, share amount. The viewer’s own unpaid row uses `bg-danger/10`
-- Owner sees a full-width `h-10` pill under another member’s share: unpaid `ثبت تسویه` (`bg-success/12 text-success`), paid `برگشت به بدهکار` (`bg-surface text-ink`). Calls the share PATCH. Owner own share stays paid and has no toggle. Disable the pills while a share save is in flight.
+- Each expense shows `پرداخت‌کننده: {nickname}` for the member who recorded it. That member’s share starts settled and has no paid toggle.
+- Owner sees a full-width `h-10` pill under every share except the payer’s: unpaid `ثبت تسویه` (`bg-success/12 text-success`), paid `برگشت به بدهکار` (`bg-surface text-ink`). Calls the share PATCH. Disable the pills while a share save is in flight.
 
-Owner primary: `ثبت خرج` opens Sheet `ثبت خرج`.
+Any member primary: `ثبت خرج` opens Sheet `ثبت خرج`.
 
 Calculator sheet, top to bottom:
 
 1. Title field. Label `عنوان خرج`. Empty title saves as API default `خرج`. Placeholder is not the label. Helper optional.
 2. Amount field. Label `مبلغ کل`. Settings currency. `dir="ltr"`. Convert to integer `amountRial` before POST. Amount must be > 0.
 3. Split chips: `مساوی` (default) and `دستی`.
-4. Equal mode: helper `مبلغ بین همهٔ اعضا تقسیم می‌شود.` Preview list of nickname + computed share. Compute with the same remainder rule as `equalSplit`: leftover 1 rial goes to the first members in the members array order. Show the preview so the owner sees unequal rial leftovers.
+4. Equal mode: helper `مبلغ بین همهٔ اعضا تقسیم می‌شود.` Preview list of nickname + computed share. Compute with the same remainder rule as `equalSplit`: leftover 1 rial goes to the first members in the members array order. Show the preview so the member sees unequal rial leftovers.
 5. Custom mode: one amount field per member, including owner. Live remainder line: `مانده تقسیم: {amount}`. Remainder must be 0. If not 0, primary stays disabled and remainder uses `text-danger`. Zero-amount shares are allowed by the API (`amount_rial >= 0`) but at least the total must match.
 6. Primary `ثبت خرج`. Busy `در حال ثبت…`.
 
 On success close the sheet, refresh room, toast `خرج ثبت شد.`
 
-Members do not see `ثبت خرج`.
+Every member sees `ثبت خرج`. `POST /rooms/:id/expenses` accepts any member of the group.
 
-Expense empty: dashed card `هنوز خرجی در این گروه نیست.` Owner body `مبلغ را وارد کنید تا بین اعضا تقسیم شود.` Member body `وقتی سازنده خرج ثبت کند، سهم شما اینجا می‌آید.`
+Expense empty: dashed card `هنوز خرجی در این گروه نیست.` Body `مبلغ را وارد کنید تا بین اعضا تقسیم شود.`
 
 ### Receipts
 
@@ -922,7 +923,7 @@ Each table:
 
 **کاربران:** nickname, phone, created_at. No password hash. No ledger totals.
 
-**گروه‌ها:** name, owner nickname, owner phone, created_at. Card number lives on the cards tab, not repeated here.
+**گروه‌ها:** name, owner nickname, owner phone, created_at. Card number lives on the cards tab, not repeated here. Clicking a group opens `/admin/rooms/{id}` and shows that group with the same summary, expenses, receipts, and chat layout as the app. The admin view is read-only: no add expense, settlement, card edit, receipt upload, chat send, invite, edit, or delete. A deleted group still opens and is marked `حذف‌شده`.
 
 **پیام‌ها:** room name, nickname, body, created_at. Body wraps. Cap is the API 200 newest. A deleted message still shows its original body, followed by ` · حذف‌شده`.
 

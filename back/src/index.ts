@@ -192,6 +192,69 @@ function publicMessage(row: MessageRow) {
   };
 }
 
+async function loadRoomDetail(room: {
+  id: string;
+  owner_id: string;
+  name: string;
+  image_path: string | null;
+  invite_token: string;
+  card_number: string | null;
+  created_at: string;
+  deleted_at: string | null;
+}, viewerId: string | null) {
+  const members = await query(
+    `SELECT u.id, u.nickname, u.phone, m.role, (u.avatar_path IS NOT NULL) AS has_avatar,
+            coalesce(m.payment_cards,
+              CASE WHEN m.role = 'owner' AND $2::text IS NOT NULL
+                   THEN jsonb_build_array(jsonb_build_object('number', $2::text, 'firstName', '', 'lastName', ''))
+                   ELSE '[]'::jsonb END
+            ) AS cards
+     FROM dong_members m JOIN users u ON u.id = m.user_id
+     WHERE m.room_id = $1 ORDER BY m.joined_at`,
+    [room.id, room.card_number],
+  );
+  const expenses = await query(
+    `SELECT e.id, e.title, e.amount_rial, e.created_at, e.payer_id, payer.nickname AS payer_nickname,
+            coalesce(json_agg(json_build_object(
+              'userId', s.user_id, 'amountRial', s.amount_rial, 'paid', s.paid, 'nickname', u.nickname
+            ) ORDER BY u.nickname) FILTER (WHERE s.user_id IS NOT NULL), '[]') AS shares
+     FROM dong_expenses e
+     JOIN users payer ON payer.id = e.payer_id
+     LEFT JOIN dong_shares s ON s.expense_id = e.id
+     LEFT JOIN users u ON u.id = s.user_id
+     WHERE e.room_id = $1
+     GROUP BY e.id, payer.nickname
+     ORDER BY e.created_at DESC`,
+    [room.id],
+  );
+  const receipts = await query(`SELECT id, created_at FROM dong_receipts WHERE room_id = $1 ORDER BY created_at DESC`, [room.id]);
+  const debts = await query(
+    `SELECT s.user_id, u.nickname,
+            coalesce(sum(CASE WHEN s.paid THEN 0 ELSE s.amount_rial END), 0) AS unpaid_rial,
+            bool_and(s.paid) AS settled
+     FROM dong_shares s
+     JOIN dong_expenses e ON e.id = s.expense_id
+     JOIN users u ON u.id = s.user_id
+     WHERE e.room_id = $1
+     GROUP BY s.user_id, u.nickname
+     ORDER BY u.nickname`,
+    [room.id],
+  );
+  const isOwner = Boolean(viewerId && room.owner_id === viewerId);
+  const { invite_token: inviteToken, ...publicRoom } = room;
+  return {
+    room: {
+      ...publicRoom,
+      invitePath: isOwner ? `/app/dong/join/${inviteToken}` : null,
+      isOwner,
+    },
+    members: members.rows,
+    expenses: expenses.rows,
+    receipts: receipts.rows,
+    debts: debts.rows,
+  };
+}
+
 async function loadMessages(roomId: string) {
   const messages = await query<MessageRow>(
     `SELECT m.id,
@@ -395,57 +458,8 @@ app.get("/rooms/:id", requireUser, async (req: AuthedRequest, res) => {
   const room = await roomOr404(routeParam(req.params.id));
   if (!room) return sendError(res, 404, "not_found");
   if (!(await membership(room.id, req.user!.id))) return sendError(res, 403, "forbidden");
-  const members = await query(
-    `SELECT u.id, u.nickname, u.phone, m.role, (u.avatar_path IS NOT NULL) AS has_avatar,
-            coalesce(m.payment_cards,
-              CASE WHEN m.role = 'owner' AND $2::text IS NOT NULL
-                   THEN jsonb_build_array(jsonb_build_object('number', $2::text, 'firstName', '', 'lastName', ''))
-                   ELSE '[]'::jsonb END
-            ) AS cards
-     FROM dong_members m JOIN users u ON u.id = m.user_id
-     WHERE m.room_id = $1 ORDER BY m.joined_at`,
-    [room.id, room.card_number],
-  );
-  const expenses = await query(
-    `SELECT e.id, e.title, e.amount_rial, e.created_at,
-            coalesce(json_agg(json_build_object(
-              'userId', s.user_id, 'amountRial', s.amount_rial, 'paid', s.paid, 'nickname', u.nickname
-            ) ORDER BY u.nickname) FILTER (WHERE s.user_id IS NOT NULL), '[]') AS shares
-     FROM dong_expenses e
-     LEFT JOIN dong_shares s ON s.expense_id = e.id
-     LEFT JOIN users u ON u.id = s.user_id
-     WHERE e.room_id = $1
-     GROUP BY e.id
-     ORDER BY e.created_at DESC`,
-    [room.id],
-  );
-  const receipts = await query(`SELECT id, created_at FROM dong_receipts WHERE room_id = $1 ORDER BY created_at DESC`, [room.id]);
-  const debts = await query(
-    `SELECT s.user_id, u.nickname,
-            coalesce(sum(CASE WHEN s.paid THEN 0 ELSE s.amount_rial END), 0) AS unpaid_rial,
-            bool_and(s.paid) AS settled
-     FROM dong_shares s
-     JOIN dong_expenses e ON e.id = s.expense_id
-     JOIN users u ON u.id = s.user_id
-     WHERE e.room_id = $1
-     GROUP BY s.user_id, u.nickname
-     ORDER BY u.nickname`,
-    [room.id],
-  );
-  const isOwner = room.owner_id === req.user!.id;
-  const { invite_token: inviteToken, ...publicRoom } = room;
   res.set("Cache-Control", "private, no-store");
-  res.json({
-    room: {
-      ...publicRoom,
-      invitePath: isOwner ? `/app/dong/join/${inviteToken}` : null,
-      isOwner,
-    },
-    members: members.rows,
-    expenses: expenses.rows,
-    receipts: receipts.rows,
-    debts: debts.rows,
-  });
+  res.json(await loadRoomDetail(room, req.user!.id));
 });
 
 app.patch("/rooms/:id/cards", requireUser, async (req: AuthedRequest, res) => {
@@ -620,7 +634,7 @@ app.delete("/rooms/:id/messages/:messageId", requireUser, async (req: AuthedRequ
 app.post("/rooms/:id/expenses", requireUser, async (req: AuthedRequest, res) => {
   const room = await roomOr404(routeParam(req.params.id));
   if (!room) return sendError(res, 404, "not_found");
-  if (room.owner_id !== req.user!.id) return sendError(res, 403, "forbidden");
+  if (!(await membership(room.id, req.user!.id))) return sendError(res, 403, "forbidden");
   const title = String(req.body?.title ?? "").trim() || "خرج";
   const amountRial = Number(req.body?.amountRial);
   const members = await query<{ user_id: string }>(`SELECT user_id FROM dong_members WHERE room_id = $1`, [room.id]);
@@ -639,11 +653,11 @@ app.post("/rooms/:id/expenses", requireUser, async (req: AuthedRequest, res) => 
   try {
     await client.query("BEGIN");
     expense = await client.query(
-      `INSERT INTO dong_expenses (room_id, title, amount_rial) VALUES ($1, $2, $3) RETURNING *`,
-      [room.id, title, amountRial],
+      `INSERT INTO dong_expenses (room_id, payer_id, title, amount_rial) VALUES ($1, $2, $3, $4) RETURNING *`,
+      [room.id, req.user!.id, title, amountRial],
     );
     for (const share of shares) {
-      const paid = share.userId === room.owner_id;
+      const paid = share.userId === req.user!.id;
       await client.query(
         `INSERT INTO dong_shares (expense_id, user_id, amount_rial, paid, paid_at)
          VALUES ($1, $2, $3, $4, CASE WHEN $4 THEN now() ELSE NULL END)`,
@@ -667,7 +681,12 @@ app.patch("/rooms/:id/shares/:expenseId/:userId", requireUser, async (req: Authe
   const room = await roomOr404(routeParam(req.params.id));
   if (!room) return sendError(res, 404, "not_found");
   if (room.owner_id !== req.user!.id) return sendError(res, 403, "forbidden");
-  if (routeParam(req.params.userId) === room.owner_id) return sendError(res, 400, "invalid_share");
+  const expense = await query<{ payer_id: string }>(
+    `SELECT payer_id FROM dong_expenses WHERE id = $1 AND room_id = $2`,
+    [routeParam(req.params.expenseId), room.id],
+  );
+  if (!expense.rows[0]) return sendError(res, 404, "not_found");
+  if (routeParam(req.params.userId) === expense.rows[0].payer_id) return sendError(res, 400, "invalid_share");
   const paid = Boolean(req.body?.paid);
   const updated = await query(
     `UPDATE dong_shares s SET paid = $1, paid_at = CASE WHEN $1 THEN now() ELSE NULL END
@@ -769,6 +788,18 @@ app.get("/admin/me", async (req, res) => {
   if (!(await adminFromRequest(req))) return sendError(res, 401, "unauthorized");
   if (await adminNeedsUpgrade(req)) await issueAdminTokens(res);
   res.json({ ok: true });
+});
+
+app.get("/admin/rooms/:id", requireAdmin, async (req, res) => {
+  const roomId = routeParam(req.params.id);
+  if (!isUuid(roomId)) return sendError(res, 404, "not_found");
+  const room = await roomRecord(roomId);
+  if (!room) return sendError(res, 404, "not_found");
+  res.set("Cache-Control", "private, no-store");
+  res.json({
+    ...(await loadRoomDetail(room, null)),
+    messages: await loadMessages(room.id),
+  });
 });
 
 app.get("/admin/overview", requireAdmin, async (_req, res) => {
