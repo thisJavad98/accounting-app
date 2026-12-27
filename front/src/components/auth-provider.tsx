@@ -15,6 +15,7 @@ type AuthContextValue = {
   logout: () => Promise<void>;
   updateNickname: (nickname: string) => Promise<DongUser>;
   updateAvatar: (file: File) => Promise<DongUser>;
+  acceptTerms: () => Promise<DongUser>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -85,6 +86,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const body = new FormData();
       body.set("image", file);
       const data = await dongFetch("/auth/me/avatar", { method: "POST", body });
+      setUser(data.user);
+      return data.user;
+    },
+    async acceptTerms() {
+      const data = await dongFetch("/auth/me/terms", {
+        method: "POST",
+        body: JSON.stringify({ acceptedTerms: true, termsVersion: TERMS_VERSION }),
+      });
       setUser(data.user);
       return data.user;
     },

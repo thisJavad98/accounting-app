@@ -5,6 +5,8 @@ import { query } from "./db.js";
 import { env } from "./env.js";
 import { ACCESS_SECONDS, REFRESH_SECONDS, signJwt, verifyJwt, type TokenRole } from "./jwt.js";
 
+export const USER_COLUMNS = "id, phone, nickname, avatar_path, terms_accepted_at, terms_version";
+
 export const SESSION_COOKIE = "dk_session";
 export const ADMIN_COOKIE = "dk_admin";
 export const ACCESS_COOKIE = "dk_access";
@@ -12,7 +14,14 @@ export const REFRESH_COOKIE = "dk_refresh";
 export const ADMIN_ACCESS_COOKIE = "dk_admin_access";
 export const ADMIN_REFRESH_COOKIE = "dk_admin_refresh";
 
-export type AuthUser = { id: string; phone: string; nickname: string; avatar_path: string | null };
+export type AuthUser = {
+  id: string;
+  phone: string;
+  nickname: string;
+  avatar_path: string | null;
+  terms_accepted_at: Date | string | null;
+  terms_version: string | null;
+};
 
 export function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
@@ -93,7 +102,7 @@ export async function issueAdminTokens(res: Response) {
 
 async function userById(id: string) {
   const result = await query<AuthUser>(
-    `SELECT id, phone, nickname, avatar_path FROM users WHERE id = $1`,
+    `SELECT ${USER_COLUMNS} FROM users WHERE id = $1`,
     [id],
   );
   return result.rows[0] ?? null;
@@ -103,7 +112,7 @@ async function legacyUser(req: Request) {
   const token = req.cookies?.[SESSION_COOKIE];
   if (!token || typeof token !== "string") return null;
   const result = await query<AuthUser>(
-    `SELECT u.id, u.phone, u.nickname, u.avatar_path
+    `SELECT u.id, u.phone, u.nickname, u.avatar_path, u.terms_accepted_at, u.terms_version
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = $1 AND s.expires_at > now()`,

@@ -106,6 +106,7 @@ Forms:
 - Card numbers are visible to room members because they are needed to settle. Admin may also see them. Mask nothing in the room after the user is a member; copy is the action.
 - Session cookie is httpOnly. The UI never stores the password.
 - Creating a Dongi Dongi account requires an unchecked-by-default checkbox that accepts the Terms and Conditions. The words «قوانین و مقررات» link to `/terms`. Signup stays blocked until the box is checked, and `POST /auth/signup` rejects a request that does not send `acceptedTerms: true` with the current terms version.
+- A signed-in user whose stored terms version is missing or older than the current version sees the full-screen terms gate only after opening Dongi Dongi. The gate shows the current terms, stays open until the user checks acceptance and confirms, and does not close on Escape. `POST /auth/me/terms` records the acceptance. Until then, Dongi Dongi APIs return `terms_required`. The daily ledger, savings, settings, and profile stay usable without that gate.
 - `/terms` is the public Terms and Conditions page. Settings and the landing footer also link to it.
 
 ### Locale strings

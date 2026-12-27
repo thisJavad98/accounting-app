@@ -12,6 +12,9 @@ import {
   RELEASES,
   type ReleaseNote,
 } from "@/lib/releases";
+import { usePathname } from "next/navigation";
+import { isDongiPath, needsTermsAcceptance } from "@/lib/terms";
+import { useAuth } from "./auth-provider";
 import { LogoWordmark } from "./logo";
 import { useStore } from "./store";
 import { ghostButton } from "./ui";
@@ -19,6 +22,8 @@ import { UpdateAppButton } from "./update-app-button";
 
 export function ReleaseNotes() {
   const { t, settings, sheet, transactions } = useStore();
+  const { user, ready } = useAuth();
+  const pathname = usePathname();
   const reduce = useReducedMotion();
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -27,7 +32,8 @@ export function ReleaseNotes() {
   const [notes, setNotes] = useState<ReleaseNote[]>([]);
   const locale = settings.locale;
   const onboardingPending = !hasSeenOnboarding() && transactions.length === 0;
-  const visible = open && !sheet && !onboardingPending && notes.length > 0;
+  const termsPending = isDongiPath(pathname) && (!ready || needsTermsAcceptance(user));
+  const visible = open && !sheet && !onboardingPending && !termsPending && notes.length > 0;
   useEffect(() => {
     const showRelease = () => {
       if (location.hash !== "#release-notes") return;
@@ -41,7 +47,7 @@ export function ReleaseNotes() {
   }, []);
 
   useEffect(() => {
-    if (sheet || onboardingPending || hasSeenCurrentRelease()) return;
+    if (sheet || onboardingPending || termsPending || hasSeenCurrentRelease()) return;
     const timer = window.setTimeout(() => {
       if (hasSeenCurrentRelease()) return;
       const next = unseenReleases();
@@ -50,7 +56,7 @@ export function ReleaseNotes() {
       setOpen(true);
     }, 280);
     return () => window.clearTimeout(timer);
-  }, [sheet, onboardingPending]);
+  }, [sheet, onboardingPending, termsPending]);
 
   useEffect(() => {
     if (!visible) return;

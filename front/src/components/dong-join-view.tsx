@@ -9,6 +9,7 @@ import { isStandaloneApp } from "@/lib/standalone";
 import { PWA_OPEN_URL, SITE_URL } from "@/lib/site";
 import { AppLink } from "./app-link";
 import { DeferredImage } from "./deferred-image";
+import { needsTermsAcceptance } from "@/lib/terms";
 import { useAuth } from "./auth-provider";
 import { useStore } from "./store";
 import { inputClass, primaryButton, secondaryButton } from "./ui";
@@ -87,7 +88,7 @@ function DongJoinBody({ token }: { token: string }) {
   }, [token, next, router, refresh, t.dong.joinFailed]);
 
   useEffect(() => {
-    if (!ready || !user || !invite || invite.token !== token || status !== "ready") return;
+    if (!ready || !user || needsTermsAcceptance(user) || !invite || invite.token !== token || status !== "ready") return;
     const requested = search.get("join") === "1";
     if (invite.isMember && (requested || isStandaloneApp())) {
       clearPendingGroupInvite();

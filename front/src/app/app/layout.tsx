@@ -9,6 +9,7 @@ import { AuthProvider } from "@/components/auth-provider";
 import { StoreProvider } from "@/components/store";
 import { ToastViewport } from "@/components/toast";
 import { ReleaseNotes } from "@/components/release-notes";
+import { TermsGate } from "@/components/terms-gate";
 import { WhatsNew } from "@/components/whats-new";
 import { PushLifecycle } from "@/components/push-lifecycle";
 import { GroupInviteHandoff } from "@/components/group-invite-handoff";
@@ -38,6 +39,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <ToastViewport />
           <WhatsNew />
           <ReleaseNotes />
+          <TermsGate />
           </AuthProvider>
         </StoreProvider>
       </Suspense>

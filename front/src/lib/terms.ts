@@ -2,6 +2,14 @@ import type { Locale } from "./types";
 
 export const TERMS_VERSION = "2026-12-26";
 
+export function needsTermsAcceptance(user: { termsAccepted?: boolean } | null | undefined) {
+  return Boolean(user) && user?.termsAccepted !== true;
+}
+
+export function isDongiPath(pathname: string) {
+  return pathname === "/app/dong" || pathname.startsWith("/app/dong/");
+}
+
 export type TermsSection = {
   id: string;
   title: string;

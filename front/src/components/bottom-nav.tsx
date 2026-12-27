@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { DONG_UNREAD_EVENT, dongFetch } from "@/lib/dong-api";
 import { formatNumber } from "@/lib/format";
 import { AppLink } from "./app-link";
+import { needsTermsAcceptance } from "@/lib/terms";
 import { useAuth } from "./auth-provider";
 import { PoweredByCredit } from "./powered-by-footer";
 import { useStore } from "./store";
@@ -55,7 +56,7 @@ export function BottomNav() {
   const shownUnread = user ? unread : 0;
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || needsTermsAcceptance(user)) return;
     let alive = true;
     const load = () => {
       void dongFetch("/rooms")

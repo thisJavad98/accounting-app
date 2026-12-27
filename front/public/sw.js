@@ -1,4 +1,4 @@
-const CACHE = "dakhl-shell-2026-12-26-terms";
+const CACHE = "dakhl-shell-2026-12-27-dongi-terms";
 const SHELL = [
   "/app",
   "/app/transactions",

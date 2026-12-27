@@ -4,7 +4,7 @@ import { PWA_OPEN_URL, SITE_URL } from "../../src/lib/site";
 const token = "1234567890abcdef1234567890abcdef1234";
 const roomId = "12345678-1234-4234-8234-123456789abc";
 const invitePath = `/app/dong/join/${token}`;
-const user = { id: "12345678-1234-4234-8234-123456789def", nickname: "Invite member", phone: "09120000000", hasAvatar: false };
+const user = { id: "12345678-1234-4234-8234-123456789def", nickname: "Invite member", phone: "09120000000", hasAvatar: false, termsAccepted: true };
 
 async function mockApi(page: Page, initialUser = false, member = false) {
   let signedIn = initialUser;

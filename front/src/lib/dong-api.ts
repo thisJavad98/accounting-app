@@ -1,4 +1,4 @@
-export type DongUser = { id: string; phone: string; nickname: string; hasAvatar: boolean };
+export type DongUser = { id: string; phone: string; nickname: string; hasAvatar: boolean; termsAccepted: boolean };
 
 export class DongApiError extends Error {
   status: number;

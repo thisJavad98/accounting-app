@@ -18,6 +18,7 @@ import {
   userFromRequest,
   userNeedsUpgrade,
   verifyPassword,
+  USER_COLUMNS,
   type AuthUser,
 } from "./auth.js";
 import { pool, query } from "./db.js";
@@ -27,6 +28,7 @@ import { ensureSchema } from "./schema-ready.js";
 import { normalizeCardNumber, normalizeNickname, normalizePassword, normalizePhone } from "./phone.js";
 import { customSplit, equalSplit, type ShareInput } from "./split.js";
 import { hashToken } from "./auth.js";
+import { hasAcceptedTerms, TERMS_VERSION } from "./terms.js";
 import { pushRouter } from "./push-routes.js";
 import { deliverPushInBackground, queueGroupPush } from "./push.js";
 
@@ -65,6 +67,14 @@ function routeParam(value: string | string[] | undefined) {
 async function requireUser(req: AuthedRequest, res: Response, next: NextFunction) {
   const user = await userFromRequest(req);
   if (!user) return sendError(res, 401, "unauthorized");
+  req.user = user;
+  next();
+}
+
+async function requireDongUser(req: AuthedRequest, res: Response, next: NextFunction) {
+  const user = await userFromRequest(req);
+  if (!user) return sendError(res, 401, "unauthorized");
+  if (!hasAcceptedTerms(user)) return sendError(res, 403, "terms_required");
   req.user = user;
   next();
 }
@@ -128,7 +138,13 @@ async function roomRecord(roomId: string) {
 }
 
 function publicUser(user: AuthUser) {
-  return { id: user.id, phone: user.phone, nickname: user.nickname, hasAvatar: Boolean(user.avatar_path) };
+  return {
+    id: user.id,
+    phone: user.phone,
+    nickname: user.nickname,
+    hasAvatar: Boolean(user.avatar_path),
+    termsAccepted: hasAcceptedTerms(user),
+  };
 }
 
 function isUuid(value: string) {
@@ -300,12 +316,12 @@ app.post("/auth/signup", authLimit, async (req, res) => {
   const nickname = normalizeNickname(String(req.body?.nickname ?? ""));
   const password = normalizePassword(String(req.body?.password ?? ""));
   if (!phone || !nickname || !password) return sendError(res, 400, "invalid_input");
-  if (req.body?.acceptedTerms !== true || req.body?.termsVersion !== "2026-12-26") return sendError(res, 400, "terms_required");
+  if (req.body?.acceptedTerms !== true || req.body?.termsVersion !== TERMS_VERSION) return sendError(res, 400, "terms_required");
   try {
     const created = await query<AuthUser>(
       `INSERT INTO users (phone, nickname, password_hash, terms_accepted_at, terms_version) VALUES ($1, $2, $3, now(), $4)
-       RETURNING id, phone, nickname, avatar_path`,
-      [phone, nickname, await hashPassword(password), "2026-12-26"],
+       RETURNING ${USER_COLUMNS}`,
+      [phone, nickname, await hashPassword(password), TERMS_VERSION],
     );
     const user = created.rows[0];
     await issueUserTokens(res, user.id);
@@ -321,7 +337,7 @@ app.post("/auth/login", authLimit, async (req, res) => {
   const password = String(req.body?.password ?? "");
   if (!phone || !password) return sendError(res, 400, "invalid_input");
   const found = await query<AuthUser & { password_hash: string }>(
-    `SELECT id, phone, nickname, avatar_path, password_hash FROM users WHERE phone = $1`,
+    `SELECT ${USER_COLUMNS}, password_hash FROM users WHERE phone = $1`,
     [phone],
   );
   const user = found.rows[0];
@@ -354,11 +370,22 @@ app.get("/auth/me", async (req, res) => {
   res.json({ user: publicUser(user) });
 });
 
+app.post("/auth/me/terms", async (req, res) => {
+  const user = await userFromRequest(req);
+  if (!user) return sendError(res, 401, "unauthorized");
+  if (req.body?.acceptedTerms !== true || req.body?.termsVersion !== TERMS_VERSION) return sendError(res, 400, "terms_required");
+  const updated = await query<AuthUser>(
+    `UPDATE users SET terms_accepted_at = now(), terms_version = $1 WHERE id = $2 RETURNING ${USER_COLUMNS}`,
+    [TERMS_VERSION, user.id],
+  );
+  res.json({ user: publicUser(updated.rows[0]) });
+});
+
 app.patch("/auth/me", requireUser, async (req: AuthedRequest, res) => {
   const nickname = normalizeNickname(String(req.body?.nickname ?? ""));
   if (!nickname) return sendError(res, 400, "invalid_input");
   const updated = await query<AuthUser>(
-    `UPDATE users SET nickname = $1 WHERE id = $2 RETURNING id, phone, nickname, avatar_path`,
+    `UPDATE users SET nickname = $1 WHERE id = $2 RETURNING ${USER_COLUMNS}`,
     [nickname, req.user!.id],
   );
   res.json({ user: publicUser(updated.rows[0]) });
@@ -369,14 +396,14 @@ app.post("/auth/me/avatar", requireUser, upload.single("image"), async (req: Aut
   const previous = req.user!.avatar_path;
   const filename = await saveUpload(req.file);
   const updated = await query<AuthUser>(
-    `UPDATE users SET avatar_path = $1 WHERE id = $2 RETURNING id, phone, nickname, avatar_path`,
+    `UPDATE users SET avatar_path = $1 WHERE id = $2 RETURNING ${USER_COLUMNS}`,
     [filename, req.user!.id],
   );
   if (previous && previous !== filename) await removeUpload(previous);
   res.json({ user: publicUser(updated.rows[0]) });
 });
 
-app.get("/rooms", requireUser, async (req: AuthedRequest, res) => {
+app.get("/rooms", requireDongUser, async (req: AuthedRequest, res) => {
   const rooms = await query(
     `SELECT r.id, r.name, r.image_path, r.owner_id, r.created_at,
             (r.owner_id = $1) AS owned,
@@ -406,7 +433,7 @@ app.get("/rooms", requireUser, async (req: AuthedRequest, res) => {
   });
 });
 
-app.post("/rooms", requireUser, async (req: AuthedRequest, res) => {
+app.post("/rooms", requireDongUser, async (req: AuthedRequest, res) => {
   const name = String(req.body?.name ?? "").trim();
   if (name.length < 2 || name.length > 40) return sendError(res, 400, "invalid_input");
   const owned = await query<{ count: string }>(
@@ -440,7 +467,7 @@ app.get("/invites/:token", async (req, res) => {
   res.set("Cache-Control", "private, no-store").json({ invite: { ...found.rows[0], isMember } });
 });
 
-app.post("/invites/:token/join", requireUser, async (req: AuthedRequest, res) => {
+app.post("/invites/:token/join", requireDongUser, async (req: AuthedRequest, res) => {
   const found = await query<{ id: string }>(
     `SELECT id FROM dong_rooms WHERE invite_token = $1 AND deleted_at IS NULL`,
     [routeParam(req.params.token)],
@@ -455,7 +482,7 @@ app.post("/invites/:token/join", requireUser, async (req: AuthedRequest, res) =>
   res.json({ roomId: room.id });
 });
 
-app.get("/rooms/:id", requireUser, async (req: AuthedRequest, res) => {
+app.get("/rooms/:id", requireDongUser, async (req: AuthedRequest, res) => {
   const room = await roomOr404(routeParam(req.params.id));
   if (!room) return sendError(res, 404, "not_found");
   if (!(await membership(room.id, req.user!.id))) return sendError(res, 403, "forbidden");
@@ -463,7 +490,7 @@ app.get("/rooms/:id", requireUser, async (req: AuthedRequest, res) => {
   res.json(await loadRoomDetail(room, req.user!.id));
 });
 
-app.patch("/rooms/:id/cards", requireUser, async (req: AuthedRequest, res) => {
+app.patch("/rooms/:id/cards", requireDongUser, async (req: AuthedRequest, res) => {
   const roomId = routeParam(req.params.id);
   const userId = req.user!.id;
   if (!isUuid(roomId) || !(await roomOr404(roomId))) return sendError(res, 404, "not_found");
@@ -504,7 +531,7 @@ app.patch("/rooms/:id/cards", requireUser, async (req: AuthedRequest, res) => {
   res.sendStatus(204);
 });
 
-app.patch("/rooms/:id", requireUser, async (req: AuthedRequest, res) => {
+app.patch("/rooms/:id", requireDongUser, async (req: AuthedRequest, res) => {
   const room = await roomOr404(routeParam(req.params.id));
   if (!room) return sendError(res, 404, "not_found");
   if (room.owner_id !== req.user!.id) return sendError(res, 403, "forbidden");
@@ -526,7 +553,7 @@ app.patch("/rooms/:id", requireUser, async (req: AuthedRequest, res) => {
   res.json({ room: updated.rows[0] });
 });
 
-app.delete("/rooms/:id", requireUser, async (req: AuthedRequest, res) => {
+app.delete("/rooms/:id", requireDongUser, async (req: AuthedRequest, res) => {
   const room = await roomOr404(routeParam(req.params.id));
   if (!room) return sendError(res, 404, "not_found");
   if (room.owner_id !== req.user!.id) return sendError(res, 403, "forbidden");
@@ -534,7 +561,7 @@ app.delete("/rooms/:id", requireUser, async (req: AuthedRequest, res) => {
   res.json({ ok: true });
 });
 
-app.post("/rooms/:id/image", requireUser, upload.single("image"), async (req: AuthedRequest, res) => {
+app.post("/rooms/:id/image", requireDongUser, upload.single("image"), async (req: AuthedRequest, res) => {
   const room = await roomOr404(routeParam(req.params.id));
   if (!room) return sendError(res, 404, "not_found");
   if (room.owner_id !== req.user!.id) return sendError(res, 403, "forbidden");
@@ -545,7 +572,7 @@ app.post("/rooms/:id/image", requireUser, upload.single("image"), async (req: Au
   res.json({ imagePath: filename });
 });
 
-app.post("/rooms/:id/receipts", requireUser, upload.single("image"), async (req: AuthedRequest, res) => {
+app.post("/rooms/:id/receipts", requireDongUser, upload.single("image"), async (req: AuthedRequest, res) => {
   const room = await roomOr404(routeParam(req.params.id));
   if (!room) return sendError(res, 404, "not_found");
   if (room.owner_id !== req.user!.id) return sendError(res, 403, "forbidden");
@@ -558,14 +585,14 @@ app.post("/rooms/:id/receipts", requireUser, upload.single("image"), async (req:
   res.status(201).json({ receipt: created.rows[0] });
 });
 
-app.get("/rooms/:id/messages", requireUser, async (req: AuthedRequest, res) => {
+app.get("/rooms/:id/messages", requireDongUser, async (req: AuthedRequest, res) => {
   const room = await roomOr404(routeParam(req.params.id));
   if (!room) return sendError(res, 404, "not_found");
   if (!(await membership(room.id, req.user!.id))) return sendError(res, 403, "forbidden");
   res.json({ messages: await loadMessages(room.id), unreadCount: await unreadCount(room.id, req.user!.id) });
 });
 
-app.post("/rooms/:id/read", requireUser, async (req: AuthedRequest, res) => {
+app.post("/rooms/:id/read", requireDongUser, async (req: AuthedRequest, res) => {
   const room = await roomOr404(routeParam(req.params.id));
   if (!room) return sendError(res, 404, "not_found");
   if (!(await membership(room.id, req.user!.id))) return sendError(res, 403, "forbidden");
@@ -573,7 +600,7 @@ app.post("/rooms/:id/read", requireUser, async (req: AuthedRequest, res) => {
   res.json({ ok: true, unreadCount: 0 });
 });
 
-app.post("/rooms/:id/messages", requireUser, async (req: AuthedRequest, res) => {
+app.post("/rooms/:id/messages", requireDongUser, async (req: AuthedRequest, res) => {
   const room = await roomOr404(routeParam(req.params.id));
   if (!room) return sendError(res, 404, "not_found");
   if (!(await membership(room.id, req.user!.id))) return sendError(res, 403, "forbidden");
@@ -614,7 +641,7 @@ app.post("/rooms/:id/messages", requireUser, async (req: AuthedRequest, res) => 
   res.status(201).json({ message });
 });
 
-app.delete("/rooms/:id/messages/:messageId", requireUser, async (req: AuthedRequest, res) => {
+app.delete("/rooms/:id/messages/:messageId", requireDongUser, async (req: AuthedRequest, res) => {
   const room = await roomOr404(routeParam(req.params.id));
   if (!room) return sendError(res, 404, "not_found");
   if (!(await membership(room.id, req.user!.id))) return sendError(res, 403, "forbidden");
@@ -632,7 +659,7 @@ app.delete("/rooms/:id/messages/:messageId", requireUser, async (req: AuthedRequ
   res.json({ ok: true });
 });
 
-app.post("/rooms/:id/expenses", requireUser, async (req: AuthedRequest, res) => {
+app.post("/rooms/:id/expenses", requireDongUser, async (req: AuthedRequest, res) => {
   const room = await roomOr404(routeParam(req.params.id));
   if (!room) return sendError(res, 404, "not_found");
   if (!(await membership(room.id, req.user!.id))) return sendError(res, 403, "forbidden");
@@ -678,7 +705,7 @@ app.post("/rooms/:id/expenses", requireUser, async (req: AuthedRequest, res) => 
   res.status(201).json({ expense: expense.rows[0], shares });
 });
 
-app.patch("/rooms/:id/shares/:expenseId/:userId", requireUser, async (req: AuthedRequest, res) => {
+app.patch("/rooms/:id/shares/:expenseId/:userId", requireDongUser, async (req: AuthedRequest, res) => {
   const room = await roomOr404(routeParam(req.params.id));
   if (!room) return sendError(res, 404, "not_found");
   if (room.owner_id !== req.user!.id) return sendError(res, 403, "forbidden");
@@ -739,6 +766,7 @@ app.get("/files/avatars/:userId", requireUserOrAdmin, async (req: AuthedRequest,
 
 app.get("/files/rooms/:id", requireUserOrAdmin, async (req: AuthedRequest, res) => {
   const admin = await adminFromRequest(req);
+  if (!admin && req.user && !hasAcceptedTerms(req.user)) return sendError(res, 403, "terms_required");
   const room = admin ? await roomRecord(routeParam(req.params.id)) : await roomOr404(routeParam(req.params.id));
   if (!room?.image_path) return sendError(res, 404, "not_found");
   const member = req.user ? await membership(room.id, req.user.id) : null;
@@ -756,6 +784,7 @@ app.get("/files/receipts/:id", requireUserOrAdmin, async (req: AuthedRequest, re
   const receipt = found.rows[0];
   if (!receipt) return sendError(res, 404, "not_found");
   const admin = await adminFromRequest(req);
+  if (!admin && req.user && !hasAcceptedTerms(req.user)) return sendError(res, 403, "terms_required");
   const room = admin ? await roomRecord(receipt.room_id) : await roomOr404(receipt.room_id);
   if (!room) return sendError(res, 404, "not_found");
   const member = req.user ? await membership(receipt.room_id, req.user.id) : null;
