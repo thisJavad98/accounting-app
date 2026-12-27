@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PWA_OPEN_URL, SITE_URL } from "../../src/lib/site";
+import { TERMS_VERSION } from "../../src/lib/terms";
 
 const token = "1234567890abcdef1234567890abcdef1234";
 const roomId = "12345678-1234-4234-8234-123456789abc";
@@ -53,8 +54,15 @@ for (const mode of ["login", "signup"] as const) {
     await page.locator('input[type="tel"]').fill("09120000000");
     if (mode === "signup") await page.locator('input[autocomplete="nickname"]').fill("Invite member");
     await page.locator('input[type="password"]').fill("Valid password");
-    if (mode === "signup") await page.getByRole("checkbox").check();
+    if (mode === "signup") {
+      await expect(page.getByRole("checkbox")).toHaveCount(0);
+      await expect(page.getByText("By using this app, you accept its Terms and Conditions.", { exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Terms and Conditions", exact: true })).toHaveAttribute("href", "/terms");
+    }
+    const submitted = page.waitForRequest((request) => request.url().endsWith(`/auth/${mode}`) && request.method() === "POST");
     await page.locator('form button[type="submit"]').click();
+    if (mode === "signup") expect((await submitted).postDataJSON()).toMatchObject({ acceptedTerms: true, termsVersion: TERMS_VERSION });
+    else await submitted;
     await expect(page).toHaveURL(new RegExp(`/app/dong/${roomId}$`));
     await expect(page.getByRole("heading", { name: "Shared trip", exact: true })).toBeVisible();
     expect(api.joins()).toBe(1);

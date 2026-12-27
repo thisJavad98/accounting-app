@@ -11,7 +11,7 @@ type AuthContextValue = {
   loggingOut: boolean;
   refresh: () => Promise<void>;
   login: (phone: string, password: string) => Promise<DongUser>;
-  signup: (phone: string, nickname: string, password: string, acceptedTerms: boolean) => Promise<DongUser>;
+  signup: (phone: string, nickname: string, password: string) => Promise<DongUser>;
   logout: () => Promise<void>;
   updateNickname: (nickname: string) => Promise<DongUser>;
   updateAvatar: (file: File) => Promise<DongUser>;
@@ -64,8 +64,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(data.user);
       return data.user;
     },
-    async signup(phone, nickname, password, acceptedTerms) {
-      const data = await dongFetch("/auth/signup", { method: "POST", body: JSON.stringify({ phone, nickname, password, acceptedTerms, termsVersion: TERMS_VERSION }) });
+    async signup(phone, nickname, password) {
+      const data = await dongFetch("/auth/signup", { method: "POST", body: JSON.stringify({ phone, nickname, password, acceptedTerms: true, termsVersion: TERMS_VERSION }) });
       setLoggingOut(false);
       setUser(data.user);
       return data.user;

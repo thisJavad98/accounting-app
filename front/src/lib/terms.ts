@@ -37,7 +37,7 @@ const fa: TermsDocument = {
       title: "۱. ارائه‌دهنده و پذیرش",
       paragraphs: [
         "ارائه‌دهندهٔ خدمت، دارنده و بهره‌بردار برنامهٔ دخل است. نشانی عمومی خدمت همان مبدأیی است که برنامه از آن در دسترس قرار می‌گیرد.",
-        "پذیرش این قوانین با علامت زدن گزینهٔ پذیرش در زمان ساخت حساب انجام می‌شود. استفاده از حساب پس از ساخت نیز به معنای پذیرش نسخهٔ جاری قوانین است، مگر اینکه قانون ترتیب دیگری مقرر کرده باشد.",
+        "ساخت حساب پس از نمایش اطلاعیهٔ پذیرش، به‌منزلهٔ پذیرش این قوانین است. کاربران قبلی که نسخهٔ جاری قوانین را نپذیرفته‌اند، هنگام ورود به دَنگی دُنگی باید آن را در پنجرهٔ تمام‌صفحه تأیید کنند. استفاده از حساب پس از ساخت نیز به معنای پذیرش نسخهٔ جاری قوانین است، مگر اینکه قانون ترتیب دیگری مقرر کرده باشد.",
         "اگر از طرف شخص دیگری حساب می‌سازید، باید اختیار قانونی این کار را داشته باشید و همان شخص نیز این قوانین را بپذیرد.",
       ],
     },
@@ -193,7 +193,7 @@ const en: TermsDocument = {
       title: "1. Provider and acceptance",
       paragraphs: [
         "The service provider is the holder and operator of Dakhl. The public address of the service is the origin from which the app is made available.",
-        "You accept these terms by checking the acceptance box when you create an account. Continued use of an account also means acceptance of the current terms, unless applicable law requires a different form of consent.",
+        "Creating an account after the acceptance notice is displayed means you accept these terms. Existing users who have not accepted the current terms must confirm them in the full-screen prompt when opening Dongi Dongi. Continued use of an account also means acceptance of the current terms, unless applicable law requires a different form of consent.",
         "If you create an account for someone else, you must have legal authority to do so, and that person must also accept these terms.",
       ],
     },

@@ -21,7 +21,6 @@ function TermsGateDialog() {
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const copy = t.auth;
@@ -35,7 +34,7 @@ function TermsGateDialog() {
   }, []);
 
   async function confirm() {
-    if (!accepted || busy) return;
+    if (busy || loggingOut) return;
     setBusy(true);
     setError("");
     try {
@@ -104,22 +103,8 @@ function TermsGateDialog() {
         </div>
 
         <div className="flex shrink-0 flex-col gap-3 border-t border-line pt-3">
-          <div className="flex items-start gap-3 text-sm font-medium">
-            <input
-              id="gate-accept-terms"
-              type="checkbox"
-              className="mt-1 size-5 shrink-0 accent-brand"
-              checked={accepted}
-              disabled={busy}
-              aria-label={copy.acceptTermsLabel}
-              onChange={(event) => setAccepted(event.target.checked)}
-            />
-            <label htmlFor="gate-accept-terms" className="min-w-0 flex-1 leading-relaxed">
-              {copy.acceptTermsLabel}
-            </label>
-          </div>
           {error && <p className="text-sm font-semibold text-danger" role="alert">{error}</p>}
-          <button type="button" className={primaryButton} disabled={!accepted || busy} onClick={() => void confirm()}>
+          <button type="button" className={primaryButton} disabled={busy || loggingOut} onClick={() => void confirm()}>
             {busy && !loggingOut ? copy.termsGateBusy : copy.termsGateAccept}
           </button>
           <button type="button" className={ghostButton} disabled={busy || loggingOut} onClick={() => void leave()}>
