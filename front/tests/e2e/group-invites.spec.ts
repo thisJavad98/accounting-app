@@ -36,7 +36,7 @@ async function setup(page: Page, standalone = false, fresh = false, clipboard = 
   await page.context().addCookies([{ name: "dk_lang", value: "en", url: test.info().project.use.baseURL! }]);
   await page.addInitScript(({ standalone, fresh, clipboard }) => {
     if (!fresh) localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-26-member-expenses");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-29-dongi-plus");
     if (standalone) Object.defineProperty(navigator, "standalone", { configurable: true, value: true });
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
       async readText() { sessionStorage.setItem("clipboardReads", String(Number(sessionStorage.getItem("clipboardReads") ?? "0") + 1)); return clipboard; },
@@ -162,4 +162,74 @@ test("scanning a group QR photo confirms the group and joins inside the app", as
   await confirm.getByRole("button", { name: "Join group", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/app/dong/${roomId}$`));
   expect(api.joins()).toBe(1);
+});
+
+test("guests scan a Plus QR, chat and reopen the same membership in Dongi", async ({ page }) => {
+  await setup(page, false, true);
+  const memberToken = "b".repeat(48);
+  const invite = { groupId: roomId, groupName: "Table seven", cafeName: "Cafe test", totalRial: 120000,
+    receiptCount: 0, memberCount: 1, createdAt: new Date().toISOString() };
+  const group = { id: roomId, name: invite.groupName, cafeName: invite.cafeName, totalRial: invite.totalRial };
+  let joins = 0;
+  let personalRequests = 0;
+  await page.route("**/api/backend/**", (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname.replace("/api/backend", "");
+    if (path === "/rooms" || path.startsWith("/invites/")) personalRequests++;
+    if (path === `/org/invites/${token}`) return route.fulfill({ json: { invite } });
+    if (path === `/org/invites/${token}/join`) {
+      expect(req.postDataJSON()).toEqual({ name: "Maryam" });
+      joins++;
+      return route.fulfill({ status: 201, json: { groupId: roomId, memberToken } });
+    }
+    if (path === "/org/member/groups") {
+      expect(req.postDataJSON()).toEqual({ tokens: [memberToken] });
+      return route.fulfill({ json: { groups: [{ ...group, memberCount: 1, joinedAt: invite.createdAt }] } });
+    }
+    if (path.startsWith("/org/member/groups/")) {
+      expect(req.headers()["x-org-member-token"]).toBe(memberToken);
+      if (path.endsWith("/chat")) {
+        return route.fulfill({ json: { message: { id: "m", memberId: "guest", displayName: "Maryam",
+          body: req.postDataJSON().body, createdAt: invite.createdAt } } });
+      }
+      return route.fulfill({ json: { group, members: [], receipts: [], split: false, messages: [], chat: [], me: { memberId: "guest" } } });
+    }
+    return route.fulfill({ status: 401, json: { error: "unauthorized" } });
+  });
+  const path = `/plus/join/${token}`;
+  await page.goto("/app/dong");
+  await page.getByRole("button", { name: "Scan QR to join" }).click();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "plus.png", mimeType: "image/png", buffer: await QRCode.toBuffer(SITE_URL + path, { width: 420 }),
+  });
+  await page.getByPlaceholder("For example Maryam").fill("Maryam");
+  await page.getByRole("main").getByRole("button", { name: "Join group" }).click();
+  await page.getByRole("tab", { name: "Chat" }).click();
+  await page.locator("#org-member-chat").fill("Hello cafe");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText("Hello cafe")).toBeVisible();
+  await page.locator('header a[href="/app/dong"]').click();
+  await expect(page.getByRole("link", { name: /Table seven/ })).toBeVisible();
+  await page.goto(path);
+  await expect(page).toHaveURL(new RegExp(`/app/dong/plus/${roomId}$`));
+  expect(joins).toBe(1);
+  expect(personalRequests).toBe(0);
+});
+
+test("saved Plus memberships remain accessible at the personal creation limit", async ({ page }) => {
+  await setup(page);
+  await mockApi(page, true);
+  const groups = Array.from({ length: 5 }, (_, i) => ({
+    id: roomId.slice(0, -1) + i, name: "Plus group " + i, cafeName: "Cafe", memberCount: 2, joinedAt: new Date().toISOString(),
+  }));
+  await page.addInitScript((groups) => groups.forEach(({ id }, i) => {
+    localStorage.setItem("dakhl:org-member:" + id, String(i).repeat(48));
+  }), groups);
+  await page.route("**/api/backend/rooms", (route) => route.fulfill({ json: { rooms: [], ownedCount: 3 } }));
+  await page.route("**/api/backend/org/member/groups", (route) => route.fulfill({ json: { groups } }));
+  await page.goto("/app/dong");
+  await expect(page.getByText("3 of 3 groups created")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create group", exact: true })).toBeDisabled();
+  await expect(page.locator('a[href^="/app/dong/plus/"]')).toHaveCount(5);
+  await expect(page.getByRole("button", { name: "Scan QR to join" })).toBeEnabled();
 });

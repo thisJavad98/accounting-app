@@ -1,21 +1,24 @@
 "use client";
 
-import { ArrowLeft, Check, Clock, Receipt, UsersThree } from "@phosphor-icons/react";
+import { ArrowLeft, Clock, Receipt, UsersThree } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
-import { OrgErrorCard, OrgLoading, OrgPublicHeader, useOrgT } from "@/components/org/shell";
+import { useEffect, useState } from "react";
+import { OrgErrorCard, OrgLoading } from "@/components/org/shell";
 import { inputClass, primaryButton } from "@/components/ui";
 import { DongApiError } from "@/lib/dong-api";
 import { formatNumber } from "@/lib/format";
-import { orgFetch, readMemberToken, saveMemberToken } from "@/lib/org-api";
+import { useStore } from "@/components/store";
+import { orgCopy } from "@/lib/org-copy";
+import { listPlusGroups, orgFetch, saveMemberToken } from "@/lib/org-api";
 import { formatOrgDate, formatToman } from "@/lib/org-config";
 import type { OrgInvite } from "@/lib/org-types";
 
 export function OrgJoinView() {
   const params = useParams();
   const token = String(params.token ?? "");
-  const { locale, copy } = useOrgT();
+  const { t, settings: { locale } } = useStore();
+  const copy = orgCopy[locale];
   const c = copy.panel.join;
   const router = useRouter();
   const [invite, setInvite] = useState<OrgInvite | null>(null);
@@ -26,27 +29,36 @@ export function OrgJoinView() {
   const [nameError, setNameError] = useState("");
   const [joinError, setJoinError] = useState("");
   const [joining, setJoining] = useState(false);
-  const [existingToken, setExistingToken] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setInvalid(false);
-    setOffline(false);
-    try {
-      const data = await orgFetch(`/invites/${encodeURIComponent(token)}`);
-      setInvite(data.invite);
-      setExistingToken(readMemberToken(data.invite.groupId));
-    } catch (err) {
-      if (err instanceof DongApiError && err.status === 0) setOffline(true);
-      else setInvalid(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [token]);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let alive = true;
+    async function load() {
+      try {
+        const { invite } = await orgFetch(`/invites/${encodeURIComponent(token)}`);
+        const memberships = await listPlusGroups(invite.groupId);
+        if (!alive) return;
+        if (memberships.some((group) => group.id === invite.groupId)) {
+          router.replace(`/app/dong/plus/${invite.groupId}`);
+          return;
+        }
+        setInvite(invite);
+      } catch (err) {
+        if (!alive) return;
+        if (err instanceof DongApiError && err.status === 404) setInvalid(true);
+        else setOffline(true);
+      }
+      setLoading(false);
+    }
     void load();
-  }, [load]);
+    return () => { alive = false; };
+  }, [token, attempt, router]);
+
+  function retry() {
+    setLoading(true);
+    setOffline(false);
+    setAttempt((value) => value + 1);
+  }
 
   async function join(event: React.FormEvent) {
     event.preventDefault();
@@ -64,7 +76,7 @@ export function OrgJoinView() {
         body: JSON.stringify({ name: trimmed }),
       });
       saveMemberToken(data.groupId, data.memberToken);
-      router.replace(`/plus/view/${data.groupId}`);
+      router.replace(`/app/dong/plus/${data.groupId}`);
     } catch (err) {
       const code = err instanceof DongApiError ? err.code : "request_failed";
       if (code === "group_full") setJoinError(c.groupFull);
@@ -79,17 +91,20 @@ export function OrgJoinView() {
 
   return (
     <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
-      <OrgPublicHeader locale={locale} copy={copy} backHref="/plus" backLabel={c.backHome} />
-      <main className="mx-auto flex max-w-lg flex-col gap-5 px-4 py-8 sm:px-6 sm:py-12">
+      <Link href="/app/dong" className="inline-flex min-h-14 items-center gap-2 px-4 pt-[env(safe-area-inset-top)] text-sm font-bold text-brand-ink">
+        <ArrowLeft size={18} className="rtl:rotate-180" aria-hidden />
+        {t.dong.title}
+      </Link>
+      <div className="flex flex-col gap-5 px-4 pt-3">
         {loading ? (
           <OrgLoading label={copy.common.loading} />
         ) : offline ? (
-          <OrgErrorCard message={c.offline} retryLabel={copy.common.retry} onRetry={() => void load()} />
+          <OrgErrorCard message={c.offline} retryLabel={copy.common.retry} onRetry={retry} />
         ) : invalid || !invite ? (
           <OrgErrorCard message={c.invalidBody}>
             <h1 className="text-xl font-black tracking-tight">{c.invalidTitle}</h1>
-            <Link href="/plus" className="inline-flex h-11 items-center rounded-full bg-button-primary px-5 text-sm font-bold text-button-primary-text">
-              {c.backHome}
+            <Link href="/app/dong" className="inline-flex h-11 items-center rounded-full bg-button-primary px-5 text-sm font-bold text-button-primary-text">
+              {t.dong.backToDong}
             </Link>
           </OrgErrorCard>
         ) : (
@@ -122,16 +137,6 @@ export function OrgJoinView() {
               <p className="rounded-2xl border border-dashed border-line px-4 py-3 text-xs leading-relaxed text-muted">{c.receiptsHidden}</p>
             </section>
 
-            {existingToken && (
-              <Link
-                href={`/plus/view/${invite.groupId}`}
-                className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-button-primary px-6 text-base font-bold text-button-primary-text"
-              >
-                <Check size={18} weight="bold" aria-hidden />
-                {c.enterExisting}
-              </Link>
-            )}
-
             <form onSubmit={(event) => void join(event)} className="flex min-w-0 flex-col gap-4 rounded-[28px] border border-line bg-surface p-5 sm:p-6">
               <div className="flex flex-col gap-1.5">
                 <h2 className="text-lg font-black tracking-tight">{c.joinTitle}</h2>
@@ -160,7 +165,7 @@ export function OrgJoinView() {
             </form>
           </>
         )}
-      </main>
+      </div>
     </div>
   );
 }

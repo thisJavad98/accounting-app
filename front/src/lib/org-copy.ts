@@ -706,7 +706,7 @@ const en: OrgCopy = {
       from: (cafe: string) => `From ${cafe}`,
       totalLabel: "Bill total",
       receiptCount: (count: string) => `${count} receipts`,
-      memberCount: (count: string) => `${count} members`,
+      memberCount: (count: string) => count === "1" ? "1 member" : `${count} members`,
       joinTitle: "Join the group",
       joinBody: "Enter your name to see the receipts and split the bill.",
       nameLabel: "Your name",

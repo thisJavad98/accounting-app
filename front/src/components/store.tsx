@@ -340,7 +340,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // webapp:// opens the installed PWA at its start URL and drops any path.
       // Offer the clipboard read after a tap; iOS will not allow a silent paste.
       if (offerStandalonePaste && isStandaloneApp() && hasSeenOnboarding() &&
-          !location.pathname.startsWith("/app/dong/join/") &&
+          !location.pathname.startsWith("/app/dong/join/") && !location.pathname.startsWith("/app/dong/plus/") &&
           (!pendingGroupInvite() || location.pathname !== "/app") && !pasteOfferDismissed.current) {
         setSheet((current) => current ?? { type: "paste" });
       }

@@ -33,7 +33,8 @@ export function ReleaseNotes() {
   const locale = settings.locale;
   const onboardingPending = !hasSeenOnboarding() && transactions.length === 0;
   const termsPending = isDongiPath(pathname) && (!ready || needsTermsAcceptance(user));
-  const visible = open && !sheet && !onboardingPending && !termsPending && notes.length > 0;
+  const inPlusGroup = pathname.startsWith("/app/dong/plus/");
+  const visible = open && !inPlusGroup && !sheet && !onboardingPending && !termsPending && notes.length > 0;
   useEffect(() => {
     const showRelease = () => {
       if (location.hash !== "#release-notes") return;
@@ -47,7 +48,7 @@ export function ReleaseNotes() {
   }, []);
 
   useEffect(() => {
-    if (sheet || onboardingPending || termsPending || hasSeenCurrentRelease()) return;
+    if (sheet || inPlusGroup || onboardingPending || termsPending || hasSeenCurrentRelease()) return;
     const timer = window.setTimeout(() => {
       if (hasSeenCurrentRelease()) return;
       const next = unseenReleases();
@@ -56,7 +57,7 @@ export function ReleaseNotes() {
       setOpen(true);
     }, 280);
     return () => window.clearTimeout(timer);
-  }, [sheet, onboardingPending, termsPending]);
+  }, [sheet, inPlusGroup, onboardingPending, termsPending]);
 
   useEffect(() => {
     if (!visible) return;

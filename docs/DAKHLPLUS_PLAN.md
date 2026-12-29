@@ -24,7 +24,7 @@ Goal: add a business plan for cafes and restaurants (branded **DakhlPlus / دخ�
    - Manage QR/edit, receipts, and customers in tabs below the admin message card.
    - Soft-delete the group (frees a group slot and disables its link/QR).
 5. Customers scan the QR and open `/plus/join/<inviteToken>`. They only enter a display name (no Dakhl account needed). The server returns a per-member token that is saved in `localStorage` under `dakhl:org-member:<groupId>` (key kept for backward compatibility; backend `/org/*` API paths and `org_*` tables are also unchanged internally).
-6. Customer opens the group at `/plus/view/<groupId>`:
+6. Customers can scan or paste the same invite in Dongi Dongi without signing in. The list shows Plus memberships saved in this browser alongside personal groups. The three-group creation limit is based only on owned personal rooms. Returning members reopen their existing group at `/app/dong/plus/<groupId>`.
    - Sees the cafe name, group name, total bill, and the cafe card number with a copy button when the cafe has set one.
    - Sees the latest admin message and discount code pinned above the tabs, with earlier messages in a collapsible list and copy buttons for discount codes.
    - Uses tabs for receipts, group chat, members, and split. Group chat lets members send short messages (1..500 chars) to coordinate shares and settlement, and members can mark shares as paid / unpaid.
@@ -131,6 +131,7 @@ Auth profile endpoints:
 | --- | --- | --- | --- | --- |
 | GET | `/org/invites/:token` | public | none | Public preview: group id/name, cafe name, total, receipt/member counts. Hidden for blocked accounts or deleted groups (`404`). |
 | POST | `/org/invites/:token/join` | public | `{ name }` | Max 40 members/group (`409 group_full`); returns `{ groupId, memberId, memberToken }`. |
+| POST | `/org/member/groups` | per-group tokens | `{ tokens: string[] }` | Lists group summaries for valid memberships. The app batches 100 tokens per request with no membership cap. |
 | GET | `/org/member/groups/:id` | `x-org-member-token` header | none | Full group view for that member: `{ group, receipts, members, split, messages, chat, me }`; `group` includes `cardNumber`. |
 | POST | `/org/member/groups/:id/chat` | member token, must match group | `{ body }` | Adds a member chat message (1..500 chars, rate-limited); returns created `{ message }`. |
 | POST | `/org/member/groups/:id/split` | member token, must match group | `{ mode: "equal" }` or `{ mode: "custom", shares: [{ memberId, amountRial }] }` | Replaces shares transactionally; reuses `back/src/split.ts` validation (`equalSplit`, `customSplit`). |
@@ -174,8 +175,8 @@ Location: `front/src` (Next.js 16.4.6 App Router, React 19, Tailwind v4, motion,
 - `/plus/panel` — cafe panel dashboard (`org-dashboard.tsx`): account plan card + usage bar, inline cafe profile form (cafe name + optional 16-digit cafe card number), create group form (with limit-reached upgrade state), group cards with total, receipt/member counts, copy link, open group.
 - `/plus/groups/[groupId]` — group management (`org-group-view.tsx`): pinned admin message card above the tabs with Pro/Max composer (textarea + optional discount code + collapsible sent history) or locked upgrade card on Free, followed by tabs for Group & QR (QR card, copy link, download/print QR, open customer page, edit name/total), Receipts (upload/delete grid), and Customers (members list with share/paid status and split summary), plus soft-delete group below.
 - `/plus/plan` — plan & payment (`org-plan-view.tsx`): current plan + usage, card-to-card info, copy card digits, Telegram link, upgrade request form (plan radio cards, note, optional receipt image), request history with statuses/admin notes/receipt link.
-- `/plus/join/[token]` — public customer invite (`org-join-view.tsx`): cafe/group/total preview, returning-member shortcut, name form → saves member token and redirects to member view.
-- `/plus/view/[groupId]` — customer group view (`org-member-view.tsx`): group summary with total, your share card, and cafe card number with copy button; latest admin message and discount code pinned above the tabs with earlier messages collapsible; tabs for Receipts (grid + lightbox), Chat (member chat list + composer), Members (paid toggles), and Split (equal/custom editor with remaining validation, resplit behavior), plus refresh button.
+- `/app/dong/plus/join/[token]` (also via `/plus/join/[token]`) — public customer invite (`org-join-view.tsx`): cafe/group/total preview, returning-member shortcut, name form → saves member token and redirects to member view.
+- `/app/dong/plus/[groupId]` (also via `/plus/view/[groupId]`) — customer group view (`org-member-view.tsx`): group summary with total, your share card, and cafe card number with copy button; latest admin message and discount code pinned above the tabs with earlier messages collapsible; tabs for Receipts (grid + lightbox), Chat (member chat list + composer), Members (paid toggles), and Split (equal/custom editor with remaining validation, resplit behavior), plus refresh button.
 - `/admin` — rewritten admin panel (`front/src/app/admin/page.tsx`) with responsive sidebar/mobile pills, overview stats, DakhlPlus tabs and existing personal Dongi Dongi tabs.
 - Redirects in `front/next.config.ts`: `/sazmani` → `/plus`, `/org` → `/plus/panel`, `/org/:path*` → `/plus/:path*` (preserves already-shared `/org/join/<token>` QR links).
 

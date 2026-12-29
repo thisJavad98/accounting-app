@@ -4,7 +4,8 @@ import { ClipboardText, QrCode, UsersThree } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { dongFetch, DongApiError, fileUrl } from "@/lib/dong-api";
-import { clearPendingGroupInvite, groupInvitePath, parseGroupInvite } from "@/lib/group-invite";
+import { clearPendingGroupInvite, inviteDestination, parseGroupInvite } from "@/lib/group-invite";
+import { useAuth } from "./auth-provider";
 import { DeferredImage } from "./deferred-image";
 import { QrScanner } from "./qr-scanner";
 import { Sheet } from "./sheet";
@@ -25,6 +26,7 @@ type Mode = "link" | "scan" | "confirm";
 export function GroupInviteSheet({ initial = "", initialScan = false }: { initial?: string; initialScan?: boolean }) {
   const { t, closeSheet } = useStore();
   const router = useRouter();
+  const { user } = useAuth();
   const [mode, setMode] = useState<Mode>(initialScan ? "scan" : "link");
   const [text, setText] = useState(initial);
   const [error, setError] = useState("");
@@ -57,10 +59,10 @@ export function GroupInviteSheet({ initial = "", initialScan = false }: { initia
   }, [previewToken, previewAttempt, t.dong.inviteMissing, t.dong.scanPreviewError]);
 
   function open(raw: string) {
-    const token = parseGroupInvite(raw, location.origin || undefined);
-    if (!token) { setError(t.dong.invalidInviteLink); return; }
+    const invite = parseGroupInvite(raw, location.origin || undefined);
+    if (!invite) { setError(t.dong.invalidInviteLink); return; }
     closeSheet();
-    router.push(groupInvitePath(token, true));
+    router.push(inviteDestination(invite));
   }
 
   async function paste() {
@@ -82,14 +84,19 @@ export function GroupInviteSheet({ initial = "", initialScan = false }: { initia
   }
 
   function handleScan(raw: string) {
-    const token = parseGroupInvite(raw, location.origin || undefined);
-    if (!token) {
+    const invite = parseGroupInvite(raw, location.origin || undefined);
+    if (!invite) {
       setScanError(t.dong.qrInvalid);
+      return;
+    }
+    if (invite.kind === "plus" || !user) {
+      closeSheet();
+      router.push(inviteDestination(invite));
       return;
     }
     setScanError("");
     setPreview(null);
-    setPreviewToken(token);
+    setPreviewToken(invite.token);
     setPreviewStatus("loading");
     setPreviewError("");
     setJoinError("");

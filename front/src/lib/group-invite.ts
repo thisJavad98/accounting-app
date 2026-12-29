@@ -7,14 +7,20 @@ export function groupInvitePath(token: string, join = false) {
   return `/app/dong/join/${token}${join ? "?join=1" : ""}`;
 }
 
-export function parseGroupInvite(text: string, origin = SITE_URL): string | null {
-  const candidates = text.trim().startsWith("/app/") ? [text.trim()] : text.match(/https?:\/\/[^\s<>"']+/g) ?? [];
+type Invite = { kind: "dong" | "plus"; token: string };
+
+export function inviteDestination(invite: Invite) {
+  return invite.kind === "plus" ? `/app/dong/plus/join/${invite.token}` : groupInvitePath(invite.token, true);
+}
+
+export function parseGroupInvite(text: string, origin = SITE_URL): Invite | null {
+  const candidates = text.trim().startsWith("/") ? [text.trim()] : text.match(/https?:\/\/[^\s<>"']+/g) ?? [];
   for (const candidate of candidates) {
     try {
       const url = new URL(candidate.replace(/[).,،؛]+$/, ""), origin);
       if (![new URL(origin).origin, SITE_URL].includes(url.origin) || url.username || url.password) continue;
-      const match = url.pathname.match(/^\/app\/dong\/join\/([a-f0-9]{36})\/?$/i);
-      if (match) return match[1].toLowerCase();
+      const match = url.pathname.match(/^\/(app\/dong|app\/dong\/plus|plus|org)\/join\/([a-f0-9]{36})\/?$/i);
+      if (match) return { kind: match[1].toLowerCase() === "app/dong" ? "dong" : "plus", token: match[2].toLowerCase() };
     } catch { /* Continue looking for a valid invite in shared text. */ }
   }
   return null;

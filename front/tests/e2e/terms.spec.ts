@@ -7,7 +7,7 @@ async function setup(page: Page, locale: string) {
   await page.context().addCookies([{ name: "dk_lang", value: locale, url: test.info().project.use.baseURL! }]);
   await page.addInitScript(() => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-26-member-expenses");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-29-dongi-plus");
   });
 }
 
@@ -84,7 +84,7 @@ for (const copy of [
   });
 }
 
-test("existing users can leave the terms prompt by logging out", async ({ page }) => {
+test("logging out of the terms prompt returns to guest scanning without personal group access", async ({ page }) => {
   await setup(page, "en");
   let signedIn = true;
   await page.route("**/api/backend/**", (route) => {
@@ -99,7 +99,10 @@ test("existing users can leave the terms prompt by logging out", async ({ page }
   await page.goto("/app/dong");
   const dialog = page.getByRole("dialog", { name: "Terms and Conditions", exact: true });
   await dialog.getByRole("button", { name: "Log out", exact: true }).click();
-  await expect(page).toHaveURL(/\/app\/login\?next=/);
+  await expect(page).toHaveURL(/\/app\/dong$/);
+  await expect(page.getByRole("button", { name: "Scan QR to join" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Log in", exact: true })).toBeVisible();
+  await expect(page.locator('a[href="/app/dong/new"]')).toHaveCount(0);
   await expect(dialog).toHaveCount(0);
   expect(signedIn).toBe(false);
 });

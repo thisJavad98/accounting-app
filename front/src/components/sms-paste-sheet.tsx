@@ -3,7 +3,7 @@
 import { ClipboardText } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { groupInvitePath, parseGroupInvite } from "@/lib/group-invite";
+import { inviteDestination, parseGroupInvite } from "@/lib/group-invite";
 import { looksLikeBankSms } from "@/lib/sms-parser";
 import { Sheet } from "./sheet";
 import { useStore } from "./store";
@@ -32,7 +32,7 @@ export function SmsPasteSheet() {
       const invite = parseGroupInvite(text, location.origin);
       if (invite) {
         closeSheet();
-        router.push(groupInvitePath(invite, true));
+        router.push(inviteDestination(invite));
         return;
       }
       if (kind === "invite") { openSheet({ type: "group-invite", text }); return; }

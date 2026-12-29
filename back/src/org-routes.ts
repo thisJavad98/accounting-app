@@ -649,6 +649,25 @@ orgRouter.post("/invites/:token/join", async (req, res) => {
 
 /* --------------------------- Customer member --------------------------- */
 
+// One capability per membership. Batch size limits query cost, not the number of groups.
+orgRouter.post("/member/groups", async (req, res) => {
+  const tokens: unknown = req.body?.tokens;
+  if (!Array.isArray(tokens) || !tokens.length || tokens.length > 100 ||
+      !tokens.every((token) => typeof token === "string" && /^[a-f0-9]{48}$/.test(token))) {
+    return sendError(res, 400, "invalid_input");
+  }
+  const result = await query(
+    `SELECT g.id, g.name, a.cafe_name AS "cafeName", m.joined_at AS "joinedAt",
+            (SELECT count(*)::int FROM org_members other WHERE other.group_id = g.id) AS "memberCount"
+     FROM org_members m
+     JOIN org_groups g ON g.id = m.group_id
+     JOIN org_accounts a ON a.id = g.account_id
+     WHERE m.member_token = ANY($1::text[]) AND g.deleted_at IS NULL AND a.blocked_at IS NULL`,
+    [tokens],
+  );
+  res.set("Cache-Control", "private, no-store").json({ groups: result.rows });
+});
+
 orgRouter.get("/member/groups/:id", requireMember, async (req: OrgRequest, res) => {
   const id = param(req.params.id);
   if (req.member!.group_id !== id) return sendError(res, 403, "forbidden");

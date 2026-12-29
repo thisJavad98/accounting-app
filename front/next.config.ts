@@ -42,6 +42,16 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
+        source: "/plus/join/:token",
+        destination: "/app/dong/plus/join/:token",
+        permanent: false,
+      },
+      {
+        source: "/plus/view/:groupId",
+        destination: "/app/dong/plus/:groupId",
+        permanent: false,
+      },
+      {
         source: "/sazmani",
         destination: "/plus",
         permanent: true,

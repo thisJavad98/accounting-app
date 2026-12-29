@@ -15,6 +15,25 @@ export type ReleaseNote = {
 /** Newest production release first. Add a new entry whenever production ships user-facing changes. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: "2026-12-29-dongi-plus",
+    date: { fa: "۸ دی ۱۴۰۵", en: "29 December 2026" },
+    title: { fa: "گروه‌های دخل‌پلاس در دَنگی دُنگی", en: "DakhlPlus groups in Dongi Dongi" },
+    items: [
+      {
+        fa: "کد QR کافه را در دَنگی دُنگی اسکن کنید و بدون ساخت حساب به گروه بپیوندید.",
+        en: "Scan the cafe’s QR code in Dongi Dongi to join without an account.",
+      },
+      {
+        fa: "گروه‌های دخل‌پلاس روی همین دستگاه در دسترس‌اند. در هر گروه می‌توانید گفتگو کنید، رسیدها را ببینید و صورت‌حساب را تقسیم کنید.",
+        en: "Reopen your Plus groups on this device to chat, view receipts and split the bill.",
+      },
+      {
+        fa: "می‌توانید به هر تعداد گروه دخل‌پلاس بپیوندید و همچنان ۳ گروه شخصی بسازید.",
+        en: "Join unlimited Plus groups and still create up to 3 personal groups.",
+      },
+    ],
+  },
+  {
     id: "2026-12-26-member-expenses",
     date: { fa: "۵ دی ۱۴۰۵", en: "26 December 2026" },
     title: { fa: "هر عضو گروه می‌تواند خرج ثبت کند", en: "Any group member can add an expense" },

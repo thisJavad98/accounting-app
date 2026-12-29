@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowLeft,
   ArrowsClockwise,
   CaretDown,
   ChatCircleText,
@@ -16,7 +17,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DeferredImage } from "@/components/deferred-image";
-import { CopyButton, OrgErrorCard, OrgLoading, OrgLocaleToggle, useOrgT } from "@/components/org/shell";
+import { CopyButton, OrgErrorCard, OrgLoading } from "@/components/org/shell";
+import { useStore } from "@/components/store";
+import { orgCopy } from "@/lib/org-copy";
 import { inputClass, primaryButton } from "@/components/ui";
 import { DongApiError } from "@/lib/dong-api";
 import { formatCardDisplay } from "@/lib/dong-money";
@@ -39,9 +42,14 @@ function equalShares(totalRial: number, memberIds: string[]) {
 export function OrgMemberView() {
   const params = useParams();
   const groupId = String(params.groupId ?? "");
-  const { locale, copy } = useOrgT();
+  return <MemberGroup key={groupId} groupId={groupId} />;
+}
+
+function MemberGroup({ groupId }: { groupId: string }) {
+  const { t, settings: { locale } } = useStore();
+  const copy = orgCopy[locale];
   const m = copy.panel.member;
-  const [token, setToken] = useState<string | null | undefined>(undefined);
+  const [token] = useState(() => readMemberToken(groupId));
   const [detail, setDetail] = useState<OrgMemberGroup | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -58,10 +66,6 @@ export function OrgMemberView() {
   const [chatBody, setChatBody] = useState("");
   const [chatError, setChatError] = useState("");
   const [sendingChat, setSendingChat] = useState(false);
-
-  useEffect(() => {
-    setToken(readMemberToken(groupId));
-  }, [groupId]);
 
   const applyDetail = useCallback(
     (next: OrgMemberGroup) => {
@@ -84,35 +88,28 @@ export function OrgMemberView() {
     [locale],
   );
 
-  const load = useCallback(
-    async (activeToken: string) => {
-      setLoading(true);
-      setError("");
-      setNoAccess(false);
-      setNotFound(false);
-      try {
-        const data = await orgMemberFetch(groupId, activeToken, "");
-        applyDetail(data);
-      } catch (err) {
-        if (err instanceof DongApiError && err.status === 401) setNoAccess(true);
-        else if (err instanceof DongApiError && err.status === 404) setNotFound(true);
-        else setError(m.loadError);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [applyDetail, groupId, m.loadError],
-  );
-
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (token === undefined) return;
-    if (!token) {
-      setLoading(false);
-      setNoAccess(true);
-      return;
-    }
-    void load(token);
-  }, [token, load]);
+    if (!token) return;
+    let alive = true;
+    void orgMemberFetch(groupId, token, "").then((data) => {
+      if (alive) applyDetail(data);
+    }).catch((err) => {
+      if (!alive) return;
+      if (err instanceof DongApiError && (err.status === 401 || err.status === 403)) setNoAccess(true);
+      else if (err instanceof DongApiError && err.status === 404) setNotFound(true);
+      else setError(m.loadError);
+    }).finally(() => {
+      if (alive) setLoading(false);
+    });
+    return () => { alive = false; };
+  }, [groupId, token, attempt, applyDetail, m.loadError]);
+
+  function refresh() {
+    setLoading(true);
+    setError("");
+    setAttempt((value) => value + 1);
+  }
 
   useEffect(() => {
     if (!notice) return;
@@ -245,41 +242,41 @@ export function OrgMemberView() {
   }
 
   const topBar = (
-    <header className="sticky top-0 z-30 border-b border-line/80 bg-bg/90 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] border-b border-line/80 bg-bg/90 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-2xl items-center justify-between gap-2 px-4">
-        <Link href="/plus" className="inline-flex min-w-0 items-center gap-2 text-sm font-black text-ink">
-          <span className="truncate">{detail?.group.cafeName ?? m.cafeFallback}</span>
+        <Link href="/app/dong" className="inline-flex min-w-0 items-center gap-2 text-sm font-black text-ink">
+          <ArrowLeft size={18} className="rtl:rotate-180" aria-hidden />
+          <span className="truncate">{t.dong.title}</span>
         </Link>
         <div className="flex shrink-0 items-center gap-1">
           {token && detail && (
             <button
               type="button"
-              onClick={() => void load(token)}
+              onClick={refresh}
               disabled={loading}
               className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-muted hover:bg-sunken hover:text-ink disabled:opacity-50"
             >
               <ArrowsClockwise size={16} className={loading ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden />
-              <span className="hidden sm:inline">{m.refresh}</span>
+              <span>{m.refresh}</span>
             </button>
           )}
-          <OrgLocaleToggle locale={locale} />
         </div>
       </div>
     </header>
   );
 
-  if (noAccess) {
+  if (!token || noAccess) {
     return (
       <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
         {topBar}
-        <main className="mx-auto max-w-2xl px-4 py-10">
+        <div className="mx-auto max-w-2xl px-4 py-10">
           <OrgErrorCard message={m.noTokenBody}>
             <h1 className="text-xl font-black tracking-tight">{m.noTokenTitle}</h1>
-            <Link href="/plus" className="inline-flex h-11 items-center rounded-full bg-button-primary px-5 text-sm font-bold text-button-primary-text">
-              {m.back}
+            <Link href="/app/dong" className="inline-flex h-11 items-center rounded-full bg-button-primary px-5 text-sm font-bold text-button-primary-text">
+              {t.dong.backToDong}
             </Link>
           </OrgErrorCard>
-        </main>
+        </div>
       </div>
     );
   }
@@ -288,24 +285,24 @@ export function OrgMemberView() {
     return (
       <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
         {topBar}
-        <main className="mx-auto max-w-2xl px-4 py-10">
+        <div className="mx-auto max-w-2xl px-4 py-10">
           <OrgErrorCard message={m.notFound}>
-            <Link href="/plus" className="inline-flex h-11 items-center rounded-full bg-button-primary px-5 text-sm font-bold text-button-primary-text">
-              {m.back}
+            <Link href="/app/dong" className="inline-flex h-11 items-center rounded-full bg-button-primary px-5 text-sm font-bold text-button-primary-text">
+              {t.dong.backToDong}
             </Link>
           </OrgErrorCard>
-        </main>
+        </div>
       </div>
     );
   }
 
-  if ((loading && !detail) || token === undefined) {
+  if (loading && !detail) {
     return (
       <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
         {topBar}
-        <main className="mx-auto max-w-2xl px-4 py-10">
+        <div className="mx-auto max-w-2xl px-4 py-10">
           <OrgLoading label={copy.common.loading} />
-        </main>
+        </div>
       </div>
     );
   }
@@ -314,9 +311,9 @@ export function OrgMemberView() {
     return (
       <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
         {topBar}
-        <main className="mx-auto max-w-2xl px-4 py-10">
-          <OrgErrorCard message={error} retryLabel={copy.common.retry} onRetry={() => token && void load(token)} />
-        </main>
+        <div className="mx-auto max-w-2xl px-4 py-10">
+          <OrgErrorCard message={error} retryLabel={copy.common.retry} onRetry={refresh} />
+        </div>
       </div>
     );
   }
@@ -343,9 +340,9 @@ export function OrgMemberView() {
   return (
     <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
       {topBar}
-      <main className="mx-auto flex max-w-2xl flex-col gap-5 px-4 pb-20 pt-6">
+      <div className="mx-auto flex max-w-2xl flex-col gap-5 px-4 pt-6">
         {notice && (
-          <p className="fixed inset-x-4 bottom-6 z-50 mx-auto flex w-fit max-w-[90vw] items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-bg shadow-lg" role="status">
+          <p className="fixed inset-x-4 bottom-32 z-50 mx-auto flex w-fit max-w-[90vw] items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-bg shadow-lg" role="status">
             <Check size={17} weight="bold" className="text-brand" aria-hidden />
             {notice}
           </p>
@@ -741,7 +738,7 @@ export function OrgMemberView() {
             )}
           </section>
         )}
-      </main>
+      </div>
 
       {preview && (
         <div className="fixed inset-0 z-40 grid place-items-center bg-ink/75 p-4" onClick={() => setPreview(null)} role="dialog" aria-modal="true">
