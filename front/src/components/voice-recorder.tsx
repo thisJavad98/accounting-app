@@ -30,7 +30,7 @@ export function VoiceRecorder({ onText }: { onText: (text: string, uncertain: bo
         return;
       }
       const result = await fetch("/api/voice/transcribe", {
-        method: "POST", body: wav, signal: AbortSignal.any([signal, AbortSignal.timeout(100_000)]),
+        method: "POST", body: wav, signal: AbortSignal.any([signal, AbortSignal.timeout(250_000)]),
       });
       if (!result.ok) throw new Error();
       const { text, uncertain } = await result.json();
