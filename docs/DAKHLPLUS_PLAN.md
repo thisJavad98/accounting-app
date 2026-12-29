@@ -44,13 +44,11 @@ Configured in backend `back/src/plans.ts` and mirrored for display in frontend `
 | Plan | Active group limit | Messages and discount codes | Price (toman) | Default duration |
 | --- | --- | --- | --- | --- |
 | `free` | 10 | No (locked with upgrade card) | 0 | permanent |
-| `pro` | 200 | Yes | 199,000 | 30 days (assumption) |
-| `max` | unlimited (`null`) | Yes | 9,999,000 | permanent |
+| `pro` | 200 | Yes | 199,000 | 30 days |
+| `max` | unlimited (`null`) | Yes | 9,999,000 | 30 days |
 
 **Assumptions to confirm with the product owner:**
 - "Pro = 199 toman" in the brief was interpreted as **199,000 toman** (the UI displays `۱۹۹٬۰۰۰ تومان`). Change `ORG_PLANS.pro.priceToman` and the frontend copy strings in both places if this is wrong.
-- Billing period for Pro was not specified; we assumed **30 days** and surfaced it as the plan default. The admin can activate a different number of days per account/request (`durationDays`) or make it permanent via `null` / `"permanent"`.
-- Max was described as 9,999,000; we assumed **permanent** activation (no expiry). Admin can still set a duration if desired.
 - Limits count **active (non-deleted) groups**. Soft-deleting a group frees a slot.
 
 ---
@@ -153,7 +151,7 @@ Auth profile endpoints:
 - `effectiveOrgPlan(plan, expiresAt)`: paid plans whose `plan_expires_at` is in the past fall back to `free` for limits and API payloads. The stored plan remains visible to admin as `storedPlan`.
 - `activationExpiry(plan, currentExpiresAt, durationDays)`:
   - `free` → `null`.
-  - `durationDays === undefined` → plan default (`pro` 30 days, `max` permanent).
+  - `durationDays === undefined` → plan default (30 days for both `pro` and `max`).
   - `durationDays === null` → permanent.
   - integer days → extends from current expiry if still active, otherwise from now.
 - Group limit check uses active (non-deleted) groups count at creation time.
@@ -247,7 +245,7 @@ Local backend default: `DATABASE_URL=postgres://127.0.0.1:5432/dakhl`, API `http
 
 - **PM scope**: admin messages are broadcast to the members of one group only (no direct replies, read receipts, editing/deleting, or cross-group broadcast). The API returns the latest 200 messages; discount codes are free text with no coupon engine or redemption tracking. If richer campaigns are needed later, add pagination, optional read state, and delete/edit endpoints on `org_group_messages`.
 - **Group chat scope**: member chat is per-group, text-only, limited to the latest 200 messages, and has no realtime socket/polling, read state, edit/delete, attachments, or moderation UI. Add realtime updates or admin moderation only if needed later; keep chat tables separate from personal `dong_messages`.
-- **Pricing confirmation**: confirm 199,000 toman for Pro, 30-day Pro period, and permanent Max. Centralize plan strings if prices change often (currently backend config + frontend copy + `org-config.ts` display constants).
+- **Pricing confirmation**: confirm 199,000 toman for Pro. Centralize plan strings if prices change often (currently backend config + frontend copy + `org-config.ts` display constants).
 - **Receipt storage reuse**: org images are stored in `dong_files` for convenience. If physical separation is required later, create `org_files` and swap `saveUpload`/`sendStoredFile` usage in `org-routes.ts` / `index.ts`.
 - **Customer identity**: membership is per-group and device-based via localStorage token. There is no cross-device customer account; if a customer opens the group on another device they need to join again via QR. Could later link to Dakhl user login without touching personal flow.
 - **Soft-deleted groups** keep receipt blobs in `dong_files` until account deletion; admin group delete is also soft delete. If storage cleanup is desired, add a hard-delete/cleanup job.

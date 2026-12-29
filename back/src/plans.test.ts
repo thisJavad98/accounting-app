@@ -30,15 +30,20 @@ test("an expired paid plan falls back to free", () => {
   assert.equal(effectiveOrgPlan("free", new Date(now + 1000), now), "free");
 });
 
-test("activation extends the active paid window or sets a permanent plan", () => {
+test("Pro and Max default to 30 days on activation and renewal", () => {
   const now = new Date("2026-12-29T00:00:00Z");
-  const pro = activationExpiry("pro", null, undefined, now);
-  assert.ok(pro);
-  assert.equal(pro.getTime() - now.getTime(), 30 * 24 * 60 * 60 * 1000);
+  const period = 30 * 24 * 60 * 60 * 1000;
   const future = new Date(now.getTime() + 5 * 24 * 60 * 60 * 1000);
-  const extended = activationExpiry("pro", future, 30, now);
-  assert.equal(extended?.getTime(), future.getTime() + 30 * 24 * 60 * 60 * 1000);
-  assert.equal(activationExpiry("max", null, undefined, now), null);
+  for (const plan of ["pro", "max"] as const) {
+    assert.equal(activationExpiry(plan, null, undefined, now)?.getTime(), now.getTime() + period);
+    assert.equal(activationExpiry(plan, future, undefined, now)?.getTime(), future.getTime() + period);
+  }
+});
+
+test("activation respects explicit durations and keeps free permanent", () => {
+  const now = new Date("2026-12-29T00:00:00Z");
+  const future = new Date(now.getTime() + 5 * 24 * 60 * 60 * 1000);
+  assert.equal(activationExpiry("pro", future, 7, now)?.getTime(), future.getTime() + 7 * 24 * 60 * 60 * 1000);
   assert.equal(activationExpiry("max", null, null, now), null);
   assert.equal(activationExpiry("pro", future, null, now), null);
   assert.equal(activationExpiry("free", null, undefined, now), null);

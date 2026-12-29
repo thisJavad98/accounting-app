@@ -12,7 +12,7 @@ export type OrgPlan = {
 export const ORG_PLANS: Record<OrgPlanId, OrgPlan> = {
   free: { id: "free", groups: 10, priceToman: 0, defaultDurationDays: null },
   pro: { id: "pro", groups: 200, priceToman: 199_000, defaultDurationDays: 30 },
-  max: { id: "max", groups: null, priceToman: 9_999_000, defaultDurationDays: null },
+  max: { id: "max", groups: null, priceToman: 9_999_000, defaultDurationDays: 30 },
 };
 
 export const ORG_PAYMENT_CARD = "6219861895643178";

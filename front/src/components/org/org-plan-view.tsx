@@ -57,13 +57,12 @@ export function OrgPlanView() {
   const [loggingOut, setLoggingOut] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const load = useCallback(async () => {
-    setError("");
-    try {
-      const [me, history] = await Promise.all([orgFetch("/auth/me"), orgFetch("/payment-requests")]);
+  const load = useCallback(() => {
+    return Promise.all([orgFetch("/auth/me"), orgFetch("/payment-requests")]).then(([me, history]) => {
+      setError("");
       setAccount(me.account);
       setRequests(history.requests);
-    } catch (err) {
+    }).catch((err) => {
       if (err instanceof DongApiError && err.status === 401) {
         router.replace("/plus/login");
         return;
@@ -73,7 +72,7 @@ export function OrgPlanView() {
         return;
       }
       setError(p.loadError);
-    }
+    });
   }, [copy.auth.errors.blocked, p.loadError, router]);
 
   useEffect(() => {
@@ -144,21 +143,16 @@ export function OrgPlanView() {
     }
   }
 
-  if (error && !account) {
-    return (
-      <OrgPageShell>
-        <div className="pt-10">
-          <OrgErrorCard message={error} retryLabel={copy.common.retry} onRetry={() => void load()} />
-        </div>
-      </OrgPageShell>
-    );
+  function retryLoad() {
+    setError("");
+    void load();
   }
 
   if (!account || !requests) {
     return (
       <OrgPageShell>
         {error ? (
-          <div className="pt-10"><OrgErrorCard message={error} retryLabel={copy.common.retry} onRetry={() => void load()} /></div>
+          <div className="pt-10"><OrgErrorCard message={error} retryLabel={copy.common.retry} onRetry={retryLoad} /></div>
         ) : (
           <div className="pt-10"><OrgLoading label={copy.common.loading} /></div>
         )}
@@ -240,9 +234,9 @@ export function OrgPlanView() {
               <h2 className="text-lg font-black tracking-tight">{p.paymentTitle}</h2>
               <p className="text-sm leading-relaxed text-muted">{p.paymentBody}</p>
             </div>
-            <div className="rounded-2xl bg-sunken p-4">
+            <div className="@container rounded-2xl bg-sunken p-4">
               <p className="text-xs font-semibold text-muted">{p.cardLabel}</p>
-              <p dir="ltr" className="mt-1.5 whitespace-nowrap text-center text-[clamp(1.125rem,5vw,1.75rem)] font-black tabular-nums leading-tight tracking-[0.03em] sm:tracking-[0.07em]">{cardDisplay}</p>
+              <p dir="ltr" className="mt-1.5 whitespace-nowrap text-center text-[min(6.6cqi,1.75rem)] font-black tabular-nums leading-tight tracking-[0.03em]">{cardDisplay}</p>
             </div>
             <div className="flex flex-wrap gap-2.5">
               <CopyButton value={ORG_PAYMENT_CARD_DIGITS} label={p.copyCard} copiedLabel={p.copiedCard} />

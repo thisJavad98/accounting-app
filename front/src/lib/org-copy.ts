@@ -38,9 +38,9 @@ const fa = {
     max: {
       name: "مکس",
       price: "۹٬۹۹۹٬۰۰۰",
-      period: "دائمی",
+      period: "۳۰ روزه",
       limit: "گروه نامحدود",
-      features: ["گروه‌ها و QR نامحدود", "همه امکانات طرح پرو", "پیام ادمین و کد تخفیف نامحدود", "مناسب چند شعبه", "فعال‌سازی دائمی"],
+      features: ["گروه‌ها و QR نامحدود", "همه امکانات طرح پرو", "پیام ادمین و کد تخفیف نامحدود", "مناسب چند شعبه", "فعال‌سازی پس از تأیید پرداخت"],
       cta: "درخواست طرح مکس",
     },
   },
@@ -434,9 +434,9 @@ const en: OrgCopy = {
     max: {
       name: "Max",
       price: "9,999,000",
-      period: "permanent",
+      period: "30 days",
       limit: "Unlimited groups",
-      features: ["Unlimited groups and QRs", "Everything in Pro", "Unlimited admin messages and discount codes", "For multiple branches", "Permanent activation"],
+      features: ["Unlimited groups and QRs", "Everything in Pro", "Unlimited admin messages and discount codes", "For multiple branches", "Activated after payment review"],
       cta: "Request Max",
     },
   },
