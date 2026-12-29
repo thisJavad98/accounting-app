@@ -16,8 +16,10 @@ export async function POST(request: Request) {
   body.set("temperature", "0");
   try {
     const engine = process.env.VOICE_ENGINE_URL || "http://127.0.0.1:8788";
+    const token = process.env.VOICE_ENGINE_TOKEN;
     const result = await fetch(new URL("/inference", engine), {
       method: "POST", body, cache: "no-store",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(90_000)]),
     });
     if (!result.ok) throw new Error();
