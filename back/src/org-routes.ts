@@ -4,7 +4,7 @@ import { rateLimit } from "express-rate-limit";
 import { hashPassword, verifyPassword } from "./auth.js";
 import { pool, query } from "./db.js";
 import { removeUpload, saveUpload, upload } from "./files.js";
-import { normalizePassword, normalizePhone } from "./phone.js";
+import { normalizeCardNumber, normalizePassword, normalizePhone } from "./phone.js";
 import { destroyOrgSession, issueOrgTokens, orgFromRequest, refreshOrgAccess, type OrgAccount } from "./org-auth.js";
 import { ORG_PLANS, canOrgMessage, effectiveOrgPlan, orgGroupLimit } from "./plans.js";
 import { customSplit, equalSplit, type ShareInput } from "./split.js";
@@ -17,6 +17,7 @@ type OrgRequest = Request & {
 export const orgRouter = Router();
 const orgAuthLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 40, standardHeaders: true, legacyHeaders: false });
 const orgMessageLimit = rateLimit({ windowMs: 10 * 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false });
+const orgChatLimit = rateLimit({ windowMs: 10 * 60 * 1000, limit: 180, standardHeaders: true, legacyHeaders: false });
 
 function sendError(res: Response, status: number, error: string) {
   res.status(status).json({ error });
@@ -58,6 +59,7 @@ async function accountPayload(account: OrgAccount) {
     id: account.id,
     cafeName: account.cafe_name,
     phone: account.phone,
+    cardNumber: account.card_number,
     plan,
     storedPlan: account.plan,
     planExpiresAt: account.plan_expires_at,
@@ -155,6 +157,16 @@ function cleanDiscountCode(input: unknown) {
   return value;
 }
 
+function cleanChatBody(input: unknown) {
+  if (typeof input !== "string") return null;
+  const value = input
+    .replace(/\r\n/g, "\n")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+    .trim();
+  if (value.length < 1 || value.length > 500) return null;
+  return value;
+}
+
 async function loadGroupMessages(groupId: string) {
   const rows = await query<GroupMessageRow>(
     `SELECT id, group_id, body, discount_code, created_at
@@ -165,6 +177,37 @@ async function loadGroupMessages(groupId: string) {
     [groupId],
   );
   return rows.rows.reverse().map(publicGroupMessage);
+}
+
+type GroupChatRow = {
+  id: string;
+  member_id: string;
+  display_name: string;
+  body: string;
+  created_at: string;
+};
+
+function publicChatMessage(row: GroupChatRow) {
+  return {
+    id: row.id,
+    memberId: row.member_id,
+    displayName: row.display_name,
+    body: row.body,
+    createdAt: row.created_at,
+  };
+}
+
+async function loadGroupChat(groupId: string) {
+  const rows = await query<GroupChatRow>(
+    `SELECT c.id, c.member_id, m.display_name, c.body, c.created_at
+     FROM org_group_chat_messages c
+     JOIN org_members m ON m.id = c.member_id
+     WHERE c.group_id = $1
+     ORDER BY c.created_at DESC, c.id DESC
+     LIMIT 200`,
+    [groupId],
+  );
+  return rows.rows.reverse().map(publicChatMessage);
 }
 
 async function loadGroupDetail(groupId: string) {
@@ -214,20 +257,22 @@ async function loadMemberGroup(groupId: string, memberId: string) {
     created_at: string;
     invite_token: string;
     cafe_name: string;
+    card_number: string | null;
   }>(
-    `SELECT g.id, g.name, g.total_rial, g.created_at, g.invite_token, a.cafe_name
+    `SELECT g.id, g.name, g.total_rial, g.created_at, g.invite_token, a.cafe_name, a.card_number
      FROM org_groups g JOIN org_accounts a ON a.id = g.account_id
      WHERE g.id = $1 AND g.deleted_at IS NULL AND a.blocked_at IS NULL`,
     [groupId],
   );
   const group = groupFound.rows[0];
   if (!group) return null;
-  const detail = await loadGroupDetail(groupId);
+  const [detail, chat] = await Promise.all([loadGroupDetail(groupId), loadGroupChat(groupId)]);
   return {
     group: {
       id: group.id,
       name: group.name,
       cafeName: group.cafe_name,
+      cardNumber: group.card_number,
       totalRial: Number(group.total_rial),
       createdAt: group.created_at,
     },
@@ -235,6 +280,7 @@ async function loadMemberGroup(groupId: string, memberId: string) {
     members: detail.members,
     split: detail.split,
     messages: detail.messages,
+    chat,
     me: { memberId: memberId },
   };
 }
@@ -271,7 +317,7 @@ orgRouter.post("/auth/signup", orgAuthLimit, async (req, res) => {
   try {
     const created = await query<OrgAccount>(
       `INSERT INTO org_accounts (cafe_name, phone, password_hash) VALUES ($1, $2, $3)
-       RETURNING id, cafe_name, phone, plan, plan_note, plan_started_at, plan_expires_at, blocked_at, created_at, updated_at`,
+       RETURNING id, cafe_name, phone, card_number, plan, plan_note, plan_started_at, plan_expires_at, blocked_at, created_at, updated_at`,
       [cafeName, phone, await hashPassword(password)],
     );
     const account = created.rows[0];
@@ -288,7 +334,7 @@ orgRouter.post("/auth/login", orgAuthLimit, async (req, res) => {
   const password = String(req.body?.password ?? "");
   if (!phone || !password) return sendError(res, 400, "invalid_input");
   const found = await query<OrgAccount & { password_hash: string }>(
-    `SELECT id, cafe_name, phone, password_hash, plan, plan_note, plan_started_at, plan_expires_at, blocked_at, created_at, updated_at
+    `SELECT id, cafe_name, phone, card_number, password_hash, plan, plan_note, plan_started_at, plan_expires_at, blocked_at, created_at, updated_at
      FROM org_accounts WHERE phone = $1`,
     [phone],
   );
@@ -321,12 +367,28 @@ orgRouter.get("/auth/me", async (req, res) => {
 });
 
 orgRouter.patch("/auth/me", requireOrg, async (req: OrgRequest, res) => {
-  const cafeName = cleanName(String(req.body?.cafeName ?? ""), 2, 60);
-  if (!cafeName) return sendError(res, 400, "invalid_input");
+  const account = req.org!;
+  let cafeName = account.cafe_name;
+  if (req.body?.cafeName !== undefined) {
+    const nextName = cleanName(String(req.body.cafeName), 2, 60);
+    if (!nextName) return sendError(res, 400, "invalid_input");
+    cafeName = nextName;
+  }
+  let cardNumber = account.card_number;
+  if (req.body?.cardNumber !== undefined) {
+    const raw = req.body.cardNumber === null ? "" : String(req.body.cardNumber).trim();
+    if (!raw) {
+      cardNumber = null;
+    } else {
+      const normalized = normalizeCardNumber(raw);
+      if (!normalized) return sendError(res, 400, "invalid_input");
+      cardNumber = normalized;
+    }
+  }
   const updated = await query<OrgAccount>(
-    `UPDATE org_accounts SET cafe_name = $1, updated_at = now() WHERE id = $2
-     RETURNING id, cafe_name, phone, plan, plan_note, plan_started_at, plan_expires_at, blocked_at, created_at, updated_at`,
-    [cafeName, req.org!.id],
+    `UPDATE org_accounts SET cafe_name = $1, card_number = $2, updated_at = now() WHERE id = $3
+     RETURNING id, cafe_name, phone, card_number, plan, plan_note, plan_started_at, plan_expires_at, blocked_at, created_at, updated_at`,
+    [cafeName, cardNumber, account.id],
   );
   res.json({ account: await accountPayload(updated.rows[0]) });
 });
@@ -593,6 +655,28 @@ orgRouter.get("/member/groups/:id", requireMember, async (req: OrgRequest, res) 
   const detail = await loadMemberGroup(id, req.member!.id);
   if (!detail) return sendError(res, 404, "not_found");
   res.set("Cache-Control", "private, no-store").json(detail);
+});
+
+orgRouter.post("/member/groups/:id/chat", requireMember, orgChatLimit, async (req: OrgRequest, res) => {
+  const id = param(req.params.id);
+  if (req.member!.group_id !== id) return sendError(res, 403, "forbidden");
+  const body = cleanChatBody(req.body?.body);
+  if (!body) return sendError(res, 400, "invalid_input");
+  const created = await query<{ id: string; body: string; created_at: string }>(
+    `INSERT INTO org_group_chat_messages (group_id, member_id, body)
+     VALUES ($1, $2, $3)
+     RETURNING id, body, created_at`,
+    [id, req.member!.id, body],
+  );
+  res.status(201).json({
+    message: {
+      id: created.rows[0].id,
+      memberId: req.member!.id,
+      displayName: req.member!.display_name,
+      body: created.rows[0].body,
+      createdAt: created.rows[0].created_at,
+    },
+  });
 });
 
 orgRouter.post("/member/groups/:id/split", requireMember, async (req: OrgRequest, res) => {

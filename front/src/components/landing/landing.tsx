@@ -9,6 +9,7 @@ import { Hero } from "./hero";
 import { LandingNav } from "./nav";
 import { InstallSection } from "./install";
 import { DongShowcase } from "./dong-showcase";
+import { PlusShowcase } from "./plus-showcase";
 import { NewFeatures } from "./new-features";
 import {
   BankMarquee,
@@ -37,6 +38,7 @@ export function Landing() {
         <Hero copy={copy} locale={locale} />
         <NewFeatures copy={copy} locale={locale} />
         <DongShowcase copy={copy} />
+        <PlusShowcase copy={copy} />
         <SmsStory copy={copy} />
         <SavingsShowcase copy={copy} locale={locale} />
         <PortfolioShowcase copy={copy} locale={locale} />

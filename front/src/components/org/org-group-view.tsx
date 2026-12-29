@@ -3,11 +3,12 @@
 import {
   ArrowLeft,
   Camera,
-  ChatCircleText,
+  CaretDown,
   Check,
   Copy,
   Download,
   Lock,
+  Megaphone,
   PaperPlaneTilt,
   Printer,
   QrCode,
@@ -22,7 +23,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DeferredImage } from "@/components/deferred-image";
 import { useQrDataUrl } from "@/components/org/qr";
-import { OrgErrorCard, OrgLoading, OrgPageShell, OrgPanelHeader, useOrgT } from "@/components/org/shell";
+import { CopyButton, OrgErrorCard, OrgLoading, OrgPageShell, OrgPanelHeader, useOrgT } from "@/components/org/shell";
 import { inputClass, primaryButton } from "@/components/ui";
 import { DongApiError } from "@/lib/dong-api";
 import { formatAmountInput, formatNumber } from "@/lib/format";
@@ -72,6 +73,7 @@ export function OrgGroupView() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [tab, setTab] = useState<"info" | "receipts" | "members">("info");
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -379,6 +381,11 @@ export function OrgGroupView() {
   }
 
   const shareSumLabel = `${formatToman(splitTotal, locale)} ${copy.common.toman}`;
+  const tabs = [
+    { key: "info" as const, label: g.tabInfo },
+    { key: "receipts" as const, label: g.tabReceipts },
+    { key: "members" as const, label: g.tabMembers },
+  ];
 
   return (
     <OrgPageShell wide>
@@ -413,6 +420,152 @@ export function OrgGroupView() {
           </p>
         )}
 
+        <section className="relative overflow-hidden rounded-[28px] border border-brand/25 bg-surface p-5 shadow-[0_20px_45px_-30px_rgb(230_83_30/0.5)] sm:p-6">
+          <div aria-hidden className="pointer-events-none absolute -end-12 -top-16 size-44 rounded-full bg-brand-soft/80" />
+          <div className="relative flex flex-col gap-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand text-on-brand">
+                  <Megaphone size={22} weight="duotone" aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-lg font-black tracking-tight">{g.messagesTitle}</h2>
+                  <p className="mt-0.5 max-w-2xl text-sm leading-relaxed text-muted">{g.messagesHint}</p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-full bg-sunken px-3 py-1 text-xs font-semibold tabular-nums text-muted">
+                {formatNumber(messages.length, locale, 0)}
+              </span>
+            </div>
+
+            {!canMessage && (
+              <div className="flex flex-col items-start gap-3 rounded-2xl border border-line bg-bg p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-surface text-brand-ink">
+                    <Lock size={19} weight="duotone" aria-hidden />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold">{g.messagesLockedTitle}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-muted">{g.messagesLockedBody}</p>
+                  </div>
+                </div>
+                <Link
+                  href="/plus/plan"
+                  className="inline-flex h-10 shrink-0 items-center rounded-full bg-button-primary px-4 text-sm font-bold text-button-primary-text"
+                >
+                  {g.messagesUpgrade}
+                </Link>
+              </div>
+            )}
+
+            {canMessage && (
+              <form onSubmit={(event) => void sendMessage(event)} className="flex flex-col gap-3 rounded-2xl border border-line bg-bg p-4">
+                <label className="flex flex-col gap-2 text-sm font-semibold">
+                  {g.messageLabel}
+                  <textarea
+                    className={`${inputClass} min-h-28 resize-y`}
+                    value={messageBody}
+                    maxLength={1000}
+                    disabled={sendingMessage}
+                    placeholder={g.messagePlaceholder}
+                    onChange={(event) => {
+                      setMessageBody(event.target.value);
+                      setMessageError("");
+                    }}
+                  />
+                </label>
+                <div className="flex flex-col gap-2 text-sm font-semibold">
+                  <label htmlFor="org-discount-code">{g.discountLabel}</label>
+                  <div className="flex flex-col gap-2 min-[480px]:flex-row">
+                    <input
+                      id="org-discount-code"
+                      className={inputClass}
+                      dir="ltr"
+                      value={discountCode}
+                      maxLength={40}
+                      disabled={sendingMessage}
+                      placeholder={g.discountPlaceholder}
+                      onChange={(event) => {
+                        setDiscountCode(event.target.value);
+                        setMessageError("");
+                      }}
+                    />
+                    <button
+                      type="submit"
+                      disabled={sendingMessage}
+                      className={`${primaryButton} shrink-0 min-[480px]:w-auto`}
+                    >
+                      <PaperPlaneTilt size={17} weight="fill" className="rtl:-scale-x-100" aria-hidden />
+                      {sendingMessage ? g.sendingMessage : g.sendMessage}
+                    </button>
+                  </div>
+                </div>
+                {messageError && <p className="text-sm font-medium text-danger" role="alert">{messageError}</p>}
+              </form>
+            )}
+
+            {messages.length > 0 ? (
+              <details className="group rounded-2xl bg-sunken px-4 py-2">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-xs font-bold text-muted [&::-webkit-details-marker]:hidden">
+                  <span>{g.messagesHistory} ({formatNumber(messages.length, locale, 0)})</span>
+                  <CaretDown size={15} className="shrink-0 text-brand-ink transition-transform group-open:rotate-180" aria-hidden />
+                </summary>
+                <ul className="flex flex-col gap-2.5 pb-2 pt-1">
+                  {[...messages].reverse().map((message) => (
+                    <li key={message.id} className="flex min-w-0 flex-col gap-2 rounded-2xl bg-surface p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                        <span className="inline-flex min-w-0 items-center gap-2 font-semibold text-brand-ink">
+                          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-soft text-[11px] font-black text-brand-ink">
+                            {account.cafeName.slice(0, 1)}
+                          </span>
+                          <span className="break-words">{g.messageFromCafe}</span>
+                        </span>
+                        <span>{formatOrgDate(message.createdAt, locale)}</span>
+                      </div>
+                      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">{message.body}</p>
+                      {message.discountCode && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand/25 bg-brand-soft/50 px-3 py-2">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <Tag size={15} className="shrink-0 text-brand-ink" aria-hidden />
+                            <span className="text-[11px] font-semibold text-muted">{g.discountBadge}:</span>
+                            <span dir="ltr" className="break-all font-black tracking-wide text-ink">{message.discountCode}</span>
+                          </div>
+                          <CopyButton
+                            value={message.discountCode}
+                            label={copy.common.copy}
+                            copiedLabel={copy.common.copied}
+                            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-surface px-3 text-[11px] font-bold text-brand-ink"
+                          />
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : (
+              <p className="rounded-2xl border border-dashed border-line bg-bg px-4 py-6 text-center text-sm text-muted">{g.messagesEmpty}</p>
+            )}
+          </div>
+        </section>
+
+        <div role="tablist" aria-label={g.tabsLabel} className="grid grid-cols-3 gap-1 rounded-2xl bg-sunken p-1">
+          {tabs.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.key}
+              onClick={() => setTab(item.key)}
+              className={`inline-flex h-11 items-center justify-center rounded-full px-2 text-xs font-bold transition-colors sm:text-sm ${
+                tab === item.key ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "info" && (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
           <section className="flex h-fit min-w-0 flex-col gap-5 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
             <div className="flex flex-col gap-1.5">
@@ -506,8 +659,9 @@ export function OrgGroupView() {
             </button>
           </form>
         </div>
+        )}
 
-        <div className="grid gap-5 lg:grid-cols-2">
+        {tab === "receipts" && (
           <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex flex-col gap-1">
@@ -578,7 +732,9 @@ export function OrgGroupView() {
               </div>
             )}
           </section>
+        )}
 
+        {tab === "members" && (
           <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-lg font-black tracking-tight">{g.membersTitle}</h2>
@@ -653,116 +809,7 @@ export function OrgGroupView() {
               </p>
             </div>
           </section>
-        </div>
-
-        <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-col gap-1">
-              <h2 className="flex items-center gap-2 text-lg font-black tracking-tight">
-                <ChatCircleText size={20} weight="duotone" className="shrink-0 text-brand-ink" aria-hidden />
-                {g.messagesTitle}
-              </h2>
-              <p className="max-w-2xl text-sm leading-relaxed text-muted">{g.messagesHint}</p>
-            </div>
-            <span className="rounded-full bg-sunken px-3 py-1 text-xs font-semibold tabular-nums text-muted">
-              {formatNumber(messages.length, locale, 0)}
-            </span>
-          </div>
-
-          {!canMessage && (
-            <div className="flex flex-col items-start gap-3 rounded-2xl bg-sunken p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-surface text-brand-ink">
-                  <Lock size={19} weight="duotone" aria-hidden />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold">{g.messagesLockedTitle}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-muted">{g.messagesLockedBody}</p>
-                </div>
-              </div>
-              <Link
-                href="/plus/plan"
-                className="inline-flex h-10 shrink-0 items-center rounded-full bg-button-primary px-4 text-sm font-bold text-button-primary-text"
-              >
-                {g.messagesUpgrade}
-              </Link>
-            </div>
-          )}
-
-          {canMessage && (
-            <form onSubmit={(event) => void sendMessage(event)} className="flex flex-col gap-3 rounded-2xl bg-bg p-4">
-              <label className="flex flex-col gap-2 text-sm font-semibold">
-                {g.messageLabel}
-                <textarea
-                  className={`${inputClass} min-h-28 resize-y`}
-                  value={messageBody}
-                  maxLength={1000}
-                  disabled={sendingMessage}
-                  placeholder={g.messagePlaceholder}
-                  onChange={(event) => {
-                    setMessageBody(event.target.value);
-                    setMessageError("");
-                  }}
-                />
-              </label>
-              <div className="flex flex-col gap-2 text-sm font-semibold">
-                <label htmlFor="org-discount-code">{g.discountLabel}</label>
-                <div className="flex flex-col gap-2 min-[420px]:flex-row">
-                  <input
-                    id="org-discount-code"
-                    className={inputClass}
-                    dir="ltr"
-                    value={discountCode}
-                    maxLength={40}
-                    disabled={sendingMessage}
-                    placeholder={g.discountPlaceholder}
-                    onChange={(event) => {
-                      setDiscountCode(event.target.value);
-                      setMessageError("");
-                    }}
-                  />
-                  <button
-                    type="submit"
-                    disabled={sendingMessage}
-                    className={`${primaryButton} shrink-0 min-[420px]:w-auto`}
-                  >
-                    <PaperPlaneTilt size={17} weight="fill" className="rtl:-scale-x-100" aria-hidden />
-                    {sendingMessage ? g.sendingMessage : g.sendMessage}
-                  </button>
-                </div>
-              </div>
-              {messageError && <p className="text-sm font-medium text-danger" role="alert">{messageError}</p>}
-            </form>
-          )}
-
-          {messages.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">{g.messagesEmpty}</p>
-          ) : (
-            <ul className="flex flex-col gap-2.5">
-              {[...messages].reverse().map((message) => (
-                <li key={message.id} className="flex min-w-0 flex-col gap-2 rounded-2xl bg-sunken p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                    <span className="inline-flex min-w-0 items-center gap-2 font-semibold text-brand-ink">
-                      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface text-[11px] font-black text-brand-ink">
-                        {account.cafeName.slice(0, 1)}
-                      </span>
-                      <span className="break-words">{g.messageFromCafe}</span>
-                    </span>
-                    <span>{formatOrgDate(message.createdAt, locale)}</span>
-                  </div>
-                  {message.discountCode && (
-                    <div className="flex flex-wrap items-center gap-2 self-start rounded-xl bg-surface px-3 py-2">
-                      <Tag size={15} className="shrink-0 text-brand-ink" aria-hidden />
-                      <span className="text-[11px] font-semibold text-muted">{g.discountBadge}:</span>
-                      <span dir="ltr" className="break-all font-black tracking-wide text-ink">{message.discountCode}</span>
-                    </div>
-                  )}
-                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">{message.body}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        )}
 
         <section className="flex min-w-0 flex-col gap-3 rounded-[24px] border border-danger/30 bg-surface p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div className="flex min-w-0 flex-col gap-1">

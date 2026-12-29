@@ -1,7 +1,7 @@
 # DakhlPlus (دخل‌پلاس) Implementation & Continuation Guide
 
 Branch: `dakhl-sazmani` (cut from `main` at `064af15`).
-Goal: add a business plan for cafes and restaurants (branded **DakhlPlus / دخل‌پلاس**) where the cafe creates groups, uploads receipt images and a total bill, customers join by QR to see the receipts and split the bill among themselves, and Pro/Max cafes can message group members with an optional discount code. Everything is additive: the personal ledger and the personal "Dongi Dongi" groups are not modified.
+Goal: add a business plan for cafes and restaurants (branded **DakhlPlus / دخل‌پلاس**) where the cafe creates groups, uploads receipt images and a total bill, customers join by QR to see the receipts, chat together, and split the bill among themselves, and the cafe admin can pin a message above the group tabs with an optional discount code and show its card number. Everything is additive: the personal ledger and the personal "Dongi Dongi" groups are not modified.
 
 ---
 
@@ -19,13 +19,16 @@ Goal: add a business plan for cafes and restaurants (branded **DakhlPlus / دخ�
    - Edit group name and total bill. Changing the total resets the current split.
    - Upload up to **12** receipt images (JPEG, PNG or WebP, max 4 MB each) and delete them.
    - See joined members and their shares / paid status, and remove members.
-   - Send a private message to the members of this group with an optional free-text discount code (Pro and Max plans only). Messages appear under the cafe name in the customer group page. Free accounts see an upgrade card instead of the composer.
+   - Edit the cafe name and optional 16-digit cafe card number from the dashboard profile form.
+   - Pin an admin message with an optional free-text discount code (Pro and Max plans only). The admin message card sits above the tabs on both the cafe group page and the customer group page. Free accounts see an upgrade card instead of the composer.
+   - Manage QR/edit, receipts, and customers in tabs below the admin message card.
    - Soft-delete the group (frees a group slot and disables its link/QR).
 5. Customers scan the QR and open `/plus/join/<inviteToken>`. They only enter a display name (no Dakhl account needed). The server returns a per-member token that is saved in `localStorage` under `dakhl:org-member:<groupId>` (key kept for backward compatibility; backend `/org/*` API paths and `org_*` tables are also unchanged internally).
 6. Customer opens the group at `/plus/view/<groupId>`:
-   - Sees the cafe name, group name, total bill, all receipt images, and any messages from the cafe with a prominent discount code card and copy button.
+   - Sees the cafe name, group name, total bill, and the cafe card number with a copy button when the cafe has set one.
+   - Sees the latest admin message and discount code pinned above the tabs, with earlier messages in a collapsible list and copy buttons for discount codes.
+   - Uses tabs for receipts, group chat, members, and split. Group chat lets members send short messages (1..500 chars) to coordinate shares and settlement, and members can mark shares as paid / unpaid.
    - Splits the bill **equally** or enters a **custom** share per member (shares must sum to the total).
-   - Can mark any member's share as paid / unpaid.
    - Can refresh the group; joining/opening again from the same browser reuses the stored member token.
 
 ### Payment flow (card-to-card)
@@ -65,7 +68,7 @@ Location: `back/src` (Express 5 + PostgreSQL + JWT cookies).
 - `back/src/org-routes.ts` (new): all `/org/*` routes (auth, groups, receipts, group messages, payment requests, invites, member split/shares).
 - `back/src/admin-org-routes.ts` (new): all `/admin/org/*` routes protected by existing admin auth.
 - `back/src/jwt.ts` (changed): `TokenRole` union now includes `"org"`; verification accepts it.
-- `back/src/schema-sql.ts` and `back/src/schema.sql` (changed): additive `org_*` tables and indexes only.
+- `back/src/schema-sql.ts`, `back/src/schema.sql`, and `back/src/migrate.ts` (changed): additive `org_*` tables/columns and indexes only (`org_accounts.card_number`, `org_group_chat_messages`).
 - `back/src/index.ts` (changed):
   - Mounts `/org` and `/admin/org`.
   - Adds authenticated file routes:
@@ -73,7 +76,7 @@ Location: `back/src` (Express 5 + PostgreSQL + JWT cookies).
     - `GET /files/org-payment-receipts/:id` — allowed for admin or owning org account.
 
 ### Data model (all new tables)
-- `org_accounts`: `id`, `cafe_name`, `phone` (unique), `password_hash`, `plan` (`free|pro|max`), `plan_note`, `plan_started_at`, `plan_expires_at`, `blocked_at`, timestamps.
+- `org_accounts`: `id`, `cafe_name`, `phone` (unique), `password_hash`, `card_number` (optional 16-digit string), `plan` (`free|pro|max`), `plan_note`, `plan_started_at`, `plan_expires_at`, `blocked_at`, timestamps.
 - `org_refresh_tokens`: `account_id`, `token_hash` (unique), `expires_at`, `revoked_at`, timestamps.
 - `org_groups`: `account_id`, `name`, `total_rial` (bigint), `invite_token` (unique), timestamps, `deleted_at` (soft delete).
 - `org_receipts`: `group_id`, `image_path` (references an id in existing `dong_files` blob storage), `created_at`.
@@ -81,6 +84,7 @@ Location: `back/src` (Express 5 + PostgreSQL + JWT cookies).
 - `org_shares`: `(group_id, member_id)` PK, `amount_rial`, `paid`, `paid_at`, `updated_at`.
 - `org_payment_requests`: `account_id`, `plan` (`pro|max`), `amount_toman`, `note`, `receipt_image_path`, `status` (`pending|approved|rejected`), `admin_note`, `created_at`, `reviewed_at`.
 - `org_group_messages`: `id`, `group_id` (cascade), `account_id` (cascade), `body` (1..1000 chars), `discount_code` (free text, default `""`, up to 40 chars), `created_at`; index `(group_id, created_at DESC)`. Discount codes are display-only free text: no validation, expiry, or redemption tracking.
+- `org_group_chat_messages`: `id`, `group_id` (cascade), `member_id` (cascade), `body` (1..500 chars), `created_at`; index `(group_id, created_at DESC)`. This is member-to-member chat inside one group and is separate from admin broadcast messages.
 
 Receipt and payment images reuse `saveUpload`, `removeUpload` and `sendStoredFile` from `back/src/files.ts` (stored in `dong_files`). The personal Dongi Dongi tables (`dong_*`, `rooms`, `users`, `refresh_tokens`, etc.) are untouched.
 
@@ -99,7 +103,11 @@ Base paths after proxy: `/api/backend/org/*` and `/api/backend/admin/org/*`.
 | PATCH | `/org/auth/me` | org | `{ cafeName }` | Rename cafe. |
 
 `accountPayload` returned to the org panel:
-`id, cafeName, phone, plan (effective), storedPlan, planExpiresAt, planStartedAt, planNote, blocked, createdAt, updatedAt, usage: { groups, limit }, features: { messaging }, prices: { pro, max }`.
+`id, cafeName, phone, cardNumber, plan (effective), storedPlan, planExpiresAt, planStartedAt, planNote, blocked, createdAt, updatedAt, usage: { groups, limit }, features: { messaging }, prices: { pro, max }`.
+
+Auth profile endpoints:
+- `GET /org/auth/me` returns `{ account }` including `cardNumber`.
+- `PATCH /org/auth/me` accepts `{ cafeName?, cardNumber? }`; `cardNumber` may be `null`/empty to clear it, otherwise it must normalize to exactly 16 digits (`400 invalid_input`).
 
 #### Org groups (requires org cookie; blocked accounts get `403 blocked`)
 | Method | Path | Body | Notes |
@@ -125,7 +133,8 @@ Base paths after proxy: `/api/backend/org/*` and `/api/backend/admin/org/*`.
 | --- | --- | --- | --- | --- |
 | GET | `/org/invites/:token` | public | none | Public preview: group id/name, cafe name, total, receipt/member counts. Hidden for blocked accounts or deleted groups (`404`). |
 | POST | `/org/invites/:token/join` | public | `{ name }` | Max 40 members/group (`409 group_full`); returns `{ groupId, memberId, memberToken }`. |
-| GET | `/org/member/groups/:id` | `x-org-member-token` header | none | Full group view for that member: `{ group, receipts, members, split, messages, me }`. |
+| GET | `/org/member/groups/:id` | `x-org-member-token` header | none | Full group view for that member: `{ group, receipts, members, split, messages, chat, me }`; `group` includes `cardNumber`. |
+| POST | `/org/member/groups/:id/chat` | member token, must match group | `{ body }` | Adds a member chat message (1..500 chars, rate-limited); returns created `{ message }`. |
 | POST | `/org/member/groups/:id/split` | member token, must match group | `{ mode: "equal" }` or `{ mode: "custom", shares: [{ memberId, amountRial }] }` | Replaces shares transactionally; reuses `back/src/split.ts` validation (`equalSplit`, `customSplit`). |
 | PATCH | `/org/member/groups/:id/shares/:memberId` | member token, must match group | `{ paid: boolean }` | Returns `{ share }`. |
 
@@ -148,7 +157,7 @@ Base paths after proxy: `/api/backend/org/*` and `/api/backend/admin/org/*`.
   - `durationDays === null` → permanent.
   - integer days → extends from current expiry if still active, otherwise from now.
 - Group limit check uses active (non-deleted) groups count at creation time.
-- Messaging (`canOrgMessage`) is enabled for effective `pro` and `max` plans; an expired paid plan falls back to `free` and locks the composer. Already-sent messages remain visible to group members.
+- Messaging (`canOrgMessage`) is enabled for effective `pro` and `max` plans; an expired paid plan falls back to `free` and locks the admin message composer. Already-sent messages remain visible to group members. Member chat, cafe card number, and receipts/splitting are available on every plan.
 - To change pricing/durations, edit `ORG_PLANS` in `back/src/plans.ts` and the matching strings in `front/src/lib/org-copy.ts` (`plans` and `panel.plan`), and the payment display in `front/src/lib/org-config.ts` if needed.
 
 ### Errors
@@ -161,20 +170,21 @@ Errors are `{ error: "<code>" }` with HTTP status. Codes used by the UI: `invali
 Location: `front/src` (Next.js 16.4.6 App Router, React 19, Tailwind v4, motion, Phosphor icons, Estedad font, existing Dakhl tokens from `globals.css`). `qrcode` + `@types/qrcode` were added to `front/package.json` for client-side QR PNG generation.
 
 ### Routes added
-- `/plus` — public landing page (`front/src/components/org/plus-landing.tsx`, exported as `PlusLanding`): hero with live QR demo, 3-step flow, 5 feature cards (including messages and discount codes), pricing cards with messaging benefits, card-to-card payment + Telegram panel, FAQ, final CTA. Bilingual FA/EN, RTL-first, dark mode via existing tokens.
+- `/plus` — public landing page (`front/src/components/org/plus-landing.tsx`, exported as `PlusLanding`): hero with live QR demo, 3-step flow, feature cards (QR, receipts, splitting, member chat, admin messages/discount codes, cafe card number, no install), pricing cards with messaging benefits, card-to-card payment + Telegram panel, FAQ, final CTA. Bilingual FA/EN, RTL-first, dark mode via existing tokens.
+- Personal landing `/` — includes a `PlusShowcase` section (`front/src/components/landing/plus-showcase.tsx`) after `DongShowcase` that positions DakhlPlus as a fun group app that reconnects businesses with customers, shows member chat, admin message/discount code, and cafe card number in a sample group card, and links to `/plus`.
 - `/plus/login`, `/plus/signup` — cafe auth (`front/src/components/org/org-auth-view.tsx`). Signup supports `?plan=pro|max` so after signup the user lands on `/plus/plan?plan=...`.
-- `/plus/panel` — cafe panel dashboard (`org-dashboard.tsx`): account plan card + usage bar, inline cafe rename, create group form (with limit-reached upgrade state), group cards with total, receipt/member counts, copy link, open group.
-- `/plus/groups/[groupId]` — group management (`org-group-view.tsx`): QR card (generated with `qrcode`), copy link, download QR PNG, print QR, open customer page, edit name/total, receipt upload/delete grid, members list with share/paid status, split summary, Pro/Max message composer with textarea + optional discount code + sent history (or locked upgrade card on Free), soft-delete group.
+- `/plus/panel` — cafe panel dashboard (`org-dashboard.tsx`): account plan card + usage bar, inline cafe profile form (cafe name + optional 16-digit cafe card number), create group form (with limit-reached upgrade state), group cards with total, receipt/member counts, copy link, open group.
+- `/plus/groups/[groupId]` — group management (`org-group-view.tsx`): pinned admin message card above the tabs with Pro/Max composer (textarea + optional discount code + collapsible sent history) or locked upgrade card on Free, followed by tabs for Group & QR (QR card, copy link, download/print QR, open customer page, edit name/total), Receipts (upload/delete grid), and Customers (members list with share/paid status and split summary), plus soft-delete group below.
 - `/plus/plan` — plan & payment (`org-plan-view.tsx`): current plan + usage, card-to-card info, copy card digits, Telegram link, upgrade request form (plan radio cards, note, optional receipt image), request history with statuses/admin notes/receipt link.
 - `/plus/join/[token]` — public customer invite (`org-join-view.tsx`): cafe/group/total preview, returning-member shortcut, name form → saves member token and redirects to member view.
-- `/plus/view/[groupId]` — customer group view (`org-member-view.tsx`): total, your share card, cafe messages section under the cafe name with prominent discount code card + copy button, receipts grid + lightbox, members list with paid toggles, equal/custom split editor with remaining amount validation, resplit behavior, refresh button.
+- `/plus/view/[groupId]` — customer group view (`org-member-view.tsx`): group summary with total, your share card, and cafe card number with copy button; latest admin message and discount code pinned above the tabs with earlier messages collapsible; tabs for Receipts (grid + lightbox), Chat (member chat list + composer), Members (paid toggles), and Split (equal/custom editor with remaining validation, resplit behavior), plus refresh button.
 - `/admin` — rewritten admin panel (`front/src/app/admin/page.tsx`) with responsive sidebar/mobile pills, overview stats, DakhlPlus tabs and existing personal Dongi Dongi tabs.
 - Redirects in `front/next.config.ts`: `/sazmani` → `/plus`, `/org` → `/plus/panel`, `/org/:path*` → `/plus/:path*` (preserves already-shared `/org/join/<token>` QR links).
 
 ### Shared org files
 - `front/src/lib/org-api.ts`: `orgFetch` (cafe cookie + refresh on 401, still calls internal `/api/backend/org/*` paths), `orgMemberFetch` (member token header), member token localStorage helpers (key still `dakhl:org-member:<groupId>`), receipt/payment file URL helpers. Throws `DongApiError` (reused from `dong-api.ts`).
 - `front/src/lib/org-config.ts`: plan constants (card display/digits, Telegram, plan limits/prices for display), `tomanToRial`, `rialToToman`, `formatToman`, `formatOrgDate`, `parseTomanInput`.
-- `front/src/lib/org-copy.ts`: full FA/EN dictionary for everything under `/plus` (plans, landing, auth, panel dashboard/group/messages/plan/join/member). Brand copy is `دخل‌پلاس` / `DakhlPlus`.
+- `front/src/lib/org-copy.ts`: full FA/EN dictionary for everything under `/plus` (plans, landing, auth, panel dashboard/group/messages/plan/join/member, including chat, tabs, admin message, and card number copy). Brand copy is `دخل‌پلاس` / `DakhlPlus`.
 - `front/src/lib/org-locale.ts`: reads `dk_lang` cookie via `useSyncExternalStore`; language toggle in `components/org/shell.tsx` updates cookie, `<html lang/dir>`, and dispatches `dakhl:locale`.
 - `front/src/lib/org-types.ts`: shared TS types for org API payloads.
 - `front/src/components/org/shell.tsx`: public header, panel header, locale toggle, copy button, loading/error cards, page shell.
@@ -227,7 +237,7 @@ Local backend default: `DATABASE_URL=postgres://127.0.0.1:5432/dakhl`, API `http
 - Smoke-tested org signup/login, group create/list/detail, receipt upload/delete, invite preview/join, equal/custom split, paid toggle, payment request submit, admin org overview/plan activation/request approval/group detail/delete, and file authorization via HTTP against the local backend.
 - PM smoke-tested via API: Free account receives `403 plan_required` and `canMessage: false`; activating Pro returns `canMessage: true`, accepts a message + discount code, rejects empty/overlong input with `400`, returns the message in both cafe group detail and member group detail, then reverting to Free locks new sends while keeping delivered messages visible.
 - Personal Dongi Dongi routes and tables were not modified; only `/admin` UI shell and `admin` i18n keys were expanded.
-- Mobile responsiveness verified at 320, 360, 390, 768, and 1280 px on `/plus`, `/plus/panel`, `/plus/login`, `/plus/signup`, `/plus/plan`, `/plus/groups/[groupId]`, `/plus/join/[token]`, `/plus/view/[groupId]`, `/admin` (overview + org tabs + modals) in both FA/RTL and EN/LTR: no page-level horizontal overflow (`documentElement.scrollWidth <= innerWidth`), no clipped text outside intentional truncation, and interactive rows/buttons sized for touch. `OrgPageShell` and standalone page wrappers use `overflow-x-clip` as a safety net; the real layout fixes are fluid card-number typography, `minmax(0,1fr)` grid tracks with `min-w-0` children, stacked mobile actions, and form-first ordering on mobile auth pages. New message composer, locked upgrade card, and member message/discount-code cards were also checked at mobile widths.
+- Mobile responsiveness verified at 320, 360, 390, 768, and 1280 px on `/`, `/plus`, `/plus/panel`, `/plus/login`, `/plus/signup`, `/plus/plan`, `/plus/groups/[groupId]`, `/plus/join/[token]`, `/plus/view/[groupId]`, `/admin` (overview + org tabs + modals) in both FA/RTL and EN/LTR: no page-level horizontal overflow (`documentElement.scrollWidth <= innerWidth`), no clipped text outside intentional truncation, and interactive rows/buttons sized for touch. `OrgPageShell` and standalone page wrappers use `overflow-x-clip` as a safety net; the real layout fixes are fluid card-number typography, `minmax(0,1fr)` grid tracks with `min-w-0` children, stacked mobile actions, and form-first ordering on mobile auth pages. The new landing Plus showcase, pinned admin message card, admin message composer/locked upgrade card, member tabs, cafe card number rows, and member chat composer were also checked at mobile widths.
 - Legacy routes `/sazmani`, `/org`, and `/org/*` redirect to `/plus*` as configured in `front/next.config.ts`.
 - Next.js API proxy (`front/src/app/api/backend/[...path]/route.ts`) forwards `x-org-member-token` so guest member pages and receipt files work through `/api/backend/*`.
 
@@ -235,12 +245,13 @@ Local backend default: `DATABASE_URL=postgres://127.0.0.1:5432/dakhl`, API `http
 
 ## 6. Known Limitations / Good Next Steps
 
-- **PM scope**: group messages are broadcast to the members of one group only (no direct replies, read receipts, editing/deleting, or cross-group broadcast). The API returns the latest 200 messages; discount codes are free text with no coupon engine or redemption tracking. If richer campaigns are needed later, add pagination, optional read state, and delete/edit endpoints on `org_group_messages`.
+- **PM scope**: admin messages are broadcast to the members of one group only (no direct replies, read receipts, editing/deleting, or cross-group broadcast). The API returns the latest 200 messages; discount codes are free text with no coupon engine or redemption tracking. If richer campaigns are needed later, add pagination, optional read state, and delete/edit endpoints on `org_group_messages`.
+- **Group chat scope**: member chat is per-group, text-only, limited to the latest 200 messages, and has no realtime socket/polling, read state, edit/delete, attachments, or moderation UI. Add realtime updates or admin moderation only if needed later; keep chat tables separate from personal `dong_messages`.
 - **Pricing confirmation**: confirm 199,000 toman for Pro, 30-day Pro period, and permanent Max. Centralize plan strings if prices change often (currently backend config + frontend copy + `org-config.ts` display constants).
 - **Receipt storage reuse**: org images are stored in `dong_files` for convenience. If physical separation is required later, create `org_files` and swap `saveUpload`/`sendStoredFile` usage in `org-routes.ts` / `index.ts`.
 - **Customer identity**: membership is per-group and device-based via localStorage token. There is no cross-device customer account; if a customer opens the group on another device they need to join again via QR. Could later link to Dakhl user login without touching personal flow.
 - **Soft-deleted groups** keep receipt blobs in `dong_files` until account deletion; admin group delete is also soft delete. If storage cleanup is desired, add a hard-delete/cleanup job.
-- **Rate limiting**: auth endpoints are rate-limited; public invite join and member split endpoints are not specifically rate-limited beyond global middleware. Consider adding a limiter for `/org/invites/:token/join` if abused.
+- **Rate limiting**: auth and admin message endpoints are rate-limited; member chat has its own limiter (`orgChatLimit`, 180 sends per 10 minutes per IP). Public invite join and member split endpoints are not specifically rate-limited beyond global middleware. Consider adding a limiter for `/org/invites/:token/join` if abused.
 - **QR code** is generated client-side (`qrcode`) from the invite URL, so the server does not store QR PNGs; `window.location.origin` is used for links (production domain comes from the browser).
 - **Plan expiry**: enforcement happens at read/effective time (`effectiveOrgPlan`) and at group creation. Existing groups over limit after expiry remain usable but cannot create new groups until back within limit; decide if excess groups should be locked instead.
 - **Admin panel scale**: `/admin/org/overview` loads up to 300 requests and all groups/accounts; for large scale add pagination/filtering server-side.

@@ -152,6 +152,7 @@ CREATE TABLE IF NOT EXISTS org_accounts (
   cafe_name text NOT NULL,
   phone text NOT NULL UNIQUE,
   password_hash text NOT NULL,
+  card_number text,
   plan text NOT NULL DEFAULT 'free' CHECK (plan IN ('free', 'pro', 'max')),
   plan_note text,
   plan_started_at timestamptz,
@@ -227,6 +228,13 @@ CREATE TABLE IF NOT EXISTS org_group_messages (
   discount_code text NOT NULL DEFAULT '',
   created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS org_group_chat_messages (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  group_id uuid NOT NULL REFERENCES org_groups(id) ON DELETE CASCADE,
+  member_id uuid NOT NULL REFERENCES org_members(id) ON DELETE CASCADE,
+  body text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE INDEX IF NOT EXISTS org_refresh_tokens_account_idx ON org_refresh_tokens (account_id);
 CREATE INDEX IF NOT EXISTS org_groups_account_idx ON org_groups (account_id, created_at);
 CREATE INDEX IF NOT EXISTS org_groups_invite_idx ON org_groups (invite_token);
@@ -236,4 +244,5 @@ CREATE INDEX IF NOT EXISTS org_members_token_idx ON org_members (member_token);
 CREATE INDEX IF NOT EXISTS org_payment_requests_account_idx ON org_payment_requests (account_id, created_at);
 CREATE INDEX IF NOT EXISTS org_payment_requests_status_idx ON org_payment_requests (status, created_at);
 CREATE INDEX IF NOT EXISTS org_group_messages_group_idx ON org_group_messages (group_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS org_group_chat_group_idx ON org_group_chat_messages (group_id, created_at DESC);
 `;

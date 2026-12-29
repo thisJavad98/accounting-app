@@ -18,4 +18,5 @@ export async function migrate() {
      WHERE e.room_id = r.id AND e.payer_id IS NULL`,
   );
   await query(`ALTER TABLE dong_expenses ALTER COLUMN payer_id SET NOT NULL`);
+  await query(`ALTER TABLE org_accounts ADD COLUMN IF NOT EXISTS card_number text`);
 }

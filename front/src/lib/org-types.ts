@@ -4,6 +4,7 @@ export type OrgAccount = {
   id: string;
   cafeName: string;
   phone: string;
+  cardNumber: string | null;
   plan: OrgPlanId;
   storedPlan: OrgPlanId;
   planExpiresAt: string | null;
@@ -46,6 +47,14 @@ export type OrgGroupMessage = {
   createdAt: string;
 };
 
+export type OrgGroupChatMessage = {
+  id: string;
+  memberId: string;
+  displayName: string;
+  body: string;
+  createdAt: string;
+};
+
 export type OrgGroupDetail = {
   group: OrgGroup;
   receipts: { id: string; createdAt: string }[];
@@ -82,6 +91,7 @@ export type OrgMemberGroup = {
     id: string;
     name: string;
     cafeName: string;
+    cardNumber: string | null;
     totalRial: number;
     createdAt: string;
   };
@@ -89,5 +99,6 @@ export type OrgMemberGroup = {
   members: OrgGroupMember[];
   split: boolean;
   messages: OrgGroupMessage[];
+  chat: OrgGroupChatMessage[];
   me: { memberId: string };
 };

@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { OrgErrorCard, OrgLoading, OrgPageShell, OrgPanelHeader, useOrgT } from "@/components/org/shell";
 import { inputClass, primaryButton } from "@/components/ui";
 import { DongApiError } from "@/lib/dong-api";
+import { digitsOnly, formatCardDisplay, formatCardInput } from "@/lib/dong-money";
 import { formatAmountInput, formatNumber } from "@/lib/format";
 import { orgFetch } from "@/lib/org-api";
 import { formatOrgDate, formatToman, parseTomanInput, tomanToRial } from "@/lib/org-config";
@@ -36,6 +37,7 @@ export function OrgDashboard() {
   const [notice, setNotice] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
   const [cafeName, setCafeName] = useState("");
+  const [cardText, setCardText] = useState("");
   const [savingCafe, setSavingCafe] = useState(false);
   const [cafeError, setCafeError] = useState("");
 
@@ -45,6 +47,7 @@ export function OrgDashboard() {
       const data = await orgFetch("/groups");
       setAccount(data.account);
       setCafeName(data.account.cafeName);
+      setCardText(data.account.cardNumber ? formatCardInput(data.account.cardNumber, locale) : "");
       setGroups(data.groups);
       setError("");
     } catch (err) {
@@ -58,7 +61,7 @@ export function OrgDashboard() {
       }
       setLoadError(c.dashboard.loadError);
     }
-  }, [c.dashboard.loadError, copy.auth.errors.blocked, router]);
+  }, [c.dashboard.loadError, copy.auth.errors.blocked, locale, router]);
 
   useEffect(() => {
     void load();
@@ -130,14 +133,25 @@ export function OrgDashboard() {
       setCafeError(copy.auth.fieldErrors.cafeName);
       return;
     }
+    const cardDigits = digitsOnly(cardText);
+    if (cardDigits.length > 0 && cardDigits.length !== 16) {
+      setCafeError(c.dashboard.cardError);
+      return;
+    }
     setSavingCafe(true);
     setCafeError("");
     try {
-      const data = await orgFetch("/auth/me", { method: "PATCH", body: JSON.stringify({ cafeName: value }) });
+      const data = await orgFetch("/auth/me", {
+        method: "PATCH",
+        body: JSON.stringify({ cafeName: value, cardNumber: cardDigits }),
+      });
       setAccount((current) => (current ? { ...current, ...data.account } : current));
+      setCafeName(data.account.cafeName);
+      setCardText(data.account.cardNumber ? formatCardInput(data.account.cardNumber, locale) : "");
       setNotice(c.dashboard.savedName);
-    } catch {
-      setCafeError(copy.auth.errors.request_failed);
+    } catch (err) {
+      const code = err instanceof DongApiError ? err.code : "request_failed";
+      setCafeError(code === "invalid_input" ? c.dashboard.cardError : copy.auth.errors.request_failed);
     } finally {
       setSavingCafe(false);
     }
@@ -243,8 +257,28 @@ export function OrgDashboard() {
                 value={cafeName}
                 disabled={savingCafe}
                 aria-invalid={Boolean(cafeError)}
-                onChange={(event) => setCafeName(event.target.value)}
+                onChange={(event) => {
+                  setCafeName(event.target.value);
+                  setCafeError("");
+                }}
               />
+            </label>
+            <label className="flex flex-col gap-2 text-sm font-semibold">
+              {c.dashboard.cardLabel}
+              <input
+                className={inputClass}
+                inputMode="numeric"
+                dir="ltr"
+                value={cardText}
+                placeholder={formatCardDisplay("0000000000000000", locale)}
+                disabled={savingCafe}
+                aria-invalid={Boolean(cafeError)}
+                onChange={(event) => {
+                  setCardText(formatCardInput(event.target.value, locale));
+                  setCafeError("");
+                }}
+              />
+              <span className="text-xs font-normal leading-relaxed text-muted">{c.dashboard.cardHelper}</span>
             </label>
             {cafeError && <p className="text-sm font-medium text-danger" role="alert">{cafeError}</p>}
             <button

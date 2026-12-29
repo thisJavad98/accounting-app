@@ -6,7 +6,9 @@ import {
   ChatCircleText,
   Check,
   CreditCard,
+  DeviceMobile,
   Divide,
+  Megaphone,
   Plus,
   QrCode,
   Receipt,
@@ -29,7 +31,7 @@ export function PlusLanding() {
   const demoQr = useQrDataUrl("https://accounting-app-lemon-nine.vercel.app/plus", 360);
 
   const flowIcons = [QrCode, Receipt, UsersThree];
-  const featureIcons = [QrCode, Receipt, Divide, UsersThree, ChatCircleText];
+  const featureIcons = [QrCode, Receipt, Divide, ChatCircleText, Megaphone, CreditCard, DeviceMobile];
 
   return (
     <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">

@@ -7,12 +7,13 @@ import { ACCESS_SECONDS, REFRESH_SECONDS, signJwt, verifyJwt } from "./jwt.js";
 export const ORG_ACCESS_COOKIE = "dk_org_access";
 export const ORG_REFRESH_COOKIE = "dk_org_refresh";
 
-export const ORG_COLUMNS = "id, cafe_name, phone, plan, plan_note, plan_started_at, plan_expires_at, blocked_at, created_at, updated_at";
+export const ORG_COLUMNS = "id, cafe_name, phone, card_number, plan, plan_note, plan_started_at, plan_expires_at, blocked_at, created_at, updated_at";
 
 export type OrgAccount = {
   id: string;
   cafe_name: string;
   phone: string;
+  card_number: string | null;
   plan: "free" | "pro" | "max";
   plan_note: string | null;
   plan_started_at: Date | string | null;

@@ -2,12 +2,14 @@
 
 import {
   ArrowsClockwise,
+  CaretDown,
   ChatCircleText,
   Check,
-  Clock,
+  CreditCard,
+  Megaphone,
+  PaperPlaneTilt,
   Receipt,
   Tag,
-  UsersThree,
   X,
 } from "@phosphor-icons/react";
 import Link from "next/link";
@@ -17,6 +19,7 @@ import { DeferredImage } from "@/components/deferred-image";
 import { CopyButton, OrgErrorCard, OrgLoading, OrgLocaleToggle, useOrgT } from "@/components/org/shell";
 import { inputClass, primaryButton } from "@/components/ui";
 import { DongApiError } from "@/lib/dong-api";
+import { formatCardDisplay } from "@/lib/dong-money";
 import { formatAmountInput, formatNumber } from "@/lib/format";
 import { orgMemberFetch, orgReceiptFileUrl, readMemberToken } from "@/lib/org-api";
 import { formatOrgDate, formatToman, parseTomanInput, rialToToman, tomanToRial } from "@/lib/org-config";
@@ -51,6 +54,10 @@ export function OrgMemberView() {
   const [paidBusy, setPaidBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState<string | null>(null);
+  const [tab, setTab] = useState<"receipts" | "chat" | "members" | "split">("receipts");
+  const [chatBody, setChatBody] = useState("");
+  const [chatError, setChatError] = useState("");
+  const [sendingChat, setSendingChat] = useState(false);
 
   useEffect(() => {
     setToken(readMemberToken(groupId));
@@ -208,6 +215,35 @@ export function OrgMemberView() {
     }
   }
 
+  async function sendChat(event: React.FormEvent) {
+    event.preventDefault();
+    if (!token) return;
+    const body = chatBody.trim();
+    if (!body) {
+      setChatError(m.chatRequired);
+      return;
+    }
+    if (body.length > 500) {
+      setChatError(m.chatTooLong);
+      return;
+    }
+    setSendingChat(true);
+    setChatError("");
+    try {
+      const data = await orgMemberFetch(groupId, token, "/chat", {
+        method: "POST",
+        body: JSON.stringify({ body }),
+      });
+      setDetail((current) => (current ? { ...current, chat: [...(current.chat ?? []), data.message] } : current));
+      setChatBody("");
+    } catch (err) {
+      const code = err instanceof DongApiError ? err.code : "request_failed";
+      setChatError(code === "invalid_input" ? m.chatTooLong : m.chatError);
+    } finally {
+      setSendingChat(false);
+    }
+  }
+
   const topBar = (
     <header className="sticky top-0 z-30 border-b border-line/80 bg-bg/90 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-2xl items-center justify-between gap-2 px-4">
@@ -295,6 +331,14 @@ export function OrgMemberView() {
     : computed.remainingToman === 0
       ? m.remainingZero
       : m.remaining(formatNumber(computed.remainingToman, locale, 0));
+  const latestMessage = detail.messages.length > 0 ? detail.messages[detail.messages.length - 1] : null;
+  const olderMessages = [...detail.messages.slice(0, -1)].reverse();
+  const tabs = [
+    { key: "receipts" as const, label: m.tabs.receipts },
+    { key: "chat" as const, label: m.tabs.chat },
+    { key: "members" as const, label: m.tabs.members },
+    { key: "split" as const, label: m.tabs.split },
+  ];
 
   return (
     <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
@@ -331,242 +375,372 @@ export function OrgMemberView() {
               </span>
             </div>
           )}
+          {detail.group.cardNumber && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-bg p-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink">
+                  <CreditCard size={20} weight="duotone" aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold text-muted">{m.cafeCardTitle}</p>
+                  <p dir="ltr" className="break-all text-sm font-black tabular-nums tracking-wide sm:text-base">
+                    {formatCardDisplay(detail.group.cardNumber, locale)}
+                  </p>
+                </div>
+              </div>
+              <CopyButton
+                value={detail.group.cardNumber}
+                label={m.copyCard}
+                copiedLabel={m.cardCopied}
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-button-secondary px-4 text-xs font-bold text-button-secondary-text"
+              />
+            </div>
+          )}
           <p className="text-xs text-muted">{formatOrgDate(detail.group.createdAt, locale)}</p>
         </section>
 
-        <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-col gap-1">
+        {latestMessage && (
+          <section className="relative overflow-hidden rounded-[28px] border border-brand/25 bg-surface p-5 shadow-[0_20px_45px_-30px_rgb(230_83_30/0.5)] sm:p-6">
+            <div aria-hidden className="pointer-events-none absolute -end-12 -top-16 size-44 rounded-full bg-brand-soft/80" />
+            <div className="relative flex flex-col gap-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand text-on-brand">
+                    <Megaphone size={22} weight="duotone" aria-hidden />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-brand-ink">{m.adminMessageTitle}</p>
+                    <p className="mt-0.5 break-words text-sm font-bold text-ink">{m.adminMessageFrom(detail.group.cafeName)}</p>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-full bg-sunken px-2.5 py-1 text-[11px] font-semibold text-muted">
+                  {formatOrgDate(latestMessage.createdAt, locale)}
+                </span>
+              </div>
+              <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-ink">{latestMessage.body}</p>
+              {latestMessage.discountCode && (
+                <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-brand/45 bg-brand-soft/55 p-4 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface text-brand-ink">
+                      <Tag size={18} weight="duotone" aria-hidden />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold text-muted">{m.discountTitle}</p>
+                      <p dir="ltr" className="mt-0.5 break-all text-xl font-black tracking-wide text-ink">{latestMessage.discountCode}</p>
+                    </div>
+                  </div>
+                  <CopyButton
+                    value={latestMessage.discountCode}
+                    label={m.copyCode}
+                    copiedLabel={m.codeCopied}
+                    className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-button-primary px-4 text-xs font-bold text-button-primary-text"
+                  />
+                </div>
+              )}
+              {olderMessages.length > 0 && (
+                <details className="group rounded-2xl bg-sunken px-4 py-2">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-xs font-bold text-muted [&::-webkit-details-marker]:hidden">
+                    <span>{m.adminOlder(formatNumber(olderMessages.length, locale, 0))}</span>
+                    <CaretDown size={15} className="shrink-0 text-brand-ink transition-transform group-open:rotate-180" aria-hidden />
+                  </summary>
+                  <ul className="flex flex-col gap-3 pb-2 pt-1">
+                    {olderMessages.map((message) => (
+                      <li key={message.id} className="flex flex-col gap-2 rounded-2xl bg-surface p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
+                          <span className="font-semibold text-brand-ink">{m.messagesFrom(detail.group.cafeName)}</span>
+                          <span>{formatOrgDate(message.createdAt, locale)}</span>
+                        </div>
+                        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">{message.body}</p>
+                        {message.discountCode && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand/25 bg-brand-soft/50 px-3 py-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <Tag size={15} className="shrink-0 text-brand-ink" aria-hidden />
+                              <span dir="ltr" className="break-all text-sm font-black tracking-wide text-ink">{message.discountCode}</span>
+                            </div>
+                            <CopyButton
+                              value={message.discountCode}
+                              label={m.copyCode}
+                              copiedLabel={m.codeCopied}
+                              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-surface px-3 text-[11px] font-bold text-brand-ink"
+                            />
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+          </section>
+        )}
+
+        <div role="tablist" aria-label={m.tabsLabel} className="grid grid-cols-4 gap-1 rounded-2xl bg-sunken p-1">
+          {tabs.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.key}
+              onClick={() => setTab(item.key)}
+              className={`inline-flex h-11 items-center justify-center rounded-full px-1 text-xs font-bold transition-colors sm:text-sm ${
+                tab === item.key ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "receipts" && (
+          <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-black tracking-tight">{m.receiptsTitle}</h2>
+              <span className="rounded-full bg-sunken px-3 py-1 text-xs font-semibold tabular-nums text-muted">
+                {formatNumber(detail.receipts.length, locale, 0)}
+              </span>
+            </div>
+            {detail.receipts.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-line px-4 py-10 text-center">
+                <Receipt size={30} weight="duotone" className="text-brand-ink" aria-hidden />
+                <p className="text-sm text-muted">{m.receiptsEmpty}</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {detail.receipts.map((receipt) => {
+                  const url = orgReceiptFileUrl(receipt.id, token ?? undefined);
+                  return (
+                    <button
+                      key={receipt.id}
+                      type="button"
+                      onClick={() => setPreview(receipt.id)}
+                      className="overflow-hidden rounded-2xl border border-line bg-bg text-start"
+                    >
+                      <DeferredImage
+                        src={url}
+                        alt={m.receiptAlt}
+                        className="aspect-[4/3] w-full bg-sunken text-brand-ink"
+                        imgClassName="aspect-[4/3] w-full object-cover object-top"
+                        fallback={<Receipt size={26} weight="duotone" aria-hidden />}
+                      />
+                      <span className="block px-3 py-2 text-xs font-medium text-muted">{formatOrgDate(receipt.createdAt, locale)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {tab === "chat" && (
+          <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+            <div className="flex flex-col gap-1">
               <h2 className="flex items-center gap-2 text-lg font-black tracking-tight">
                 <ChatCircleText size={20} weight="duotone" className="shrink-0 text-brand-ink" aria-hidden />
-                {m.messagesTitle}
+                {m.tabsLabel}
               </h2>
-              <p className="text-xs leading-relaxed text-muted">{m.messagesFrom(detail.group.cafeName)}</p>
+              <p className="text-sm leading-relaxed text-muted">{m.chatHint}</p>
             </div>
-            <span className="rounded-full bg-sunken px-3 py-1 text-xs font-semibold tabular-nums text-muted">
-              {formatNumber(detail.messages.length, locale, 0)}
-            </span>
-          </div>
-          {detail.messages.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">{m.messagesEmpty}</p>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {[...detail.messages].reverse().map((message) => (
-                <li key={message.id} className="flex min-w-0 flex-col gap-3 rounded-2xl bg-sunken p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                    <span className="inline-flex min-w-0 items-center gap-2 font-semibold text-brand-ink">
-                      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface text-[11px] font-black text-brand-ink">
-                        {detail.group.cafeName.slice(0, 1)}
-                      </span>
-                      <span className="break-words">{m.messagesFrom(detail.group.cafeName)}</span>
-                    </span>
-                    <span>{formatOrgDate(message.createdAt, locale)}</span>
-                  </div>
-                  {message.discountCode && (
-                    <div className="flex flex-col gap-2 rounded-xl border border-brand/25 bg-surface p-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="flex min-w-0 items-start gap-2">
-                        <Tag size={17} className="mt-0.5 shrink-0 text-brand-ink" aria-hidden />
-                        <div className="min-w-0">
-                          <p className="text-[11px] font-semibold text-muted">{m.discountTitle}</p>
-                          <p dir="ltr" className="break-all text-lg font-black tracking-wide text-ink">{message.discountCode}</p>
-                        </div>
-                      </div>
-                      <CopyButton
-                        value={message.discountCode}
-                        label={m.copyCode}
-                        copiedLabel={m.codeCopied}
-                        className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-button-primary px-4 text-xs font-bold text-button-primary-text"
-                      />
-                    </div>
-                  )}
-                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">{message.body}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="flex flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-lg font-black tracking-tight">{m.receiptsTitle}</h2>
-            <span className="rounded-full bg-sunken px-3 py-1 text-xs font-semibold tabular-nums text-muted">
-              {formatNumber(detail.receipts.length, locale, 0)}
-            </span>
-          </div>
-          {detail.receipts.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-line px-4 py-10 text-center">
-              <Receipt size={30} weight="duotone" className="text-brand-ink" aria-hidden />
-              <p className="text-sm text-muted">{m.receiptsEmpty}</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {detail.receipts.map((receipt) => {
-                const url = orgReceiptFileUrl(receipt.id, token ?? undefined);
-                return (
-                  <button
-                    key={receipt.id}
-                    type="button"
-                    onClick={() => setPreview(receipt.id)}
-                    className="overflow-hidden rounded-2xl border border-line bg-bg text-start"
-                  >
-                    <DeferredImage
-                      src={url}
-                      alt={m.receiptAlt}
-                      className="aspect-[4/3] w-full bg-sunken text-brand-ink"
-                      imgClassName="aspect-[4/3] w-full object-cover object-top"
-                      fallback={<Receipt size={26} weight="duotone" aria-hidden />}
-                    />
-                    <span className="block px-3 py-2 text-xs font-medium text-muted">{formatOrgDate(receipt.createdAt, locale)}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        <section className="flex flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-lg font-black tracking-tight">{m.membersTitle}</h2>
-            <span className="rounded-full bg-sunken px-3 py-1 text-xs font-semibold tabular-nums text-muted">
-              {formatNumber(detail.members.length, locale, 0)}
-            </span>
-          </div>
-          {detail.members.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">{m.membersEmpty}</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {detail.members.map((member) => {
-                const isMe = member.id === detail.me.memberId;
-                const shareRial = member.amountRial ?? (mode === "equal" && detail.split ? computed.equalMap.get(member.id) ?? null : null);
-                return (
-                  <li
-                    key={member.id}
-                    className={`flex flex-wrap items-center gap-3 rounded-2xl px-3.5 py-3 ${isMe ? "bg-brand-soft/50" : "bg-sunken"}`}
-                  >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface text-sm font-black text-brand-ink">
-                      {member.displayName.slice(0, 1)}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-1.5 truncate text-sm font-bold">
-                        <span className="truncate">{member.displayName}</span>
-                        {isMe && <span className="shrink-0 rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold text-on-brand">{m.you}</span>}
-                      </p>
-                      <p className="text-xs tabular-nums text-muted">
-                        {member.amountRial !== null
-                          ? `${formatToman(member.amountRial, locale)} ${copy.common.toman}`
-                          : shareRial !== null
-                            ? `${formatToman(shareRial, locale)} ${copy.common.toman}`
-                            : formatOrgDate(member.joinedAt, locale)}
-                      </p>
-                    </div>
-                    {detail.split && member.amountRial !== null && (
-                      <div className="ms-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
-                        <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${member.paid ? "bg-success/15 text-success" : "bg-warning/15 text-warning"}`}>
-                          {member.paid ? m.paid : m.unpaid}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={paidBusy === member.id}
-                          onClick={() => void togglePaid(member.id, !member.paid)}
-                          className={`inline-flex h-10 items-center whitespace-nowrap rounded-full px-3 text-xs font-bold disabled:opacity-50 ${
-                            member.paid ? "bg-surface text-muted" : "bg-brand text-on-brand"
-                          }`}
-                        >
-                          {member.paid ? m.markUnpaid : m.markPaid}
-                        </button>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-
-        <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
-          <div className="flex flex-col gap-1.5">
-            <h2 className="text-lg font-black tracking-tight">{m.splitTitle}</h2>
-            <p className="text-sm leading-relaxed text-muted">{m.splitBody}</p>
-          </div>
-
-          {!totalSet ? (
-            <p className="rounded-2xl bg-sunken px-4 py-3 text-sm leading-relaxed text-muted">{m.splitNeedsTotal}</p>
-          ) : detail.members.length === 0 ? (
-            <p className="rounded-2xl bg-sunken px-4 py-3 text-sm leading-relaxed text-muted">{m.membersEmpty}</p>
-          ) : (
-            <>
-              <div className="grid grid-cols-2 gap-2 rounded-full bg-sunken p-1">
-                {(["equal", "custom"] as const).map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => {
-                      setMode(option);
-                      setSplitError("");
-                    }}
-                    className={`inline-flex h-11 items-center justify-center rounded-full text-sm font-bold transition-colors ${
-                      mode === option ? "bg-surface text-ink shadow-sm" : "text-muted"
-                    }`}
-                  >
-                    {option === "equal" ? m.splitEqual : m.splitCustom}
-                  </button>
-                ))}
+            {detail.chat.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-line px-4 py-10 text-center">
+                <ChatCircleText size={30} weight="duotone" className="text-brand-ink" aria-hidden />
+                <p className="text-sm text-muted">{m.chatEmpty}</p>
               </div>
-
-              {mode === "equal" ? (
-                <ul className="flex flex-col gap-2">
-                  {detail.members.map((member) => (
-                    <li key={member.id} className="flex items-center justify-between gap-3 rounded-2xl bg-bg px-4 py-3 text-sm">
-                      <span className="truncate font-semibold">{member.displayName}</span>
-                      <span className="shrink-0 font-black tabular-nums">
-                        {formatToman(computed.equalMap.get(member.id) ?? 0, locale)} {copy.common.toman}
-                      </span>
+            ) : (
+              <ul className="flex max-h-[420px] flex-col gap-3 overflow-y-auto pe-1">
+                {detail.chat.map((message) => {
+                  const mine = message.memberId === detail.me.memberId;
+                  return (
+                    <li key={message.id} className={`flex min-w-0 flex-col gap-1 ${mine ? "items-end" : "items-start"}`}>
+                      <div className="flex flex-wrap items-center gap-2 px-1 text-[11px] text-muted">
+                        <span className={`font-bold ${mine ? "text-brand-ink" : "text-ink"}`}>
+                          {mine ? m.you : message.displayName}
+                        </span>
+                        <span>{formatOrgDate(message.createdAt, locale)}</span>
+                      </div>
+                      <p
+                        className={`max-w-[88%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                          mine ? "rounded-ee-md bg-brand-soft text-ink" : "rounded-es-md bg-sunken text-ink"
+                        }`}
+                      >
+                        {message.body}
+                      </p>
                     </li>
-                  ))}
-                </ul>
-              ) : (
-                <>
-                  <p className="text-xs leading-relaxed text-muted">{m.splitCustomHint}</p>
-                  <div className="flex flex-col gap-3">
-                    {detail.members.map((member) => (
-                      <label key={member.id} className="flex flex-col gap-1.5 text-sm font-semibold">
-                        {m.shareLabel(member.displayName)}
-                        <input
-                          className={inputClass}
-                          inputMode="numeric"
-                          dir="ltr"
-                          value={customTexts[member.id] ?? ""}
-                          placeholder="0"
-                          disabled={splitting}
-                          onChange={(event) =>
-                            setCustomTexts((current) => ({
-                              ...current,
-                              [member.id]: formatAmountInput(event.target.value, locale, 0),
-                            }))
-                          }
-                        />
-                      </label>
-                    ))}
-                  </div>
-                  <p className={`rounded-2xl px-4 py-3 text-sm font-semibold ${computed.remainingToman === 0 && !computed.invalidCustom ? "bg-success/10 text-success" : "bg-sunken text-muted"}`}>
-                    {remainingLabel}
-                  </p>
-                </>
-              )}
+                  );
+                })}
+              </ul>
+            )}
+            <form onSubmit={(event) => void sendChat(event)} className="flex flex-col gap-2.5 border-t border-line pt-4">
+              <label className="sr-only" htmlFor="org-member-chat">{m.chatPlaceholder}</label>
+              <div className="flex flex-col gap-2 min-[420px]:flex-row">
+                <input
+                  id="org-member-chat"
+                  className={inputClass}
+                  value={chatBody}
+                  maxLength={500}
+                  disabled={sendingChat}
+                  placeholder={m.chatPlaceholder}
+                  onChange={(event) => {
+                    setChatBody(event.target.value);
+                    setChatError("");
+                  }}
+                />
+                <button type="submit" disabled={sendingChat} className={`${primaryButton} shrink-0 min-[420px]:w-auto`}>
+                  <PaperPlaneTilt size={17} weight="fill" className="rtl:-scale-x-100" aria-hidden />
+                  {sendingChat ? m.chatSending : m.chatSend}
+                </button>
+              </div>
+              {chatError && <p className="text-sm font-medium text-danger" role="alert">{chatError}</p>}
+            </form>
+          </section>
+        )}
 
-              {detail.split && <p className="text-xs leading-relaxed text-muted">{m.resplitHint}</p>}
-              {splitError && <p className="rounded-2xl bg-danger/10 px-4 py-3 text-sm font-semibold text-danger" role="alert">{splitError}</p>}
-              <button
-                type="button"
-                disabled={splitting || !canSplit}
-                onClick={() => void submitSplit()}
-                className={`${primaryButton} disabled:!opacity-45`}
-              >
-                {splitting ? m.splitting : detail.split ? m.resplit : m.applySplit}
-              </button>
-            </>
-          )}
-        </section>
+        {tab === "members" && (
+          <section className="flex flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-black tracking-tight">{m.membersTitle}</h2>
+              <span className="rounded-full bg-sunken px-3 py-1 text-xs font-semibold tabular-nums text-muted">
+                {formatNumber(detail.members.length, locale, 0)}
+              </span>
+            </div>
+            {detail.members.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">{m.membersEmpty}</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {detail.members.map((member) => {
+                  const isMe = member.id === detail.me.memberId;
+                  const shareRial = member.amountRial ?? (mode === "equal" && detail.split ? computed.equalMap.get(member.id) ?? null : null);
+                  return (
+                    <li
+                      key={member.id}
+                      className={`flex flex-wrap items-center gap-3 rounded-2xl px-3.5 py-3 ${isMe ? "bg-brand-soft/50" : "bg-sunken"}`}
+                    >
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface text-sm font-black text-brand-ink">
+                        {member.displayName.slice(0, 1)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-center gap-1.5 truncate text-sm font-bold">
+                          <span className="truncate">{member.displayName}</span>
+                          {isMe && <span className="shrink-0 rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold text-on-brand">{m.you}</span>}
+                        </p>
+                        <p className="text-xs tabular-nums text-muted">
+                          {member.amountRial !== null
+                            ? `${formatToman(member.amountRial, locale)} ${copy.common.toman}`
+                            : shareRial !== null
+                              ? `${formatToman(shareRial, locale)} ${copy.common.toman}`
+                              : formatOrgDate(member.joinedAt, locale)}
+                        </p>
+                      </div>
+                      {detail.split && member.amountRial !== null && (
+                        <div className="ms-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
+                          <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${member.paid ? "bg-success/15 text-success" : "bg-warning/15 text-warning"}`}>
+                            {member.paid ? m.paid : m.unpaid}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={paidBusy === member.id}
+                            onClick={() => void togglePaid(member.id, !member.paid)}
+                            className={`inline-flex h-10 items-center whitespace-nowrap rounded-full px-3 text-xs font-bold disabled:opacity-50 ${
+                              member.paid ? "bg-surface text-muted" : "bg-brand text-on-brand"
+                            }`}
+                          >
+                            {member.paid ? m.markUnpaid : m.markPaid}
+                          </button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {tab === "split" && (
+          <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+            <div className="flex flex-col gap-1.5">
+              <h2 className="text-lg font-black tracking-tight">{m.splitTitle}</h2>
+              <p className="text-sm leading-relaxed text-muted">{m.splitBody}</p>
+            </div>
+
+            {!totalSet ? (
+              <p className="rounded-2xl bg-sunken px-4 py-3 text-sm leading-relaxed text-muted">{m.splitNeedsTotal}</p>
+            ) : detail.members.length === 0 ? (
+              <p className="rounded-2xl bg-sunken px-4 py-3 text-sm leading-relaxed text-muted">{m.membersEmpty}</p>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-2 rounded-full bg-sunken p-1">
+                  {(["equal", "custom"] as const).map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() => {
+                        setMode(option);
+                        setSplitError("");
+                      }}
+                      className={`inline-flex h-11 items-center justify-center rounded-full text-sm font-bold transition-colors ${
+                        mode === option ? "bg-surface text-ink shadow-sm" : "text-muted"
+                      }`}
+                    >
+                      {option === "equal" ? m.splitEqual : m.splitCustom}
+                    </button>
+                  ))}
+                </div>
+
+                {mode === "equal" ? (
+                  <ul className="flex flex-col gap-2">
+                    {detail.members.map((member) => (
+                      <li key={member.id} className="flex items-center justify-between gap-3 rounded-2xl bg-bg px-4 py-3 text-sm">
+                        <span className="truncate font-semibold">{member.displayName}</span>
+                        <span className="shrink-0 font-black tabular-nums">
+                          {formatToman(computed.equalMap.get(member.id) ?? 0, locale)} {copy.common.toman}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <>
+                    <p className="text-xs leading-relaxed text-muted">{m.splitCustomHint}</p>
+                    <div className="flex flex-col gap-3">
+                      {detail.members.map((member) => (
+                        <label key={member.id} className="flex flex-col gap-1.5 text-sm font-semibold">
+                          {m.shareLabel(member.displayName)}
+                          <input
+                            className={inputClass}
+                            inputMode="numeric"
+                            dir="ltr"
+                            value={customTexts[member.id] ?? ""}
+                            placeholder="0"
+                            disabled={splitting}
+                            onChange={(event) =>
+                              setCustomTexts((current) => ({
+                                ...current,
+                                [member.id]: formatAmountInput(event.target.value, locale, 0),
+                              }))
+                            }
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    <p className={`rounded-2xl px-4 py-3 text-sm font-semibold ${computed.remainingToman === 0 && !computed.invalidCustom ? "bg-success/10 text-success" : "bg-sunken text-muted"}`}>
+                      {remainingLabel}
+                    </p>
+                  </>
+                )}
+
+                {detail.split && <p className="text-xs leading-relaxed text-muted">{m.resplitHint}</p>}
+                {splitError && <p className="rounded-2xl bg-danger/10 px-4 py-3 text-sm font-semibold text-danger" role="alert">{splitError}</p>}
+                <button
+                  type="button"
+                  disabled={splitting || !canSplit}
+                  onClick={() => void submitSplit()}
+                  className={`${primaryButton} disabled:!opacity-45`}
+                >
+                  {splitting ? m.splitting : detail.split ? m.resplit : m.applySplit}
+                </button>
+              </>
+            )}
+          </section>
+        )}
       </main>
 
       {preview && (
