@@ -1,6 +1,6 @@
 "use client";
 
-import { Bank, Camera, CaretLeft, Copy, Receipt, ShareNetwork, UsersThree } from "@phosphor-icons/react";
+import { Bank, Camera, CaretLeft, Copy, Download, QrCode, Receipt, ShareNetwork, UsersThree } from "@phosphor-icons/react";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatDateTime } from "@/lib/dates";
@@ -12,6 +12,7 @@ import { useLivePrices } from "@/lib/use-live-prices";
 import { SITE_URL } from "@/lib/site";
 import { AppLink } from "./app-link";
 import { ChatZoomLock } from "./chat-zoom-lock";
+import { useQrDataUrl } from "@/components/org/qr";
 import { DeferredImage } from "./deferred-image";
 import { DongChat, type DongChatMessage } from "./dong-chat";
 import { DongGate } from "./dong-gate";
@@ -127,6 +128,10 @@ function DongRoomBody({ mode }: { mode: "member" | "admin" }) {
   const [unread, setUnread] = useState(0);
   const tabRef = useRef<RoomTab>(tab);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const inviteUrl = data?.room.invitePath
+    ? new URL(data.room.invitePath, process.env.NODE_ENV === "production" || typeof window === "undefined" ? SITE_URL : window.location.origin).href
+    : "";
+  const qr = useQrDataUrl(shareOpen && inviteUrl ? inviteUrl : null, 640);
 
   const load = useCallback(async () => {
     try {
@@ -466,10 +471,6 @@ function DongRoomBody({ mode }: { mode: "member" | "admin" }) {
       </div>
     );
   }
-
-  const inviteUrl = data.room.invitePath
-    ? new URL(data.room.invitePath, process.env.NODE_ENV === "production" || typeof window === "undefined" ? SITE_URL : window.location.origin).href
-    : "";
 
   const tabs: { id: RoomTab; label: string }[] = [
     { id: "summary", label: t.dong.summary },
@@ -874,35 +875,58 @@ function DongRoomBody({ mode }: { mode: "member" | "admin" }) {
 
       {shareOpen && inviteUrl && (
         <Sheet title={t.dong.invite} onClose={() => setShareOpen(false)}>
-          <div className="flex flex-col gap-2">
-            {typeof navigator !== "undefined" && navigator.share && (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col items-center gap-3">
+              <div className="grid aspect-square w-full max-w-60 place-items-center overflow-hidden rounded-2xl bg-white p-3">
+                {qr.dataUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={qr.dataUrl} alt={t.dong.inviteQr} className="size-full object-contain" />
+                ) : (
+                  <QrCode size={64} weight="duotone" className="text-zinc-500" aria-hidden />
+                )}
+              </div>
+              <p className="text-center text-xs leading-relaxed text-muted">{t.dong.inviteQrHint}</p>
+              {qr.dataUrl && (
+                <a
+                  href={qr.dataUrl}
+                  download={`dongi-${roomId}-qr.png`}
+                  className={`${secondaryButton} text-sm`}
+                >
+                  <Download size={18} aria-hidden />
+                  {t.dong.downloadQr}
+                </a>
+              )}
+            </div>
+            <div className="flex flex-col gap-2">
+              {typeof navigator !== "undefined" && navigator.share && (
+                <button
+                  type="button"
+                  className="flex min-h-13 items-center gap-3 rounded-2xl bg-sunken px-4 text-start text-sm font-semibold text-ink"
+                  onClick={() => {
+                    setShareOpen(false);
+                    void navigator.share({
+                      url: inviteUrl,
+                      title: data.room.name,
+                      text: t.dong.shareInviteText(data.room.name),
+                    }).catch(() => undefined);
+                  }}
+                >
+                  <ShareNetwork size={20} aria-hidden />
+                  {t.dong.shareInvite}
+                </button>
+              )}
               <button
                 type="button"
                 className="flex min-h-13 items-center gap-3 rounded-2xl bg-sunken px-4 text-start text-sm font-semibold text-ink"
                 onClick={() => {
                   setShareOpen(false);
-                  void navigator.share({
-                    url: inviteUrl,
-                    title: data.room.name,
-                    text: t.dong.shareInviteText(data.room.name),
-                  }).catch(() => undefined);
+                  void copyText(inviteUrl, t.dong.inviteCopied);
                 }}
               >
-                <ShareNetwork size={20} aria-hidden />
-                {t.dong.shareInvite}
+                <Copy size={20} aria-hidden />
+                {t.dong.copyInvite}
               </button>
-            )}
-            <button
-              type="button"
-              className="flex min-h-13 items-center gap-3 rounded-2xl bg-sunken px-4 text-start text-sm font-semibold text-ink"
-              onClick={() => {
-                setShareOpen(false);
-                void copyText(inviteUrl, t.dong.inviteCopied);
-              }}
-            >
-              <Copy size={20} aria-hidden />
-              {t.dong.copyInvite}
-            </button>
+            </div>
           </div>
         </Sheet>
       )}

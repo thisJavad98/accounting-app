@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import QRCode from "qrcode";
 import { PWA_OPEN_URL, SITE_URL } from "../../src/lib/site";
 import { TERMS_VERSION } from "../../src/lib/terms";
 
@@ -118,4 +119,47 @@ test("failed invite previews show retry and recover", async ({ page }) => {
   api.failPreview(false);
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Dongi Dongi invite", exact: true })).toBeVisible();
+});
+
+test("the group share sheet shows a scannable invite QR", async ({ page }) => {
+  await setup(page);
+  await mockApi(page, true);
+  await page.goto(`/app/dong/${roomId}`);
+  await page.getByRole("button", { name: "Share link", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Invite link", exact: true });
+  await expect(dialog).toBeVisible();
+  const qr = dialog.locator('img[alt="Group invite QR"]');
+  await expect(qr).toBeVisible();
+  await expect.poll(() => qr.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(dialog.locator("a[download]")).toHaveAttribute("href", /^data:image\/png;base64,/);
+});
+
+test("scanning a group QR photo confirms the group and joins inside the app", async ({ page }) => {
+  await setup(page);
+  await page.addInitScript(() => {
+    const denied = async () => { throw new DOMException("Permission denied", "NotAllowedError"); };
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: denied } });
+  });
+  const api = await mockApi(page, true);
+  const inviteUrl = SITE_URL + invitePath;
+  const [badQr, goodQr] = await Promise.all([
+    QRCode.toBuffer("https://example.com/not-an-invite", { width: 420, margin: 3 }),
+    QRCode.toBuffer(inviteUrl, { width: 420, margin: 3, errorCorrectionLevel: "M" }),
+  ]);
+  await page.goto("/app/dong");
+  await page.getByRole("button", { name: "Scan QR to join", exact: true }).click();
+  const scanner = page.getByRole("dialog", { name: "Scan invite QR", exact: true });
+  await expect(scanner).toBeVisible();
+  const input = scanner.locator('input[type="file"]');
+  await input.setInputFiles({ name: "bad-qr.png", mimeType: "image/png", buffer: badQr });
+  await expect(scanner.getByText("This QR is not a Dakhl group invite", { exact: false })).toBeVisible();
+  expect(api.joins()).toBe(0);
+  await input.setInputFiles({ name: "group-qr.png", mimeType: "image/png", buffer: goodQr });
+  const confirm = page.getByRole("dialog", { name: "Confirm joining group", exact: true });
+  await expect(confirm).toBeVisible();
+  await expect(confirm.getByText("Shared trip", { exact: true })).toBeVisible();
+  await expect(confirm.getByText("Group creator invited you to this group.", { exact: true })).toBeVisible();
+  await confirm.getByRole("button", { name: "Join group", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/app/dong/${roomId}$`));
+  expect(api.joins()).toBe(1);
 });

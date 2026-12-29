@@ -46,7 +46,7 @@ export type TxSheetDraft = {
 export type Sheet =
   | { type: "add" }
   | { type: "onboarding" }
-  | { type: "group-invite"; text?: string }
+  | { type: "group-invite"; text?: string; scan?: boolean }
   | { type: "feature-tour" }
   | { type: "sms"; text?: string }
   | { type: "voice" }
