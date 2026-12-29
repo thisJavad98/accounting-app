@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 export const ACCESS_SECONDS = 24 * 60 * 60;
 export const REFRESH_SECONDS = 30 * 24 * 60 * 60;
 
-export type TokenRole = "user" | "admin";
+export type TokenRole = "user" | "admin" | "org";
 export type TokenKind = "access" | "refresh";
 
 export type JwtClaims = {
@@ -44,7 +44,7 @@ export function verifyJwt(token: string, secret: string, now = Math.floor(Date.n
     const parsedHeader = JSON.parse(Buffer.from(header, "base64url").toString()) as { alg?: string; typ?: string };
     if (parsedHeader.alg !== "HS256" || parsedHeader.typ !== "JWT") return null;
     const claims = JSON.parse(Buffer.from(body, "base64url").toString()) as JwtClaims;
-    if (!claims.sub || !claims.jti || (claims.role !== "user" && claims.role !== "admin") || (claims.typ !== "access" && claims.typ !== "refresh")) {
+    if (!claims.sub || !claims.jti || (claims.role !== "user" && claims.role !== "admin" && claims.role !== "org") || (claims.typ !== "access" && claims.typ !== "refresh")) {
       return null;
     }
     if (!Number.isFinite(claims.exp) || claims.exp <= now) return null;

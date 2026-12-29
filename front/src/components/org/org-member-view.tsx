@@ -1,0 +1,549 @@
+"use client";
+
+import {
+  Check,
+  Clock,
+  Receipt,
+  ArrowsClockwise,
+  UsersThree,
+  X,
+} from "@phosphor-icons/react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { DeferredImage } from "@/components/deferred-image";
+import { OrgErrorCard, OrgLoading, OrgLocaleToggle, useOrgT } from "@/components/org/shell";
+import { inputClass, primaryButton } from "@/components/ui";
+import { DongApiError } from "@/lib/dong-api";
+import { formatAmountInput, formatNumber } from "@/lib/format";
+import { orgMemberFetch, orgReceiptFileUrl, readMemberToken } from "@/lib/org-api";
+import { formatOrgDate, formatToman, parseTomanInput, rialToToman, tomanToRial } from "@/lib/org-config";
+import type { OrgMemberGroup } from "@/lib/org-types";
+
+function equalShares(totalRial: number, memberIds: string[]) {
+  if (memberIds.length === 0) return [];
+  const base = Math.floor(totalRial / memberIds.length);
+  let remainder = totalRial - base * memberIds.length;
+  return memberIds.map((id) => {
+    const extra = remainder > 0 ? 1 : 0;
+    remainder -= extra;
+    return { id, amountRial: base + extra };
+  });
+}
+
+export function OrgMemberView() {
+  const params = useParams();
+  const groupId = String(params.groupId ?? "");
+  const { locale, copy } = useOrgT();
+  const m = copy.panel.member;
+  const [token, setToken] = useState<string | null | undefined>(undefined);
+  const [detail, setDetail] = useState<OrgMemberGroup | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [noAccess, setNoAccess] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+  const [mode, setMode] = useState<"equal" | "custom">("equal");
+  const [customTexts, setCustomTexts] = useState<Record<string, string>>({});
+  const [splitError, setSplitError] = useState("");
+  const [splitting, setSplitting] = useState(false);
+  const [paidBusy, setPaidBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
+  const [preview, setPreview] = useState<string | null>(null);
+
+  useEffect(() => {
+    setToken(readMemberToken(groupId));
+  }, [groupId]);
+
+  const applyDetail = useCallback(
+    (next: OrgMemberGroup) => {
+      setDetail(next);
+      const ids = next.members.map((member) => member.id);
+      const equal = equalShares(next.group.totalRial, ids);
+      const allAssigned = next.members.every((member) => member.amountRial !== null);
+      const equalish =
+        allAssigned && next.members.every((member, index) => Math.abs((member.amountRial ?? 0) - (equal[index]?.amountRial ?? 0)) <= 1);
+      setMode(next.split && !equalish ? "custom" : "equal");
+      setCustomTexts(
+        Object.fromEntries(
+          next.members.map((member) => [
+            member.id,
+            member.amountRial !== null ? formatAmountInput(String(rialToToman(member.amountRial)), locale, 0) : "",
+          ]),
+        ),
+      );
+    },
+    [locale],
+  );
+
+  const load = useCallback(
+    async (activeToken: string) => {
+      setLoading(true);
+      setError("");
+      setNoAccess(false);
+      setNotFound(false);
+      try {
+        const data = await orgMemberFetch(groupId, activeToken, "");
+        applyDetail(data);
+      } catch (err) {
+        if (err instanceof DongApiError && err.status === 401) setNoAccess(true);
+        else if (err instanceof DongApiError && err.status === 404) setNotFound(true);
+        else setError(m.loadError);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [applyDetail, groupId, m.loadError],
+  );
+
+  useEffect(() => {
+    if (token === undefined) return;
+    if (!token) {
+      setLoading(false);
+      setNoAccess(true);
+      return;
+    }
+    void load(token);
+  }, [token, load]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 2400);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    if (!preview) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPreview(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [preview]);
+
+  const computed = useMemo(() => {
+    if (!detail) return null;
+    const ids = detail.members.map((member) => member.id);
+    const equal = equalShares(detail.group.totalRial, ids);
+    const parsedCustom = detail.members.map((member) => {
+      const raw = customTexts[member.id] ?? "";
+      const toman = raw.trim() === "" ? 0 : parseTomanInput(raw);
+      return { id: member.id, toman, rial: toman === null ? null : tomanToRial(toman) };
+    });
+    const invalidCustom = parsedCustom.some((share) => share.rial === null);
+    const customRial = parsedCustom.reduce((sum, share) => sum + (share.rial ?? 0), 0);
+    const remainingToman = Math.round((detail.group.totalRial - customRial) / 10);
+    const equalMap = new Map(equal.map((share) => [share.id, share.amountRial]));
+    return { equal, equalMap, parsedCustom, invalidCustom, customRial, remainingToman };
+  }, [customTexts, detail]);
+
+  async function submitSplit() {
+    if (!detail || !token || !computed) return;
+    if (detail.group.totalRial <= 0) {
+      setSplitError(m.splitNeedsTotal);
+      return;
+    }
+    setSplitError("");
+    if (mode === "custom") {
+      if (computed.invalidCustom) {
+        setSplitError(m.invalidAmounts);
+        return;
+      }
+      if (computed.customRial !== detail.group.totalRial) {
+        setSplitError(m.shareMismatch);
+        return;
+      }
+    }
+    setSplitting(true);
+    try {
+      const body =
+        mode === "equal"
+          ? { mode: "equal" }
+          : {
+              mode: "custom",
+              shares: computed.parsedCustom.map((share) => ({ memberId: share.id, amountRial: share.rial ?? 0 })),
+            };
+      const data = await orgMemberFetch(groupId, token, "/split", {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+      applyDetail(data);
+      setNotice(m.splitSaved);
+    } catch (err) {
+      const code = err instanceof DongApiError ? err.code : "request_failed";
+      if (code === "share_mismatch") setSplitError(m.shareMismatch);
+      else if (code === "invalid_share" || code === "invalid_amount") setSplitError(m.invalidAmounts);
+      else setSplitError(copy.common.error);
+    } finally {
+      setSplitting(false);
+    }
+  }
+
+  async function togglePaid(memberId: string, paid: boolean) {
+    if (!token) return;
+    setPaidBusy(memberId);
+    try {
+      const data = await orgMemberFetch(groupId, token, `/shares/${memberId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ paid }),
+      });
+      setDetail((current) =>
+        current
+          ? {
+              ...current,
+              members: current.members.map((member) =>
+                member.id === memberId
+                  ? { ...member, amountRial: data.share.amountRial, paid: data.share.paid, paidAt: data.share.paidAt }
+                  : member,
+              ),
+            }
+          : current,
+      );
+      setNotice(m.shareUpdated);
+    } catch {
+      setNotice(copy.common.error);
+    } finally {
+      setPaidBusy(null);
+    }
+  }
+
+  const topBar = (
+    <header className="sticky top-0 z-30 border-b border-line/80 bg-bg/90 backdrop-blur-xl">
+      <div className="mx-auto flex h-16 max-w-2xl items-center justify-between gap-2 px-4">
+        <Link href="/sazmani" className="inline-flex min-w-0 items-center gap-2 text-sm font-black text-ink">
+          <span className="truncate">{detail?.group.cafeName ?? m.cafeFallback}</span>
+        </Link>
+        <div className="flex shrink-0 items-center gap-1">
+          {token && detail && (
+            <button
+              type="button"
+              onClick={() => void load(token)}
+              disabled={loading}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-muted hover:bg-sunken hover:text-ink disabled:opacity-50"
+            >
+              <ArrowsClockwise size={16} className={loading ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden />
+              <span className="hidden sm:inline">{m.refresh}</span>
+            </button>
+          )}
+          <OrgLocaleToggle locale={locale} />
+        </div>
+      </div>
+    </header>
+  );
+
+  if (noAccess) {
+    return (
+      <div className="min-h-[100dvh] bg-bg text-ink">
+        {topBar}
+        <main className="mx-auto max-w-2xl px-4 py-10">
+          <OrgErrorCard message={m.noTokenBody}>
+            <h1 className="text-xl font-black tracking-tight">{m.noTokenTitle}</h1>
+            <Link href="/sazmani" className="inline-flex h-11 items-center rounded-full bg-button-primary px-5 text-sm font-bold text-button-primary-text">
+              {m.back}
+            </Link>
+          </OrgErrorCard>
+        </main>
+      </div>
+    );
+  }
+
+  if (notFound) {
+    return (
+      <div className="min-h-[100dvh] bg-bg text-ink">
+        {topBar}
+        <main className="mx-auto max-w-2xl px-4 py-10">
+          <OrgErrorCard message={m.notFound}>
+            <Link href="/sazmani" className="inline-flex h-11 items-center rounded-full bg-button-primary px-5 text-sm font-bold text-button-primary-text">
+              {m.back}
+            </Link>
+          </OrgErrorCard>
+        </main>
+      </div>
+    );
+  }
+
+  if ((loading && !detail) || token === undefined) {
+    return (
+      <div className="min-h-[100dvh] bg-bg text-ink">
+        {topBar}
+        <main className="mx-auto max-w-2xl px-4 py-10">
+          <OrgLoading label={copy.common.loading} />
+        </main>
+      </div>
+    );
+  }
+
+  if (error && !detail) {
+    return (
+      <div className="min-h-[100dvh] bg-bg text-ink">
+        {topBar}
+        <main className="mx-auto max-w-2xl px-4 py-10">
+          <OrgErrorCard message={error} retryLabel={copy.common.retry} onRetry={() => token && void load(token)} />
+        </main>
+      </div>
+    );
+  }
+
+  if (!detail || !computed) return null;
+
+  const me = detail.members.find((member) => member.id === detail.me.memberId);
+  const totalSet = detail.group.totalRial > 0;
+  const canSplit = mode === "equal" ? totalSet : totalSet && !computed.invalidCustom && computed.customRial === detail.group.totalRial;
+  const remainingLabel = computed.invalidCustom
+    ? m.invalidAmounts
+    : computed.remainingToman === 0
+      ? m.remainingZero
+      : m.remaining(formatNumber(computed.remainingToman, locale, 0));
+
+  return (
+    <div className="min-h-[100dvh] bg-bg text-ink">
+      {topBar}
+      <main className="mx-auto flex max-w-2xl flex-col gap-5 px-4 pb-20 pt-6">
+        {notice && (
+          <p className="fixed inset-x-4 bottom-6 z-50 mx-auto flex w-fit max-w-[90vw] items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-bg shadow-lg" role="status">
+            <Check size={17} weight="bold" className="text-brand" aria-hidden />
+            {notice}
+          </p>
+        )}
+
+        <section className="flex flex-col gap-4 rounded-[28px] border border-line bg-surface p-5 sm:p-6">
+          <div className="flex flex-col gap-1">
+            <p className="text-sm font-bold text-brand-ink">{detail.group.cafeName}</p>
+            <h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">{detail.group.name}</h1>
+          </div>
+          <div className="rounded-2xl bg-sunken p-4">
+            <p className="text-xs font-semibold text-muted">{m.totalLabel}</p>
+            <p className="mt-1 text-3xl font-black tabular-nums tracking-tight">
+              {totalSet ? `${formatToman(detail.group.totalRial, locale)} ${copy.common.toman}` : m.totalUnset}
+            </p>
+          </div>
+          {detail.split && me && me.amountRial !== null && (
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-brand-soft/60 p-4">
+              <div>
+                <p className="text-xs font-bold text-brand-ink">{m.yourShare}</p>
+                <p className="mt-1 text-2xl font-black tabular-nums tracking-tight">
+                  {formatToman(me.amountRial, locale)} {copy.common.toman}
+                </p>
+              </div>
+              <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${me.paid ? "bg-success/15 text-success" : "bg-warning/15 text-warning"}`}>
+                {me.paid ? m.paid : m.unpaid}
+              </span>
+            </div>
+          )}
+          <p className="text-xs text-muted">{formatOrgDate(detail.group.createdAt, locale)}</p>
+        </section>
+
+        <section className="flex flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-black tracking-tight">{m.receiptsTitle}</h2>
+            <span className="rounded-full bg-sunken px-3 py-1 text-xs font-semibold tabular-nums text-muted">
+              {formatNumber(detail.receipts.length, locale, 0)}
+            </span>
+          </div>
+          {detail.receipts.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-line px-4 py-10 text-center">
+              <Receipt size={30} weight="duotone" className="text-brand-ink" aria-hidden />
+              <p className="text-sm text-muted">{m.receiptsEmpty}</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {detail.receipts.map((receipt) => {
+                const url = orgReceiptFileUrl(receipt.id, token ?? undefined);
+                return (
+                  <button
+                    key={receipt.id}
+                    type="button"
+                    onClick={() => setPreview(receipt.id)}
+                    className="overflow-hidden rounded-2xl border border-line bg-bg text-start"
+                  >
+                    <DeferredImage
+                      src={url}
+                      alt={m.receiptAlt}
+                      className="aspect-[4/3] w-full bg-sunken text-brand-ink"
+                      imgClassName="aspect-[4/3] w-full object-cover object-top"
+                      fallback={<Receipt size={26} weight="duotone" aria-hidden />}
+                    />
+                    <span className="block px-3 py-2 text-xs font-medium text-muted">{formatOrgDate(receipt.createdAt, locale)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <section className="flex flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-black tracking-tight">{m.membersTitle}</h2>
+            <span className="rounded-full bg-sunken px-3 py-1 text-xs font-semibold tabular-nums text-muted">
+              {formatNumber(detail.members.length, locale, 0)}
+            </span>
+          </div>
+          {detail.members.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">{m.membersEmpty}</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {detail.members.map((member) => {
+                const isMe = member.id === detail.me.memberId;
+                const shareRial = member.amountRial ?? (mode === "equal" && detail.split ? computed.equalMap.get(member.id) ?? null : null);
+                return (
+                  <li
+                    key={member.id}
+                    className={`flex flex-wrap items-center gap-3 rounded-2xl px-3.5 py-3 ${isMe ? "bg-brand-soft/50" : "bg-sunken"}`}
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface text-sm font-black text-brand-ink">
+                      {member.displayName.slice(0, 1)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-1.5 truncate text-sm font-bold">
+                        <span className="truncate">{member.displayName}</span>
+                        {isMe && <span className="shrink-0 rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold text-on-brand">{m.you}</span>}
+                      </p>
+                      <p className="text-xs tabular-nums text-muted">
+                        {member.amountRial !== null
+                          ? `${formatToman(member.amountRial, locale)} ${copy.common.toman}`
+                          : shareRial !== null
+                            ? `${formatToman(shareRial, locale)} ${copy.common.toman}`
+                            : formatOrgDate(member.joinedAt, locale)}
+                      </p>
+                    </div>
+                    {detail.split && member.amountRial !== null && (
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${member.paid ? "bg-success/15 text-success" : "bg-warning/15 text-warning"}`}>
+                          {member.paid ? m.paid : m.unpaid}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={paidBusy === member.id}
+                          onClick={() => void togglePaid(member.id, !member.paid)}
+                          className={`inline-flex h-9 items-center rounded-full px-3 text-xs font-bold disabled:opacity-50 ${
+                            member.paid ? "bg-surface text-muted" : "bg-brand text-on-brand"
+                          }`}
+                        >
+                          {member.paid ? m.markUnpaid : m.markPaid}
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section className="flex flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+          <div className="flex flex-col gap-1.5">
+            <h2 className="text-lg font-black tracking-tight">{m.splitTitle}</h2>
+            <p className="text-sm leading-relaxed text-muted">{m.splitBody}</p>
+          </div>
+
+          {!totalSet ? (
+            <p className="rounded-2xl bg-sunken px-4 py-3 text-sm leading-relaxed text-muted">{m.splitNeedsTotal}</p>
+          ) : detail.members.length === 0 ? (
+            <p className="rounded-2xl bg-sunken px-4 py-3 text-sm leading-relaxed text-muted">{m.membersEmpty}</p>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-2 rounded-full bg-sunken p-1">
+                {(["equal", "custom"] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => {
+                      setMode(option);
+                      setSplitError("");
+                    }}
+                    className={`inline-flex h-11 items-center justify-center rounded-full text-sm font-bold transition-colors ${
+                      mode === option ? "bg-surface text-ink shadow-sm" : "text-muted"
+                    }`}
+                  >
+                    {option === "equal" ? m.splitEqual : m.splitCustom}
+                  </button>
+                ))}
+              </div>
+
+              {mode === "equal" ? (
+                <ul className="flex flex-col gap-2">
+                  {detail.members.map((member) => (
+                    <li key={member.id} className="flex items-center justify-between gap-3 rounded-2xl bg-bg px-4 py-3 text-sm">
+                      <span className="truncate font-semibold">{member.displayName}</span>
+                      <span className="shrink-0 font-black tabular-nums">
+                        {formatToman(computed.equalMap.get(member.id) ?? 0, locale)} {copy.common.toman}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <>
+                  <p className="text-xs leading-relaxed text-muted">{m.splitCustomHint}</p>
+                  <div className="flex flex-col gap-3">
+                    {detail.members.map((member) => (
+                      <label key={member.id} className="flex flex-col gap-1.5 text-sm font-semibold">
+                        {m.shareLabel(member.displayName)}
+                        <input
+                          className={inputClass}
+                          inputMode="numeric"
+                          dir="ltr"
+                          value={customTexts[member.id] ?? ""}
+                          placeholder="0"
+                          disabled={splitting}
+                          onChange={(event) =>
+                            setCustomTexts((current) => ({
+                              ...current,
+                              [member.id]: formatAmountInput(event.target.value, locale, 0),
+                            }))
+                          }
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <p className={`rounded-2xl px-4 py-3 text-sm font-semibold ${computed.remainingToman === 0 && !computed.invalidCustom ? "bg-success/10 text-success" : "bg-sunken text-muted"}`}>
+                    {remainingLabel}
+                  </p>
+                </>
+              )}
+
+              {detail.split && <p className="text-xs leading-relaxed text-muted">{m.resplitHint}</p>}
+              {splitError && <p className="rounded-2xl bg-danger/10 px-4 py-3 text-sm font-semibold text-danger" role="alert">{splitError}</p>}
+              <button
+                type="button"
+                disabled={splitting || !canSplit}
+                onClick={() => void submitSplit()}
+                className={`${primaryButton} disabled:!opacity-45`}
+              >
+                {splitting ? m.splitting : detail.split ? m.resplit : m.applySplit}
+              </button>
+            </>
+          )}
+        </section>
+      </main>
+
+      {preview && (
+        <div className="fixed inset-0 z-40 grid place-items-center bg-ink/75 p-4" onClick={() => setPreview(null)} role="dialog" aria-modal="true">
+          <div className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-[24px] bg-surface" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+              <p className="flex items-center gap-2 text-sm font-bold">
+                <Receipt size={18} aria-hidden />
+                {m.receiptAlt}
+              </p>
+              <button
+                type="button"
+                onClick={() => setPreview(null)}
+                aria-label={copy.common.close}
+                className="grid size-10 place-items-center rounded-full bg-sunken text-ink"
+              >
+                <X size={18} aria-hidden />
+              </button>
+            </div>
+            <div className="min-h-0 overflow-auto bg-sunken">
+              <DeferredImage
+                src={orgReceiptFileUrl(preview, token ?? undefined)}
+                alt={m.receiptAlt}
+                className="w-full"
+                imgClassName="max-h-[78dvh] w-full object-contain"
+                fallback={<Receipt size={36} weight="duotone" className="m-12 text-brand-ink" aria-hidden />}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -144,4 +144,87 @@ CREATE TABLE IF NOT EXISTS push_deliveries (
   UNIQUE(subscription_id, event_key)
 );
 CREATE INDEX IF NOT EXISTS push_deliveries_pending_idx ON push_deliveries(next_attempt_at) WHERE sent_at IS NULL;
+
+-- Dakhl Sazmani (organizational accounts for cafes and restaurants).
+-- These tables are independent from personal Dongi Dongi rooms.
+CREATE TABLE IF NOT EXISTS org_accounts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  cafe_name text NOT NULL,
+  phone text NOT NULL UNIQUE,
+  password_hash text NOT NULL,
+  plan text NOT NULL DEFAULT 'free' CHECK (plan IN ('free', 'pro', 'max')),
+  plan_note text,
+  plan_started_at timestamptz,
+  plan_expires_at timestamptz,
+  blocked_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS org_refresh_tokens (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  account_id uuid NOT NULL REFERENCES org_accounts(id) ON DELETE CASCADE,
+  token_hash text NOT NULL UNIQUE,
+  expires_at timestamptz NOT NULL,
+  revoked_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS org_groups (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  account_id uuid NOT NULL REFERENCES org_accounts(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  total_rial bigint NOT NULL DEFAULT 0 CHECK (total_rial >= 0),
+  invite_token text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  deleted_at timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS org_receipts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  group_id uuid NOT NULL REFERENCES org_groups(id) ON DELETE CASCADE,
+  image_path text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS org_members (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  group_id uuid NOT NULL REFERENCES org_groups(id) ON DELETE CASCADE,
+  display_name text NOT NULL,
+  member_token text NOT NULL UNIQUE,
+  joined_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS org_shares (
+  group_id uuid NOT NULL REFERENCES org_groups(id) ON DELETE CASCADE,
+  member_id uuid NOT NULL REFERENCES org_members(id) ON DELETE CASCADE,
+  amount_rial bigint NOT NULL CHECK (amount_rial >= 0),
+  paid boolean NOT NULL DEFAULT false,
+  paid_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (group_id, member_id)
+);
+
+CREATE TABLE IF NOT EXISTS org_payment_requests (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  account_id uuid NOT NULL REFERENCES org_accounts(id) ON DELETE CASCADE,
+  plan text NOT NULL CHECK (plan IN ('pro', 'max')),
+  amount_toman integer NOT NULL,
+  note text NOT NULL DEFAULT '',
+  receipt_image_path text,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  admin_note text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  reviewed_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS org_refresh_tokens_account_idx ON org_refresh_tokens (account_id);
+CREATE INDEX IF NOT EXISTS org_groups_account_idx ON org_groups (account_id, created_at);
+CREATE INDEX IF NOT EXISTS org_groups_invite_idx ON org_groups (invite_token);
+CREATE INDEX IF NOT EXISTS org_receipts_group_idx ON org_receipts (group_id, created_at);
+CREATE INDEX IF NOT EXISTS org_members_group_idx ON org_members (group_id, joined_at);
+CREATE INDEX IF NOT EXISTS org_members_token_idx ON org_members (member_token);
+CREATE INDEX IF NOT EXISTS org_payment_requests_account_idx ON org_payment_requests (account_id, created_at);
+CREATE INDEX IF NOT EXISTS org_payment_requests_status_idx ON org_payment_requests (status, created_at);
 `;

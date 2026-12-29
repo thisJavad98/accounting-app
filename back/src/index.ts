@@ -31,6 +31,9 @@ import { hashToken } from "./auth.js";
 import { hasAcceptedTerms, TERMS_VERSION } from "./terms.js";
 import { pushRouter } from "./push-routes.js";
 import { deliverPushInBackground, queueGroupPush } from "./push.js";
+import { orgFromRequest } from "./org-auth.js";
+import orgRouter from "./org-routes.js";
+import adminOrgRouter from "./admin-org-routes.js";
 
 type AuthedRequest = Request & { user?: AuthUser };
 
@@ -55,6 +58,8 @@ app.use(async (_req, _res, next) => {
 
 const authLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 40, standardHeaders: true, legacyHeaders: false });
 app.use("/push", pushRouter);
+app.use("/org", orgRouter);
+app.use("/admin/org", adminOrgRouter);
 
 function sendError(res: Response, status: number, error: string) {
   res.status(status).json({ error });
@@ -792,6 +797,57 @@ app.get("/files/receipts/:id", requireUserOrAdmin, async (req: AuthedRequest, re
     return sendError(res, 403, "forbidden");
   }
   if (!(await sendStoredFile(res, receipt.image_path))) return sendError(res, 404, "not_found");
+});
+
+app.get("/files/org-receipts/:id", async (req, res) => {
+  const receiptId = routeParam(req.params.id);
+  if (!isUuid(receiptId)) return sendError(res, 404, "not_found");
+  const found = await query<{ image_path: string; group_id: string; account_id: string }>(
+    `SELECT r.image_path, g.id AS group_id, g.account_id
+     FROM org_receipts r JOIN org_groups g ON g.id = r.group_id
+     WHERE r.id = $1`,
+    [receiptId],
+  );
+  const receipt = found.rows[0];
+  if (!receipt) return sendError(res, 404, "not_found");
+  let allowed = await adminFromRequest(req);
+  if (!allowed) {
+    const org = await orgFromRequest(req);
+    allowed = Boolean(org && org.id === receipt.account_id);
+  }
+  if (!allowed) {
+    const rawHeader = req.headers["x-org-member-token"];
+    const token = typeof req.query.m === "string" ? req.query.m : Array.isArray(rawHeader) ? rawHeader[0] : rawHeader;
+    if (typeof token === "string" && token) {
+      const member = await query(
+        `SELECT 1 FROM org_members m JOIN org_groups g ON g.id = m.group_id
+         JOIN org_accounts a ON a.id = g.account_id
+         WHERE m.member_token = $1 AND m.group_id = $2 AND g.deleted_at IS NULL AND a.blocked_at IS NULL`,
+        [token, receipt.group_id],
+      );
+      allowed = (member.rowCount ?? 0) > 0;
+    }
+  }
+  if (!allowed) return sendError(res, 403, "forbidden");
+  if (!(await sendStoredFile(res, receipt.image_path))) return sendError(res, 404, "not_found");
+});
+
+app.get("/files/org-payment-receipts/:id", async (req, res) => {
+  const requestId = routeParam(req.params.id);
+  if (!isUuid(requestId)) return sendError(res, 404, "not_found");
+  const found = await query<{ receipt_image_path: string | null; account_id: string }>(
+    `SELECT receipt_image_path, account_id FROM org_payment_requests WHERE id = $1`,
+    [requestId],
+  );
+  const request = found.rows[0];
+  if (!request?.receipt_image_path) return sendError(res, 404, "not_found");
+  let allowed = await adminFromRequest(req);
+  if (!allowed) {
+    const org = await orgFromRequest(req);
+    allowed = Boolean(org && org.id === request.account_id);
+  }
+  if (!allowed) return sendError(res, 403, "forbidden");
+  if (!(await sendStoredFile(res, request.receipt_image_path))) return sendError(res, 404, "not_found");
 });
 
 app.post("/admin/login", authLimit, async (req, res) => {
