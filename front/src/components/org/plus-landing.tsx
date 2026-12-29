@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   ArrowUpRight,
+  ChatCircleText,
   Check,
   CreditCard,
   Divide,
@@ -21,14 +22,14 @@ import { ORG_PAYMENT_CARD_DIGITS, ORG_PAYMENT_CARD_DISPLAY, ORG_TELEGRAM_ID, ORG
 const EASE = [0.16, 1, 0.3, 1] as const;
 const PLAN_KEYS = ["free", "pro", "max"] as const;
 
-export function SazmaniLanding() {
+export function PlusLanding() {
   const { locale, copy } = useOrgT();
   const reduce = useReducedMotion();
-  const c = copy.sazmani;
-  const demoQr = useQrDataUrl("https://accounting-app-lemon-nine.vercel.app/sazmani", 360);
+  const c = copy.plus;
+  const demoQr = useQrDataUrl("https://accounting-app-lemon-nine.vercel.app/plus", 360);
 
   const flowIcons = [QrCode, Receipt, UsersThree];
-  const featureIcons = [QrCode, Receipt, Divide, UsersThree];
+  const featureIcons = [QrCode, Receipt, Divide, UsersThree, ChatCircleText];
 
   return (
     <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
@@ -74,7 +75,7 @@ export function SazmaniLanding() {
                 className="flex w-full flex-wrap items-center gap-3 min-[420px]:w-auto"
               >
                 <Link
-                  href="/org/signup"
+                  href="/plus/signup"
                   className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-button-primary px-7 text-base font-bold text-button-primary-text shadow-[0_18px_40px_-18px_rgb(230_83_30/0.55)] transition-transform active:scale-[0.98] min-[420px]:w-auto"
                 >
                   {c.hero.primary}
@@ -224,7 +225,7 @@ export function SazmaniLanding() {
                       ))}
                     </ul>
                     <Link
-                      href={key === "free" ? "/org/signup" : "/org/signup?plan=" + key}
+                      href={key === "free" ? "/plus/signup" : "/plus/signup?plan=" + key}
                       className={`inline-flex h-13 items-center justify-center rounded-full px-6 text-base font-bold transition-transform active:scale-[0.98] ${
                         popular ? "bg-button-primary text-button-primary-text" : "bg-button-secondary text-button-secondary-text"
                       }`}
@@ -315,14 +316,14 @@ export function SazmaniLanding() {
               </div>
               <div className="relative flex flex-wrap gap-3">
                 <Link
-                  href="/org/signup"
+                  href="/plus/signup"
                   className="inline-flex h-13 items-center gap-2 rounded-full bg-button-primary px-6 text-sm font-bold text-button-primary-text transition-transform active:scale-[0.98]"
                 >
                   {c.finalCta.primary}
                   <ArrowUpRight size={18} weight="bold" className="rtl:-scale-x-100" aria-hidden />
                 </Link>
                 <Link
-                  href="/org/login"
+                  href="/plus/login"
                   className="inline-flex h-13 items-center rounded-full bg-surface px-6 text-sm font-bold text-ink transition-transform active:scale-[0.98]"
                 >
                   {c.finalCta.secondary}
@@ -341,7 +342,7 @@ export function SazmaniLanding() {
             <Link href="/terms" className="inline-flex h-10 items-center hover:text-ink">{c.footer.terms}</Link>
           </div>
           <div className="flex items-center gap-4">
-            <Link href="/sazmani" className="inline-flex h-10 items-center font-semibold text-brand-ink hover:underline">{copy.brand}</Link>
+            <Link href="/plus" className="inline-flex h-10 items-center font-semibold text-brand-ink hover:underline">{copy.brand}</Link>
             <Link href="/" className="inline-flex h-10 items-center hover:text-ink">{c.footer.personalApp}</Link>
           </div>
         </div>

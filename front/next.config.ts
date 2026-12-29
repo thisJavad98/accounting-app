@@ -41,6 +41,21 @@ const nextConfig: NextConfig = {
         destination: "/app/categories",
         permanent: true,
       },
+      {
+        source: "/sazmani",
+        destination: "/plus",
+        permanent: true,
+      },
+      {
+        source: "/org",
+        destination: "/plus/panel",
+        permanent: true,
+      },
+      {
+        source: "/org/:path*",
+        destination: "/plus/:path*",
+        permanent: true,
+      },
     ];
   },
 };

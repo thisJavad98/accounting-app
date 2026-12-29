@@ -13,6 +13,7 @@ export type OrgAccount = {
   createdAt: string;
   updatedAt: string;
   usage: { groups: number; limit: number | null };
+  features: { messaging: boolean };
   prices: { pro: number; max: number };
 };
 
@@ -38,11 +39,20 @@ export type OrgGroupMember = {
   paidAt: string | null;
 };
 
+export type OrgGroupMessage = {
+  id: string;
+  body: string;
+  discountCode: string;
+  createdAt: string;
+};
+
 export type OrgGroupDetail = {
   group: OrgGroup;
   receipts: { id: string; createdAt: string }[];
   members: OrgGroupMember[];
   split: boolean;
+  canMessage: boolean;
+  messages: OrgGroupMessage[];
 };
 
 export type OrgPaymentRequest = {
@@ -78,5 +88,6 @@ export type OrgMemberGroup = {
   receipts: { id: string; createdAt: string }[];
   members: OrgGroupMember[];
   split: boolean;
+  messages: OrgGroupMessage[];
   me: { memberId: string };
 };

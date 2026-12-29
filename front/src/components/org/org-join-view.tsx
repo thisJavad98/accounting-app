@@ -64,7 +64,7 @@ export function OrgJoinView() {
         body: JSON.stringify({ name: trimmed }),
       });
       saveMemberToken(data.groupId, data.memberToken);
-      router.replace(`/org/view/${data.groupId}`);
+      router.replace(`/plus/view/${data.groupId}`);
     } catch (err) {
       const code = err instanceof DongApiError ? err.code : "request_failed";
       if (code === "group_full") setJoinError(c.groupFull);
@@ -79,7 +79,7 @@ export function OrgJoinView() {
 
   return (
     <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
-      <OrgPublicHeader locale={locale} copy={copy} backHref="/sazmani" backLabel={c.backHome} />
+      <OrgPublicHeader locale={locale} copy={copy} backHref="/plus" backLabel={c.backHome} />
       <main className="mx-auto flex max-w-lg flex-col gap-5 px-4 py-8 sm:px-6 sm:py-12">
         {loading ? (
           <OrgLoading label={copy.common.loading} />
@@ -88,7 +88,7 @@ export function OrgJoinView() {
         ) : invalid || !invite ? (
           <OrgErrorCard message={c.invalidBody}>
             <h1 className="text-xl font-black tracking-tight">{c.invalidTitle}</h1>
-            <Link href="/sazmani" className="inline-flex h-11 items-center rounded-full bg-button-primary px-5 text-sm font-bold text-button-primary-text">
+            <Link href="/plus" className="inline-flex h-11 items-center rounded-full bg-button-primary px-5 text-sm font-bold text-button-primary-text">
               {c.backHome}
             </Link>
           </OrgErrorCard>
@@ -124,7 +124,7 @@ export function OrgJoinView() {
 
             {existingToken && (
               <Link
-                href={`/org/view/${invite.groupId}`}
+                href={`/plus/view/${invite.groupId}`}
                 className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-button-primary px-6 text-base font-bold text-button-primary-text"
               >
                 <Check size={18} weight="bold" aria-hidden />

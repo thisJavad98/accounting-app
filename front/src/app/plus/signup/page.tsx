@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { OrgAuthView } from "@/components/org/org-auth-view";
 
-export const metadata: Metadata = { title: "ورود کافه | دخل سازمانی" };
+export const metadata: Metadata = { title: "ساخت حساب کافه | دخل‌پلاس" };
 
-export default function OrgLoginPage() {
+export default function OrgSignupPage() {
   return (
     <Suspense>
-      <OrgAuthView mode="login" />
+      <OrgAuthView mode="signup" />
     </Suspense>
   );
 }

@@ -42,7 +42,7 @@ export function OrgPublicHeader({ locale, copy, backHref, backLabel }: { locale:
   return (
     <header className="sticky top-0 z-30 border-b border-line/80 bg-bg/85 backdrop-blur-xl">
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
-        <Link href="/sazmani" className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg" aria-label={copy.brand}>
+        <Link href="/plus" className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg" aria-label={copy.brand}>
           <LogoWordmark height={28} alt="" tone="orange" />
           <span className="hidden rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-bold text-brand-ink sm:inline">{copy.brand}</span>
         </Link>
@@ -77,13 +77,13 @@ export function OrgPanelHeader({
   return (
     <header className="sticky top-0 z-30 border-b border-line/80 bg-bg/90 backdrop-blur-xl">
       <nav className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-6">
-        <Link href="/org" className="inline-flex shrink-0 items-center gap-2" aria-label={copy.title}>
+        <Link href="/plus/panel" className="inline-flex shrink-0 items-center gap-2" aria-label={copy.title}>
           <LogoWordmark height={26} alt="" tone="orange" />
           <span className="hidden text-sm font-bold text-muted sm:inline">{copy.title}</span>
         </Link>
         <div className="order-3 flex w-full items-center gap-1 sm:order-none sm:ms-4 sm:w-auto">
           <Link
-            href="/org"
+            href="/plus/panel"
             aria-current={active === "groups" ? "page" : undefined}
             className={`inline-flex h-10 items-center rounded-full px-3.5 text-sm font-semibold transition-colors ${
               active === "groups" ? "bg-brand text-on-brand" : "text-muted hover:bg-sunken hover:text-ink"
@@ -92,7 +92,7 @@ export function OrgPanelHeader({
             {copy.navGroups}
           </Link>
           <Link
-            href="/org/plan"
+            href="/plus/plan"
             aria-current={active === "plan" ? "page" : undefined}
             className={`inline-flex h-10 items-center rounded-full px-3.5 text-sm font-semibold transition-colors ${
               active === "plan" ? "bg-brand text-on-brand" : "text-muted hover:bg-sunken hover:text-ink"

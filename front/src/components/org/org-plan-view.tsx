@@ -65,7 +65,7 @@ export function OrgPlanView() {
       setRequests(history.requests);
     } catch (err) {
       if (err instanceof DongApiError && err.status === 401) {
-        router.replace("/org/login");
+        router.replace("/plus/login");
         return;
       }
       if (err instanceof DongApiError && err.code === "blocked") {
@@ -93,7 +93,7 @@ export function OrgPlanView() {
     } catch {
       // Session may already be gone.
     }
-    router.replace("/sazmani");
+    router.replace("/plus");
   }
 
   function chooseFile(event: React.ChangeEvent<HTMLInputElement>) {
@@ -187,7 +187,7 @@ export function OrgPlanView() {
 
       <main className="flex flex-col gap-5 pt-6">
         <div className="flex flex-wrap items-center gap-3">
-          <Link href="/org" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-sunken px-4 text-sm font-semibold text-ink">
+          <Link href="/plus/panel" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-sunken px-4 text-sm font-semibold text-ink">
             <ArrowLeft size={16} className="rtl:rotate-180" aria-hidden />
             {p.back}
           </Link>

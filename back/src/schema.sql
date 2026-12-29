@@ -145,7 +145,7 @@ CREATE TABLE IF NOT EXISTS push_deliveries (
 );
 CREATE INDEX IF NOT EXISTS push_deliveries_pending_idx ON push_deliveries(next_attempt_at) WHERE sent_at IS NULL;
 
--- Dakhl Sazmani (organizational accounts for cafes and restaurants).
+-- DakhlPlus (business accounts for cafes and restaurants).
 CREATE TABLE IF NOT EXISTS org_accounts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   cafe_name text NOT NULL,
@@ -211,6 +211,14 @@ CREATE TABLE IF NOT EXISTS org_payment_requests (
   created_at timestamptz NOT NULL DEFAULT now(),
   reviewed_at timestamptz
 );
+CREATE TABLE IF NOT EXISTS org_group_messages (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  group_id uuid NOT NULL REFERENCES org_groups(id) ON DELETE CASCADE,
+  account_id uuid NOT NULL REFERENCES org_accounts(id) ON DELETE CASCADE,
+  body text NOT NULL,
+  discount_code text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE INDEX IF NOT EXISTS org_refresh_tokens_account_idx ON org_refresh_tokens (account_id);
 CREATE INDEX IF NOT EXISTS org_groups_account_idx ON org_groups (account_id, created_at);
 CREATE INDEX IF NOT EXISTS org_groups_invite_idx ON org_groups (invite_token);
@@ -219,3 +227,4 @@ CREATE INDEX IF NOT EXISTS org_members_group_idx ON org_members (group_id, joine
 CREATE INDEX IF NOT EXISTS org_members_token_idx ON org_members (member_token);
 CREATE INDEX IF NOT EXISTS org_payment_requests_account_idx ON org_payment_requests (account_id, created_at);
 CREATE INDEX IF NOT EXISTS org_payment_requests_status_idx ON org_payment_requests (status, created_at);
+CREATE INDEX IF NOT EXISTS org_group_messages_group_idx ON org_group_messages (group_id, created_at DESC);

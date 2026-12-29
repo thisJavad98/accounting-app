@@ -1241,7 +1241,7 @@ function OrgGroupsSection({
   const [busyId, setBusyId] = useState<string | null>(null);
 
   async function copyLink(group: AdminOrgGroup) {
-    const link = `${window.location.origin}/org/join/${group.inviteToken}`;
+    const link = `${window.location.origin}/plus/join/${group.inviteToken}`;
     try {
       await navigator.clipboard.writeText(link);
     } catch {

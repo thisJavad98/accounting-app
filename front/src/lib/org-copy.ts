@@ -1,7 +1,7 @@
 import type { Locale } from "./types";
 
 const fa = {
-  brand: "دخل سازمانی",
+  brand: "دخل‌پلاس",
   personal: "دخل شخصی",
   common: {
     loading: "در حال بارگذاری…",
@@ -32,7 +32,7 @@ const fa = {
       price: "۱۹۹٬۰۰۰",
       period: "۳۰ روزه",
       limit: "۲۰۰ گروه فعال",
-      features: ["۲۰۰ گروه و QR فعال", "همه امکانات طرح رایگان", "مناسب کافه‌های پرترافیک", "فعال‌سازی پس از تأیید پرداخت"],
+      features: ["۲۰۰ گروه و QR فعال", "همه امکانات طرح رایگان", "پیام به گروه‌ها و کد تخفیف", "مناسب کافه‌های پرترافیک", "فعال‌سازی پس از تأیید پرداخت"],
       cta: "درخواست طرح پرو",
     },
     max: {
@@ -40,14 +40,14 @@ const fa = {
       price: "۹٬۹۹۹٬۰۰۰",
       period: "دائمی",
       limit: "گروه نامحدود",
-      features: ["گروه‌ها و QR نامحدود", "همه امکانات طرح پرو", "مناسب چند شعبه", "فعال‌سازی دائمی"],
+      features: ["گروه‌ها و QR نامحدود", "همه امکانات طرح پرو", "پیام‌رسانی و کد تخفیف نامحدود", "مناسب چند شعبه", "فعال‌سازی دائمی"],
       cta: "درخواست طرح مکس",
     },
   },
-  sazmani: {
+  plus: {
     nav: { how: "چطور کار می‌کند", pricing: "طرح‌ها", login: "ورود کافه", signup: "ساخت حساب کافه" },
     hero: {
-      tag: "دخل سازمانی برای کافه و رستوران",
+      tag: "دخل‌پلاس برای کافه و رستوران",
       title: "صورت‌حساب را با مشتری‌ها تقسیم کنید.",
       body: "کافه‌ها رسید و جمع هزینه را ثبت می‌کنند؛ مشتری با یک اسکن سهم خودش را می‌بیند و بین دوستانش تقسیم می‌کند.",
       primary: "ساخت حساب کافه",
@@ -76,6 +76,7 @@ const fa = {
         { title: "QR برای هر گروه", body: "هر گروه لینک و QR جدا دارد. کپی کنید، دانلود کنید یا چاپش کنید." },
         { title: "رسید تصویری", body: "تا ۱۲ عکس رسید برای هر گروه. مشتری‌ها همان تصویر رسید را می‌بینند." },
         { title: "تقسیم مساوی یا دستی", body: "مشتری‌ها بین خودشان مساوی تقسیم می‌کنند یا سهم دقیق هر نفر را وارد می‌کنند." },
+        { title: "پیام و کد تخفیف", body: "در طرح‌های پرو و مکس برای اعضای گروه‌ها پیام بفرستید؛ با نام کافه نمایش داده می‌شود و می‌توانید کد تخفیف سفارش بعدی بدهید." },
         { title: "بدون نصب برنامه", body: "مشتری فقط نامش را وارد می‌کند. دفتر شخصی دخل و گروه‌های شخصی دست‌نخورده می‌مانند." },
       ],
     },
@@ -98,13 +99,13 @@ const fa = {
       steps: [
         "مبلغ طرح را به کارت بالا واریز کنید.",
         "رسید پرداخت را به آیدی javad_mgf در تلگرام بفرستید.",
-        "در پنل سازمانی درخواست ارتقا ثبت کنید. مدیر پس از بررسی، طرح را فعال می‌کند.",
+        "در پنل دخل‌پلاس درخواست ارتقا ثبت کنید. مدیر پس از بررسی، طرح را فعال می‌کند.",
       ],
     },
     faq: {
       title: "پرسش‌های پرتکرار",
       items: [
-        { q: "دخل شخصی من چه می‌شود؟", a: "هیچ تغییری نمی‌کند. دفتر روزانه و گروه‌های شخصی دنگی دنگی جدا از بخش سازمانی‌اند." },
+        { q: "دخل شخصی من چه می‌شود؟", a: "هیچ تغییری نمی‌کند. دفتر روزانه و گروه‌های شخصی دنگی دنگی جدا از بخش دخل‌پلاس‌اند." },
         { q: "مشتری‌ها باید حساب بسازند؟", a: "نه. مشتری با اسکن QR نامش را وارد می‌کند و وارد همان گروه می‌شود." },
         { q: "سقف گروه چطور حساب می‌شود؟", a: "تعداد گروه‌های فعال هر کافه. با حذف هر گروه، جای آن آزاد می‌شود." },
         { q: "فعال‌سازی چقدر طول می‌کشد؟", a: "پس از ارسال رسید به تلگرام، مدیر درخواست را بررسی و طرح را فعال می‌کند." },
@@ -119,7 +120,7 @@ const fa = {
     footer: { terms: "قوانین و مقررات", personalApp: "دخل شخصی" },
   },
   auth: {
-    loginTitle: "ورود به پنل سازمانی",
+    loginTitle: "ورود به پنل دخل‌پلاس",
     loginBody: "با شماره موبایل و رمز عبوری که هنگام ثبت‌نام انتخاب کردید وارد شوید.",
     signupTitle: "ساخت حساب کافه",
     signupBody: "نام کافه، شماره موبایل و یک رمز عبور انتخاب کنید. نام کافه پیش‌فرض نام گروه‌ها است.",
@@ -139,7 +140,7 @@ const fa = {
     loginLink: "وارد شوید",
     noAccount: "حساب ندارید؟",
     signupLink: "ساخت حساب",
-    backSazmani: "آشنایی با دخل سازمانی",
+    backPlus: "آشنایی با دخل‌پلاس",
     termsNote: "با ثبت‌نام، قوانین و مقررات دخل را می‌پذیرید.",
     termsLink: "قوانین و مقررات",
     fieldErrors: {
@@ -157,7 +158,7 @@ const fa = {
     },
   },
   panel: {
-    title: "پنل سازمانی",
+    title: "پنل دخل‌پلاس",
     navGroups: "گروه‌ها",
     navPlan: "طرح و پرداخت",
     logout: "خروج",
@@ -236,6 +237,25 @@ const fa = {
       loadError: "اطلاعات گروه بارگذاری نشد.",
       missing: "این گروه پیدا نشد یا حذف شده است.",
       saveError: "ذخیره تغییرات انجام نشد.",
+      messagesTitle: "پیام به مشتری‌ها",
+      messagesHint: "برای اعضای همین گروه پیام خصوصی بفرستید؛ پیام با نام کافه نمایش داده می‌شود و می‌توانید کد تخفیف سفارش بعدی هم بدهید.",
+      messageLabel: "متن پیام",
+      messagePlaceholder: "مثلاً: منتظرتان هستیم! با کد تخفیف زیر دفعه بعد مهمان ما باشید.",
+      messageRequired: "متن پیام را وارد کنید.",
+      messageTooLong: "متن پیام باید حداکثر ۱۰۰۰ نویسه باشد.",
+      discountLabel: "کد تخفیف سفارش بعدی (اختیاری)",
+      discountPlaceholder: "مثلاً CAFE20",
+      discountTooLong: "کد تخفیف باید حداکثر ۴۰ نویسه باشد.",
+      sendMessage: "ارسال پیام به گروه",
+      sendingMessage: "در حال ارسال…",
+      messageSent: "پیام برای اعضای گروه ارسال شد.",
+      messagesEmpty: "هنوز پیامی برای این گروه نفرستاده‌اید.",
+      messagesLockedTitle: "پیام‌رسانی و کد تخفیف مخصوص طرح‌های پرو و مکس است.",
+      messagesLockedBody: "با ارتقای طرح می‌توانید به اعضای گروه‌ها پیام بفرستید، دوباره آن‌ها را به کافه دعوت کنید و کد تخفیف سفارش بعدی بدهید.",
+      messagesUpgrade: "دیدن طرح‌ها",
+      messageSendError: "ارسال پیام انجام نشد.",
+      messageFromCafe: "از طرف کافه",
+      discountBadge: "کد تخفیف",
     },
     plan: {
       title: "طرح و پرداخت",
@@ -299,8 +319,8 @@ const fa = {
       offline: "برای باز کردن دعوت به اینترنت وصل شوید.",
     },
     member: {
-      cafeFallback: "دخل سازمانی",
-      back: "دخل سازمانی",
+      cafeFallback: "دخل‌پلاس",
+      back: "دخل‌پلاس",
       refresh: "به‌روزرسانی",
       totalLabel: "جمع صورت‌حساب",
       you: "شما",
@@ -337,6 +357,12 @@ const fa = {
       splitNeedsTotal: "برای تقسیم، کافه باید اول جمع صورت‌حساب را ثبت کند.",
       toastCopied: "کپی شد.",
       notFound: "این گروه پیدا نشد یا حذف شده است.",
+      messagesTitle: "پیام‌های کافه",
+      messagesFrom: (cafe: string) => `از طرف ${cafe}`,
+      messagesEmpty: "کافه هنوز پیامی نفرستاده.",
+      discountTitle: "کد تخفیف سفارش بعدی",
+      copyCode: "کپی کد تخفیف",
+      codeCopied: "کد تخفیف کپی شد.",
     },
   },
 };
@@ -344,7 +370,7 @@ const fa = {
 export type OrgCopy = typeof fa;
 
 const en: OrgCopy = {
-  brand: "Dakhl for Business",
+  brand: "DakhlPlus",
   personal: "Personal Dakhl",
   common: {
     loading: "Loading…",
@@ -375,7 +401,7 @@ const en: OrgCopy = {
       price: "199,000",
       period: "30 days",
       limit: "200 active groups",
-      features: ["200 active groups and QRs", "Everything in Free", "For busy cafes", "Activated after payment review"],
+      features: ["200 active groups and QRs", "Everything in Free", "Messages and discount codes for groups", "For busy cafes", "Activated after payment review"],
       cta: "Request Pro",
     },
     max: {
@@ -383,14 +409,14 @@ const en: OrgCopy = {
       price: "9,999,000",
       period: "permanent",
       limit: "Unlimited groups",
-      features: ["Unlimited groups and QRs", "Everything in Pro", "For multiple branches", "Permanent activation"],
+      features: ["Unlimited groups and QRs", "Everything in Pro", "Unlimited messaging and discount codes", "For multiple branches", "Permanent activation"],
       cta: "Request Max",
     },
   },
-  sazmani: {
+  plus: {
     nav: { how: "How it works", pricing: "Pricing", login: "Cafe login", signup: "Create cafe account" },
     hero: {
-      tag: "Dakhl for Business, made for cafes and restaurants",
+      tag: "DakhlPlus, made for cafes and restaurants",
       title: "Split the bill with your customers.",
       body: "Cafes add the receipt and total bill. Customers scan one QR code, see the bill, and split it with their friends.",
       primary: "Create cafe account",
@@ -419,6 +445,7 @@ const en: OrgCopy = {
         { title: "A QR per group", body: "Every group has its own link and QR code. Copy it, download it, or print it." },
         { title: "Photo receipts", body: "Up to 12 receipt photos per group. Customers see the original receipt images." },
         { title: "Equal or custom split", body: "Customers split equally among themselves or enter each person's exact share." },
+        { title: "Messages and discount codes", body: "On Pro and Max plans, message your group members under your cafe name and include a discount code for their next order." },
         { title: "No app install", body: "Customers only enter their name. Personal Dakhl ledgers and personal groups stay untouched." },
       ],
     },
@@ -441,13 +468,13 @@ const en: OrgCopy = {
       steps: [
         "Transfer the plan amount to the card above.",
         "Send the payment receipt to javad_mgf on Telegram.",
-        "Submit an upgrade request in the business panel. The admin reviews it and activates the plan.",
+        "Submit an upgrade request in the DakhlPlus panel. The admin reviews it and activates the plan.",
       ],
     },
     faq: {
       title: "Frequently asked questions",
       items: [
-        { q: "What happens to my personal Dakhl ledger?", a: "Nothing changes. The daily ledger and personal Dongi Dongi groups stay separate from the business panel." },
+        { q: "What happens to my personal Dakhl ledger?", a: "Nothing changes. The daily ledger and personal Dongi Dongi groups stay separate from the DakhlPlus panel." },
         { q: "Do customers need an account?", a: "No. Customers scan the QR, enter their name, and join that group." },
         { q: "How is the group limit counted?", a: "Active groups per cafe. Deleting a group frees its slot." },
         { q: "How long does activation take?", a: "After the receipt is sent on Telegram, the admin reviews the request and activates the plan." },
@@ -462,7 +489,7 @@ const en: OrgCopy = {
     footer: { terms: "Terms", personalApp: "Personal Dakhl" },
   },
   auth: {
-    loginTitle: "Business panel login",
+    loginTitle: "DakhlPlus panel login",
     loginBody: "Sign in with the mobile number and password you chose at signup.",
     signupTitle: "Create a cafe account",
     signupBody: "Choose your cafe name, mobile number, and a password. The cafe name is the default group name.",
@@ -482,7 +509,7 @@ const en: OrgCopy = {
     loginLink: "Log in",
     noAccount: "No account yet?",
     signupLink: "Create account",
-    backSazmani: "About Dakhl for Business",
+    backPlus: "About DakhlPlus",
     termsNote: "By signing up you accept the Dakhl terms.",
     termsLink: "Terms",
     fieldErrors: {
@@ -500,7 +527,7 @@ const en: OrgCopy = {
     },
   },
   panel: {
-    title: "Business panel",
+    title: "DakhlPlus panel",
     navGroups: "Groups",
     navPlan: "Plan and payment",
     logout: "Log out",
@@ -579,6 +606,25 @@ const en: OrgCopy = {
       loadError: "Could not load the group.",
       missing: "This group was not found or was deleted.",
       saveError: "Could not save changes.",
+      messagesTitle: "Message customers",
+      messagesHint: "Send a private message to the members of this group. It appears under your cafe name, and you can include a discount code for their next order.",
+      messageLabel: "Message",
+      messagePlaceholder: "For example: We would love to see you again! Enjoy the discount code below on your next order.",
+      messageRequired: "Enter a message.",
+      messageTooLong: "Message must be 1000 characters or fewer.",
+      discountLabel: "Next-order discount code (optional)",
+      discountPlaceholder: "For example CAFE20",
+      discountTooLong: "Discount code must be 40 characters or fewer.",
+      sendMessage: "Send message to group",
+      sendingMessage: "Sending…",
+      messageSent: "Message sent to the group members.",
+      messagesEmpty: "You have not sent a message to this group yet.",
+      messagesLockedTitle: "Messaging and discount codes are available on Pro and Max plans.",
+      messagesLockedBody: "Upgrade to send messages to group members, invite them back to your cafe, and give them a discount code for their next order.",
+      messagesUpgrade: "See plans",
+      messageSendError: "Could not send the message.",
+      messageFromCafe: "From the cafe",
+      discountBadge: "Discount code",
     },
     plan: {
       title: "Plan and payment",
@@ -642,8 +688,8 @@ const en: OrgCopy = {
       offline: "Connect to the internet to open this invite.",
     },
     member: {
-      cafeFallback: "Dakhl for Business",
-      back: "Dakhl for Business",
+      cafeFallback: "DakhlPlus",
+      back: "DakhlPlus",
       refresh: "Refresh",
       totalLabel: "Bill total",
       you: "You",
@@ -680,6 +726,12 @@ const en: OrgCopy = {
       splitNeedsTotal: "The cafe must set the bill total before splitting.",
       toastCopied: "Copied.",
       notFound: "This group was not found or was deleted.",
+      messagesTitle: "Messages from the cafe",
+      messagesFrom: (cafe: string) => `From ${cafe}`,
+      messagesEmpty: "The cafe has not sent a message yet.",
+      discountTitle: "Discount code for your next order",
+      copyCode: "Copy discount code",
+      codeCopied: "Discount code copied.",
     },
   },
 };

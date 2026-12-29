@@ -3,12 +3,16 @@
 import {
   ArrowLeft,
   Camera,
+  ChatCircleText,
   Check,
   Copy,
   Download,
+  Lock,
+  PaperPlaneTilt,
   Printer,
   QrCode,
   Receipt,
+  Tag,
   Trash,
   UsersThree,
   X,
@@ -24,7 +28,7 @@ import { DongApiError } from "@/lib/dong-api";
 import { formatAmountInput, formatNumber } from "@/lib/format";
 import { orgFetch, orgReceiptFileUrl } from "@/lib/org-api";
 import { formatOrgDate, formatToman, parseTomanInput, rialToToman, tomanToRial } from "@/lib/org-config";
-import type { OrgAccount, OrgGroup, OrgGroupMember } from "@/lib/org-types";
+import type { OrgAccount, OrgGroup, OrgGroupMember, OrgGroupMessage } from "@/lib/org-types";
 
 const MAX_RECEIPTS = 12;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
@@ -46,6 +50,12 @@ export function OrgGroupView() {
   const [receipts, setReceipts] = useState<{ id: string; createdAt: string }[]>([]);
   const [members, setMembers] = useState<OrgGroupMember[]>([]);
   const [split, setSplit] = useState(false);
+  const [messages, setMessages] = useState<OrgGroupMessage[]>([]);
+  const [canMessage, setCanMessage] = useState(false);
+  const [messageBody, setMessageBody] = useState("");
+  const [discountCode, setDiscountCode] = useState("");
+  const [messageError, setMessageError] = useState("");
+  const [sendingMessage, setSendingMessage] = useState(false);
   const [origin, setOrigin] = useState("");
   const [name, setName] = useState("");
   const [totalText, setTotalText] = useState("");
@@ -81,7 +91,7 @@ export function OrgGroupView() {
       applyDetail(detail);
     } catch (err) {
       if (err instanceof DongApiError && err.status === 401) {
-        router.replace("/org/login");
+        router.replace("/plus/login");
         return;
       }
       if (err instanceof DongApiError && err.status === 404) {
@@ -103,11 +113,15 @@ export function OrgGroupView() {
     receipts: { id: string; createdAt: string }[];
     members: OrgGroupMember[];
     split: boolean;
+    canMessage?: boolean;
+    messages?: OrgGroupMessage[];
   }) {
     setGroup(detail.group);
     setReceipts(detail.receipts);
     setMembers(detail.members);
     setSplit(detail.split);
+    setMessages(detail.messages ?? []);
+    setCanMessage(Boolean(detail.canMessage));
     setName(detail.group.name);
     setTotalText(detail.group.totalRial > 0 ? formatAmountInput(String(rialToToman(detail.group.totalRial)), locale, 0) : "");
   }
@@ -138,7 +152,7 @@ export function OrgGroupView() {
     } catch {
       // Session may already be gone.
     }
-    router.replace("/sazmani");
+    router.replace("/plus");
   }
 
   async function saveGroup(event: React.FormEvent) {
@@ -235,12 +249,53 @@ export function OrgGroupView() {
     }
   }
 
+  async function sendMessage(event: React.FormEvent) {
+    event.preventDefault();
+    if (!group) return;
+    const body = messageBody.trim();
+    if (body.length < 1) {
+      setMessageError(g.messageRequired);
+      return;
+    }
+    if (body.length > 1000) {
+      setMessageError(g.messageTooLong);
+      return;
+    }
+    const code = discountCode.trim();
+    if (code.length > 40) {
+      setMessageError(g.discountTooLong);
+      return;
+    }
+    setSendingMessage(true);
+    setMessageError("");
+    try {
+      const data = await orgFetch(`/groups/${group.id}/messages`, {
+        method: "POST",
+        body: JSON.stringify({ body, discountCode: code }),
+      });
+      setMessages((current) => [...current, data.message]);
+      setMessageBody("");
+      setDiscountCode("");
+      setNotice(g.messageSent);
+    } catch (err) {
+      const errorCode = err instanceof DongApiError ? err.code : "request_failed";
+      if (errorCode === "plan_required") {
+        setCanMessage(false);
+        setMessageError(g.messagesLockedTitle);
+      } else {
+        setMessageError(g.messageSendError);
+      }
+    } finally {
+      setSendingMessage(false);
+    }
+  }
+
   async function deleteGroup() {
     if (!group) return;
     setDeleting(true);
     try {
       await orgFetch(`/groups/${group.id}`, { method: "DELETE" });
-      router.replace("/org");
+      router.replace("/plus/panel");
     } catch {
       setSaveError(g.saveError);
       setDeleting(false);
@@ -292,7 +347,7 @@ export function OrgGroupView() {
       <OrgPageShell>
         <div className="flex flex-col items-start gap-4 pt-10">
           <OrgErrorCard message={g.missing}>
-            <Link href="/org" className="inline-flex h-11 items-center rounded-full bg-button-primary px-5 text-sm font-bold text-button-primary-text">
+            <Link href="/plus/panel" className="inline-flex h-11 items-center rounded-full bg-button-primary px-5 text-sm font-bold text-button-primary-text">
               {g.back}
             </Link>
           </OrgErrorCard>
@@ -339,7 +394,7 @@ export function OrgGroupView() {
       <main className="flex flex-col gap-5 pt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Link href="/org" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-sunken px-4 text-sm font-semibold text-ink">
+            <Link href="/plus/panel" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-sunken px-4 text-sm font-semibold text-ink">
               <ArrowLeft size={16} className="rtl:rotate-180" aria-hidden />
               {g.back}
             </Link>
@@ -599,6 +654,115 @@ export function OrgGroupView() {
             </div>
           </section>
         </div>
+
+        <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-1">
+              <h2 className="flex items-center gap-2 text-lg font-black tracking-tight">
+                <ChatCircleText size={20} weight="duotone" className="shrink-0 text-brand-ink" aria-hidden />
+                {g.messagesTitle}
+              </h2>
+              <p className="max-w-2xl text-sm leading-relaxed text-muted">{g.messagesHint}</p>
+            </div>
+            <span className="rounded-full bg-sunken px-3 py-1 text-xs font-semibold tabular-nums text-muted">
+              {formatNumber(messages.length, locale, 0)}
+            </span>
+          </div>
+
+          {!canMessage && (
+            <div className="flex flex-col items-start gap-3 rounded-2xl bg-sunken p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-surface text-brand-ink">
+                  <Lock size={19} weight="duotone" aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold">{g.messagesLockedTitle}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">{g.messagesLockedBody}</p>
+                </div>
+              </div>
+              <Link
+                href="/plus/plan"
+                className="inline-flex h-10 shrink-0 items-center rounded-full bg-button-primary px-4 text-sm font-bold text-button-primary-text"
+              >
+                {g.messagesUpgrade}
+              </Link>
+            </div>
+          )}
+
+          {canMessage && (
+            <form onSubmit={(event) => void sendMessage(event)} className="flex flex-col gap-3 rounded-2xl bg-bg p-4">
+              <label className="flex flex-col gap-2 text-sm font-semibold">
+                {g.messageLabel}
+                <textarea
+                  className={`${inputClass} min-h-28 resize-y`}
+                  value={messageBody}
+                  maxLength={1000}
+                  disabled={sendingMessage}
+                  placeholder={g.messagePlaceholder}
+                  onChange={(event) => {
+                    setMessageBody(event.target.value);
+                    setMessageError("");
+                  }}
+                />
+              </label>
+              <div className="flex flex-col gap-2 text-sm font-semibold">
+                <label htmlFor="org-discount-code">{g.discountLabel}</label>
+                <div className="flex flex-col gap-2 min-[420px]:flex-row">
+                  <input
+                    id="org-discount-code"
+                    className={inputClass}
+                    dir="ltr"
+                    value={discountCode}
+                    maxLength={40}
+                    disabled={sendingMessage}
+                    placeholder={g.discountPlaceholder}
+                    onChange={(event) => {
+                      setDiscountCode(event.target.value);
+                      setMessageError("");
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={sendingMessage}
+                    className={`${primaryButton} shrink-0 min-[420px]:w-auto`}
+                  >
+                    <PaperPlaneTilt size={17} weight="fill" className="rtl:-scale-x-100" aria-hidden />
+                    {sendingMessage ? g.sendingMessage : g.sendMessage}
+                  </button>
+                </div>
+              </div>
+              {messageError && <p className="text-sm font-medium text-danger" role="alert">{messageError}</p>}
+            </form>
+          )}
+
+          {messages.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">{g.messagesEmpty}</p>
+          ) : (
+            <ul className="flex flex-col gap-2.5">
+              {[...messages].reverse().map((message) => (
+                <li key={message.id} className="flex min-w-0 flex-col gap-2 rounded-2xl bg-sunken p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                    <span className="inline-flex min-w-0 items-center gap-2 font-semibold text-brand-ink">
+                      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface text-[11px] font-black text-brand-ink">
+                        {account.cafeName.slice(0, 1)}
+                      </span>
+                      <span className="break-words">{g.messageFromCafe}</span>
+                    </span>
+                    <span>{formatOrgDate(message.createdAt, locale)}</span>
+                  </div>
+                  {message.discountCode && (
+                    <div className="flex flex-wrap items-center gap-2 self-start rounded-xl bg-surface px-3 py-2">
+                      <Tag size={15} className="shrink-0 text-brand-ink" aria-hidden />
+                      <span className="text-[11px] font-semibold text-muted">{g.discountBadge}:</span>
+                      <span dir="ltr" className="break-all font-black tracking-wide text-ink">{message.discountCode}</span>
+                    </div>
+                  )}
+                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">{message.body}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         <section className="flex min-w-0 flex-col gap-3 rounded-[24px] border border-danger/30 bg-surface p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div className="flex min-w-0 flex-col gap-1">

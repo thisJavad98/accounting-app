@@ -1,10 +1,12 @@
 "use client";
 
 import {
+  ArrowsClockwise,
+  ChatCircleText,
   Check,
   Clock,
   Receipt,
-  ArrowsClockwise,
+  Tag,
   UsersThree,
   X,
 } from "@phosphor-icons/react";
@@ -12,7 +14,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DeferredImage } from "@/components/deferred-image";
-import { OrgErrorCard, OrgLoading, OrgLocaleToggle, useOrgT } from "@/components/org/shell";
+import { CopyButton, OrgErrorCard, OrgLoading, OrgLocaleToggle, useOrgT } from "@/components/org/shell";
 import { inputClass, primaryButton } from "@/components/ui";
 import { DongApiError } from "@/lib/dong-api";
 import { formatAmountInput, formatNumber } from "@/lib/format";
@@ -209,7 +211,7 @@ export function OrgMemberView() {
   const topBar = (
     <header className="sticky top-0 z-30 border-b border-line/80 bg-bg/90 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-2xl items-center justify-between gap-2 px-4">
-        <Link href="/sazmani" className="inline-flex min-w-0 items-center gap-2 text-sm font-black text-ink">
+        <Link href="/plus" className="inline-flex min-w-0 items-center gap-2 text-sm font-black text-ink">
           <span className="truncate">{detail?.group.cafeName ?? m.cafeFallback}</span>
         </Link>
         <div className="flex shrink-0 items-center gap-1">
@@ -237,7 +239,7 @@ export function OrgMemberView() {
         <main className="mx-auto max-w-2xl px-4 py-10">
           <OrgErrorCard message={m.noTokenBody}>
             <h1 className="text-xl font-black tracking-tight">{m.noTokenTitle}</h1>
-            <Link href="/sazmani" className="inline-flex h-11 items-center rounded-full bg-button-primary px-5 text-sm font-bold text-button-primary-text">
+            <Link href="/plus" className="inline-flex h-11 items-center rounded-full bg-button-primary px-5 text-sm font-bold text-button-primary-text">
               {m.back}
             </Link>
           </OrgErrorCard>
@@ -252,7 +254,7 @@ export function OrgMemberView() {
         {topBar}
         <main className="mx-auto max-w-2xl px-4 py-10">
           <OrgErrorCard message={m.notFound}>
-            <Link href="/sazmani" className="inline-flex h-11 items-center rounded-full bg-button-primary px-5 text-sm font-bold text-button-primary-text">
+            <Link href="/plus" className="inline-flex h-11 items-center rounded-full bg-button-primary px-5 text-sm font-bold text-button-primary-text">
               {m.back}
             </Link>
           </OrgErrorCard>
@@ -330,6 +332,58 @@ export function OrgMemberView() {
             </div>
           )}
           <p className="text-xs text-muted">{formatOrgDate(detail.group.createdAt, locale)}</p>
+        </section>
+
+        <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-1">
+              <h2 className="flex items-center gap-2 text-lg font-black tracking-tight">
+                <ChatCircleText size={20} weight="duotone" className="shrink-0 text-brand-ink" aria-hidden />
+                {m.messagesTitle}
+              </h2>
+              <p className="text-xs leading-relaxed text-muted">{m.messagesFrom(detail.group.cafeName)}</p>
+            </div>
+            <span className="rounded-full bg-sunken px-3 py-1 text-xs font-semibold tabular-nums text-muted">
+              {formatNumber(detail.messages.length, locale, 0)}
+            </span>
+          </div>
+          {detail.messages.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">{m.messagesEmpty}</p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {[...detail.messages].reverse().map((message) => (
+                <li key={message.id} className="flex min-w-0 flex-col gap-3 rounded-2xl bg-sunken p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                    <span className="inline-flex min-w-0 items-center gap-2 font-semibold text-brand-ink">
+                      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface text-[11px] font-black text-brand-ink">
+                        {detail.group.cafeName.slice(0, 1)}
+                      </span>
+                      <span className="break-words">{m.messagesFrom(detail.group.cafeName)}</span>
+                    </span>
+                    <span>{formatOrgDate(message.createdAt, locale)}</span>
+                  </div>
+                  {message.discountCode && (
+                    <div className="flex flex-col gap-2 rounded-xl border border-brand/25 bg-surface p-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex min-w-0 items-start gap-2">
+                        <Tag size={17} className="mt-0.5 shrink-0 text-brand-ink" aria-hidden />
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-semibold text-muted">{m.discountTitle}</p>
+                          <p dir="ltr" className="break-all text-lg font-black tracking-wide text-ink">{message.discountCode}</p>
+                        </div>
+                      </div>
+                      <CopyButton
+                        value={message.discountCode}
+                        label={m.copyCode}
+                        copiedLabel={m.codeCopied}
+                        className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-button-primary px-4 text-xs font-bold text-button-primary-text"
+                      />
+                    </div>
+                  )}
+                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">{message.body}</p>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section className="flex flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">

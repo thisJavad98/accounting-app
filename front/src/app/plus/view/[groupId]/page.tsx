@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { OrgMemberView } from "@/components/org/org-member-view";
 
-export const metadata: Metadata = { title: "گروه | دخل سازمانی" };
+export const metadata: Metadata = { title: "گروه | دخل‌پلاس" };
 
 export default function OrgMemberPage() {
   return (

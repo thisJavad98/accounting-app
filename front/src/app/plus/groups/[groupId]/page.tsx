@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { OrgGroupView } from "@/components/org/org-group-view";
 
-export const metadata: Metadata = { title: "گروه | دخل سازمانی" };
+export const metadata: Metadata = { title: "گروه | دخل‌پلاس" };
 
 export default function OrgGroupPage() {
   return (

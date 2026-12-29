@@ -49,7 +49,7 @@ export function OrgDashboard() {
       setError("");
     } catch (err) {
       if (err instanceof DongApiError && err.status === 401) {
-        router.replace("/org/login");
+        router.replace("/plus/login");
         return;
       }
       if (err instanceof DongApiError && err.code === "blocked") {
@@ -83,7 +83,7 @@ export function OrgDashboard() {
     } catch {
       // Leave the page even when the session already expired.
     }
-    router.replace("/sazmani");
+    router.replace("/plus");
   }
 
   async function createGroup(event: React.FormEvent) {
@@ -112,7 +112,7 @@ export function OrgDashboard() {
       );
       setGroupName("");
       setTotalText("");
-      router.push(`/org/groups/${data.group.id}`);
+      router.push(`/plus/groups/${data.group.id}`);
     } catch (err) {
       const code = err instanceof DongApiError ? err.code : "request_failed";
       if (code === "group_limit") setCreateError(c.dashboard.limitReached);
@@ -214,7 +214,7 @@ export function OrgDashboard() {
                   </span>
                 </div>
               </div>
-              <Link href="/org/plan" className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-button-secondary px-4 text-sm font-semibold text-button-secondary-text">
+              <Link href="/plus/plan" className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-button-secondary px-4 text-sm font-semibold text-button-secondary-text">
                 {c.dashboard.managePlan}
                 <ArrowLeft size={16} className="ltr:-scale-x-100" aria-hidden />
               </Link>
@@ -275,7 +275,7 @@ export function OrgDashboard() {
             {limitReached ? (
               <div className="flex flex-col items-start gap-3 rounded-2xl bg-sunken p-4">
                 <p className="text-sm leading-relaxed text-muted">{c.dashboard.limitReached}</p>
-                <Link href="/org/plan" className="inline-flex h-10 items-center rounded-full bg-button-primary px-4 text-sm font-bold text-button-primary-text">
+                <Link href="/plus/plan" className="inline-flex h-10 items-center rounded-full bg-button-primary px-4 text-sm font-bold text-button-primary-text">
                   {c.dashboard.managePlan}
                 </Link>
               </div>
@@ -345,7 +345,7 @@ export function OrgDashboard() {
                       </div>
                     </div>
                     <Link
-                      href={`/org/groups/${group.id}`}
+                      href={`/plus/groups/${group.id}`}
                       className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-button-secondary px-4 text-sm font-semibold text-button-secondary-text"
                     >
                       {c.dashboard.open}

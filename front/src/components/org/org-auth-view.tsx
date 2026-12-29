@@ -37,7 +37,7 @@ export function OrgAuthView({ mode }: { mode: "login" | "signup" }) {
     let alive = true;
     void orgFetch("/auth/me")
       .then(() => {
-        if (alive && !busy) router.replace("/org");
+        if (alive && !busy) router.replace("/plus/panel");
       })
       .catch(() => undefined);
     return () => {
@@ -67,13 +67,13 @@ export function OrgAuthView({ mode }: { mode: "login" | "signup" }) {
           method: "POST",
           body: JSON.stringify({ cafeName: name, phone: normalizedPhone, password }),
         });
-        router.replace(planKey ? `/org/plan?plan=${planKey}` : "/org");
+        router.replace(planKey ? `/plus/plan?plan=${planKey}` : "/plus/panel");
       } else {
         await orgFetch("/auth/login", {
           method: "POST",
           body: JSON.stringify({ phone: normalizedPhone, password }),
         });
-        router.replace(planKey ? `/org/plan?plan=${planKey}` : "/org");
+        router.replace(planKey ? `/plus/plan?plan=${planKey}` : "/plus/panel");
       }
     } catch (err) {
       const code = err instanceof DongApiError ? err.code : "request_failed";
@@ -89,11 +89,11 @@ export function OrgAuthView({ mode }: { mode: "login" | "signup" }) {
   }
 
   const planName = planKey ? copy.plans[planKey].name : null;
-  const planPrice = planKey ? `${copy.plans[planKey].price} ${copy.sazmani.pricing.unit}` : null;
+  const planPrice = planKey ? `${copy.plans[planKey].price} ${copy.plus.pricing.unit}` : null;
 
   return (
     <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
-      <OrgPublicHeader locale={locale} copy={copy} backHref="/sazmani" backLabel={c.backSazmani} />
+      <OrgPublicHeader locale={locale} copy={copy} backHref="/plus" backLabel={c.backPlus} />
       <main className="mx-auto grid max-w-5xl gap-6 px-4 py-8 sm:gap-8 sm:px-6 sm:py-10 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] md:items-start md:py-16">
         <form onSubmit={(event) => void submit(event)} className="flex min-w-0 flex-col gap-5 rounded-[28px] border border-line bg-surface p-5 sm:p-8">
           <div className="flex flex-col gap-2">
@@ -183,7 +183,7 @@ export function OrgAuthView({ mode }: { mode: "login" | "signup" }) {
             <p>
               {mode === "signup" ? c.haveAccount : c.noAccount}{" "}
               <Link
-                href={mode === "signup" ? "/org/login" : "/org/signup"}
+                href={mode === "signup" ? "/plus/login" : "/plus/signup"}
                 className="font-bold text-brand-ink underline underline-offset-4"
               >
                 {mode === "signup" ? c.loginLink : c.signupLink}
@@ -204,9 +204,9 @@ export function OrgAuthView({ mode }: { mode: "login" | "signup" }) {
           <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-surface text-brand-ink">
             <ShieldCheck size={26} weight="duotone" aria-hidden />
           </span>
-          <h2 className="text-xl font-black leading-snug tracking-tight">{copy.sazmani.finalCta.title}</h2>
+          <h2 className="text-xl font-black leading-snug tracking-tight">{copy.plus.finalCta.title}</h2>
           <ul className="flex flex-col gap-3">
-            {copy.sazmani.features.items.slice(0, 3).map((item) => (
+            {copy.plus.features.items.slice(0, 3).map((item) => (
               <li key={item.title} className="flex items-start gap-2.5 text-sm leading-relaxed text-ink">
                 <Check size={18} weight="bold" className="mt-0.5 shrink-0 text-success" aria-hidden />
                 <span>
@@ -216,8 +216,8 @@ export function OrgAuthView({ mode }: { mode: "login" | "signup" }) {
               </li>
             ))}
           </ul>
-          <Link href="/sazmani#pricing" className="inline-flex items-center gap-2 self-start text-sm font-bold text-brand-ink underline underline-offset-4">
-            {copy.sazmani.nav.pricing}
+          <Link href="/plus#pricing" className="inline-flex items-center gap-2 self-start text-sm font-bold text-brand-ink underline underline-offset-4">
+            {copy.plus.nav.pricing}
             <ArrowLeft size={16} className="ltr:-scale-x-100" aria-hidden />
           </Link>
         </aside>

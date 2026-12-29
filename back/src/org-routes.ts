@@ -6,7 +6,7 @@ import { pool, query } from "./db.js";
 import { removeUpload, saveUpload, upload } from "./files.js";
 import { normalizePassword, normalizePhone } from "./phone.js";
 import { destroyOrgSession, issueOrgTokens, orgFromRequest, refreshOrgAccess, type OrgAccount } from "./org-auth.js";
-import { ORG_PLANS, effectiveOrgPlan, orgGroupLimit } from "./plans.js";
+import { ORG_PLANS, canOrgMessage, effectiveOrgPlan, orgGroupLimit } from "./plans.js";
 import { customSplit, equalSplit, type ShareInput } from "./split.js";
 
 type OrgRequest = Request & {
@@ -16,6 +16,7 @@ type OrgRequest = Request & {
 
 export const orgRouter = Router();
 const orgAuthLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 40, standardHeaders: true, legacyHeaders: false });
+const orgMessageLimit = rateLimit({ windowMs: 10 * 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false });
 
 function sendError(res: Response, status: number, error: string) {
   res.status(status).json({ error });
@@ -66,6 +67,7 @@ async function accountPayload(account: OrgAccount) {
     createdAt: account.created_at,
     updatedAt: account.updated_at,
     usage: { groups, limit: orgGroupLimit(plan) },
+    features: { messaging: canOrgMessage(plan) },
     prices: { pro: ORG_PLANS.pro.priceToman, max: ORG_PLANS.max.priceToman },
   };
 }
@@ -89,7 +91,7 @@ function publicGroup(row: GroupRow) {
     name: row.name,
     totalRial: Number(row.total_rial),
     inviteToken: row.invite_token,
-    invitePath: `/org/join/${row.invite_token}`,
+    invitePath: `/plus/join/${row.invite_token}`,
     receiptCount: Number(row.receipt_count ?? 0),
     memberCount: Number(row.member_count ?? 0),
     createdAt: row.created_at,
@@ -115,8 +117,58 @@ async function ownedGroup(accountId: string, groupId: string) {
   return found.rows[0] ?? null;
 }
 
+type GroupMessageRow = {
+  id: string;
+  group_id: string;
+  body: string;
+  discount_code: string;
+  created_at: string;
+};
+
+function publicGroupMessage(row: GroupMessageRow) {
+  return {
+    id: row.id,
+    body: row.body,
+    discountCode: row.discount_code,
+    createdAt: row.created_at,
+  };
+}
+
+function cleanMessageBody(input: unknown) {
+  if (typeof input !== "string") return null;
+  const value = input
+    .replace(/\r\n/g, "\n")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+    .trim();
+  if (value.length < 1 || value.length > 1000) return null;
+  return value;
+}
+
+function cleanDiscountCode(input: unknown) {
+  if (input === undefined || input === null) return "";
+  if (typeof input !== "string") return null;
+  const value = input
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .trim()
+    .replace(/\s+/g, " ");
+  if (value.length > 40) return null;
+  return value;
+}
+
+async function loadGroupMessages(groupId: string) {
+  const rows = await query<GroupMessageRow>(
+    `SELECT id, group_id, body, discount_code, created_at
+     FROM org_group_messages
+     WHERE group_id = $1
+     ORDER BY created_at DESC, id DESC
+     LIMIT 200`,
+    [groupId],
+  );
+  return rows.rows.reverse().map(publicGroupMessage);
+}
+
 async function loadGroupDetail(groupId: string) {
-  const [receipts, members] = await Promise.all([
+  const [receipts, members, messages] = await Promise.all([
     query<{ id: string; created_at: string }>(
       `SELECT id, created_at FROM org_receipts WHERE group_id = $1 ORDER BY created_at DESC`,
       [groupId],
@@ -136,6 +188,7 @@ async function loadGroupDetail(groupId: string) {
        ORDER BY m.joined_at`,
       [groupId],
     ),
+    loadGroupMessages(groupId),
   ]);
   const mappedMembers = members.rows.map((row) => ({
     id: row.id,
@@ -149,6 +202,7 @@ async function loadGroupDetail(groupId: string) {
     receipts: receipts.rows.map((row) => ({ id: row.id, createdAt: row.created_at })),
     members: mappedMembers,
     split: mappedMembers.some((member) => member.amountRial !== null),
+    messages,
   };
 }
 
@@ -180,6 +234,7 @@ async function loadMemberGroup(groupId: string, memberId: string) {
     receipts: detail.receipts,
     members: detail.members,
     split: detail.split,
+    messages: detail.messages,
     me: { memberId: memberId },
   };
 }
@@ -318,8 +373,10 @@ orgRouter.post("/groups", requireOrg, async (req: OrgRequest, res) => {
 orgRouter.get("/groups/:id", requireOrg, async (req: OrgRequest, res) => {
   const group = await ownedGroup(req.org!.id, param(req.params.id));
   if (!group) return sendError(res, 404, "not_found");
+  const plan = effectiveOrgPlan(req.org!.plan, req.org!.plan_expires_at);
   res.set("Cache-Control", "private, no-store").json({
     group: publicGroup({ ...group, receipt_count: undefined, member_count: undefined }),
+    canMessage: canOrgMessage(plan),
     ...(await loadGroupDetail(group.id)),
   });
 });
@@ -392,6 +449,26 @@ orgRouter.delete("/groups/:id/members/:memberId", requireOrg, async (req: OrgReq
   const deleted = await query(`DELETE FROM org_members WHERE id = $1 AND group_id = $2 RETURNING id`, [memberId, group.id]);
   if (!deleted.rows[0]) return sendError(res, 404, "not_found");
   res.json({ ok: true });
+});
+
+orgRouter.post("/groups/:id/messages", requireOrg, orgMessageLimit, async (req: OrgRequest, res) => {
+  const account = req.org!;
+  const group = await ownedGroup(account.id, param(req.params.id));
+  if (!group) return sendError(res, 404, "not_found");
+  const plan = effectiveOrgPlan(account.plan, account.plan_expires_at);
+  if (!canOrgMessage(plan)) return sendError(res, 403, "plan_required");
+  const body = cleanMessageBody(req.body?.body);
+  if (!body) return sendError(res, 400, "invalid_input");
+  const discountCode = cleanDiscountCode(req.body?.discountCode);
+  if (discountCode === null) return sendError(res, 400, "invalid_input");
+  const created = await query<GroupMessageRow>(
+    `INSERT INTO org_group_messages (group_id, account_id, body, discount_code)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id, group_id, body, discount_code, created_at`,
+    [group.id, account.id, body, discountCode],
+  );
+  await query(`UPDATE org_groups SET updated_at = now() WHERE id = $1`, [group.id]);
+  res.status(201).json({ message: publicGroupMessage(created.rows[0]) });
 });
 
 /* --------------------------- Payment requests --------------------------- */

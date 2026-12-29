@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ORG_PLANS, activationExpiry, effectiveOrgPlan, isWithinOrgGroupLimit, orgGroupLimit } from "./plans.js";
+import { ORG_PLANS, activationExpiry, canOrgMessage, effectiveOrgPlan, isWithinOrgGroupLimit, orgGroupLimit } from "./plans.js";
 
 test("plan limits match the published tiers", () => {
   assert.equal(orgGroupLimit("free"), 10);
@@ -13,6 +13,12 @@ test("plan limits match the published tiers", () => {
   assert.equal(isWithinOrgGroupLimit("pro", 199), true);
   assert.equal(isWithinOrgGroupLimit("pro", 200), false);
   assert.equal(isWithinOrgGroupLimit("max", 100_000), true);
+});
+
+test("only pro and max plans can message groups", () => {
+  assert.equal(canOrgMessage("free"), false);
+  assert.equal(canOrgMessage("pro"), true);
+  assert.equal(canOrgMessage("max"), true);
 });
 
 test("an expired paid plan falls back to free", () => {

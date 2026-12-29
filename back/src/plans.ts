@@ -39,6 +39,11 @@ export function isWithinOrgGroupLimit(plan: OrgPlanId, activeGroups: number) {
   return limit === null || activeGroups < limit;
 }
 
+/** Pro and Max plans can send private messages, discount codes and campaigns to their groups. */
+export function canOrgMessage(plan: OrgPlanId) {
+  return plan === "pro" || plan === "max";
+}
+
 /**
  * Computes the new expiry when an admin activates a plan.
  * `durationDays: null` means permanent. `undefined` uses the plan default.
