@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, CaretLeft, CaretRight, ChatText, NotePencil, type Icon } from "@phosphor-icons/react";
+import { Camera, CaretLeft, CaretRight, ChatText, Microphone, NotePencil, type Icon } from "@phosphor-icons/react";
 import { Sheet } from "./sheet";
 import { useStore } from "./store";
 
@@ -14,6 +14,12 @@ export function AddChooser() {
       title: t.add.fromSms,
       hint: t.add.fromSmsHint,
       onClick: () => openSheet({ type: "sms" }),
+    },
+    {
+      icon: Microphone,
+      title: t.add.fromVoice,
+      hint: t.add.fromVoiceHint,
+      onClick: () => openSheet({ type: "voice" }),
     },
     {
       icon: Camera,

@@ -3,7 +3,7 @@ export type Currency = "IRT" | "IRR" | "USD" | "EUR";
 /** `transfer` moves money between the user's own accounts and never counts as spending or income. */
 export type TxKind = "expense" | "income" | "transfer";
 export type SmsImportMethod = "paste" | "clipboard" | "shortcut" | "legacy-link";
-export type TransactionSource = "manual" | "sms" | "receipt" | "legacy";
+export type TransactionSource = "manual" | "sms" | "receipt" | "voice" | "legacy";
 
 export type Account = {
   id: string;

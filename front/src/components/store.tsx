@@ -49,6 +49,7 @@ export type Sheet =
   | { type: "group-invite"; text?: string }
   | { type: "feature-tour" }
   | { type: "sms"; text?: string }
+  | { type: "voice" }
   | { type: "receipt" }
   | { type: "paste" }
   | { type: "calendar" }

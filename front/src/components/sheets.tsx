@@ -14,6 +14,7 @@ import { SmsPasteSheet } from "./sms-paste-sheet";
 import { SmsSheet } from "./sms-sheet";
 import { GroupInviteSheet } from "./group-invite-sheet";
 import { useStore } from "./store";
+import { VoiceSheet } from "./voice-sheet";
 import { TransactionSheet } from "./transaction-sheet";
 
 export function Sheets() {
@@ -26,6 +27,7 @@ export function Sheets() {
     <AnimatePresence>
       {sheet?.type === "add" && <AddChooser key="add" />}
       {sheet?.type === "sms" && <SmsSheet key="sms" text={sheet.text} />}
+      {sheet?.type === "voice" && <VoiceSheet key="voice" />}
       {sheet?.type === "receipt" && <ReceiptSheet key="receipt" />}
       {sheet?.type === "confirm-receipt" && (
         <ConfirmReceiptSheet key={`confirm-receipt-${sheet.tx.id}`} tx={sheet.tx} review={sheet.review} old={sheet.old} />

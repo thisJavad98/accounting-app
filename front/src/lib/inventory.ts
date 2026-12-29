@@ -1,4 +1,4 @@
-import { displayMinor, minorToMoney, moneyToMinor, reportCurrency, transactionCurrency } from "./finance";
+import { displayMinor, minorToMoney, moneyToMinor, reportCurrency, transactionCurrency, transactionMinor } from "./finance";
 import { findBank } from "./sms/banks";
 import { parseBankSmsBatch } from "./sms-parser";
 import type { Account, Currency, Transaction, TxKind } from "./types";
@@ -10,6 +10,7 @@ export type BankInventoryItem = {
   title: string;
   balance: number;
   balanceMinor: bigint;
+  adjusted?: boolean;
   currency: Currency;
   accountId?: string;
   accountSuffix?: string;
@@ -41,9 +42,12 @@ export function normalizeBankKey(bank: string, fallbackId: string): string {
 /** Inventory row that a reported balance belongs to. One identified bank keeps a single latest balance. */
 export function reportedBalanceKey(tx: Transaction): string | null {
   if (tx.balance === null) return null;
-  const original = tx.balanceCurrency ?? transactionCurrency(tx);
+  return inventoryKey(tx, tx.balanceCurrency ?? transactionCurrency(tx));
+}
+
+export function inventoryKey(tx: Pick<Transaction, "bank" | "accountId" | "id">, currency: Currency) {
   const bank = tx.bank.trim();
-  const unit = reportCurrency(original, "IRT");
+  const unit = reportCurrency(currency, "IRT");
   if (bank) return `bank:${normalizeBankKey(bank, tx.id)}:${unit}`;
   if (tx.accountId) return `account:${tx.accountId}:${unit}`;
   return `unassigned:${tx.id}`;
@@ -111,6 +115,25 @@ export function computeBankInventories(
         at,
       },
     });
+  }
+
+  // Reports remain immutable. Recompute from the latest report so edits, deletes,
+  // backdated expenses and later SMS statements cannot double-count a debit.
+  const deductions = new Map<string, bigint>();
+  for (const tx of transactions) {
+    if (tx.source !== "voice" || tx.kind !== "expense" || tx.balance !== null || (!tx.bank && !tx.accountId)) continue;
+    const key = inventoryKey(tx, transactionCurrency(tx));
+    const row = latest.get(key);
+    if (!row || tx.at <= row.item.at) continue;
+    deductions.set(key, (deductions.get(key) ?? BigInt(0)) + transactionMinor(tx));
+  }
+  for (const [key, debit] of deductions) {
+    const { item, source } = latest.get(key)!;
+    const original = source.balanceCurrency ?? transactionCurrency(source);
+    const reported = source.balanceMinor ?? moneyToMinor(source.balance!, original)!;
+    item.balanceMinor = displayMinor(BigInt(reported) - debit, original, display, irrPerUsd).minor;
+    item.balance = minorToMoney(item.balanceMinor, item.currency);
+    item.adjusted = true;
   }
 
   const totals = new Map<Currency, bigint>();

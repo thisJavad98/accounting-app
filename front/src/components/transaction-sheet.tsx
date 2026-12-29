@@ -245,6 +245,7 @@ export function TransactionSheet({
     const label = (value: string) => accounts.find((account) => account.id === value)?.name ?? value;
     const linked = transfer ? (existing?.kind === "transfer" ? existing.accountId : undefined) : account?.id || accountId || undefined;
 
+    const enteredBank = existing?.source === "voice" || draft?.bank ? bank.trim() : existing?.bank ?? "";
     const tx: Transaction = {
       ...existing,
       id: existing?.id ?? newId(),
@@ -257,7 +258,8 @@ export function TransactionSheet({
       title: title.trim() || (transfer ? t.form.transferTitle(label(from), label(to)) : ""),
       note: note.trim(),
       category: transfer || balanceOnly ? "transfer" : category === "transfer" ? "other" : category,
-      bank: existing?.source === "sms" || existing?.balance != null ? existing.bank : account?.bank ?? storedAccount?.bank ?? existing?.bank ?? (draft?.bank ? bank.trim() : ""),
+      bank: existing?.source === "sms" || existing?.balance != null
+        ? existing.bank : account?.bank ?? storedAccount?.bank ?? enteredBank,
       balance: existing?.balance ?? null,
       source: existing?.source ?? (existing ? "legacy" : "manual"),
       unnecessary: kind === "expense" && !balanceOnly && unnecessary ? true : undefined,
@@ -400,6 +402,7 @@ export function TransactionSheet({
                 value={accountId}
                 onChange={(event) => {
                   setAccountId(event.target.value);
+                  if (existing?.source === "voice") setBank(accounts.find((a) => a.id === event.target.value)?.bank ?? "");
                   setErrors((current) => ({ ...current, accountCurrency: false, accountName: false }));
                 }}
                 aria-invalid={!!errors.accountCurrency}
@@ -422,7 +425,7 @@ export function TransactionSheet({
                 {errors.accountName && <p id={`${ids}-account-name-error`} className="text-sm font-medium text-danger">{words.accountNameError}</p>}
               </>
             )}
-            {(accountId === NEW_ACCOUNT || draft?.bank) && (
+            {(accountId === NEW_ACCOUNT || draft?.bank || (existing?.source === "voice" && !accountId)) && (
               <label className="flex flex-col gap-2 text-sm font-semibold">
                 {words.bank}
                 <input value={bank} maxLength={60} dir="auto" onChange={(event) => setBank(localizeDigits(event.target.value, locale))} className={inputClass} />

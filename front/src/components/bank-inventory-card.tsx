@@ -44,6 +44,7 @@ export function BankInventoryCard() {
 
   const { irrPerUsd } = useLivePrices(currency);
   const summary = useMemo(() => computeBankInventories(transactions, currency, accounts, irrPerUsd), [transactions, currency, accounts, irrPerUsd]);
+  const adjusted = summary.items.some((item) => item.adjusted);
   const preview = useMemo(() => detectSmsInventoryPreview(rawSms, currency, irrPerUsd), [rawSms, currency, irrPerUsd]);
   const accountNames = useMemo(() => new Map(accounts.map((account) => [account.id, account.name])), [accounts]);
   const movement = useMemo(() => movementOpen ? accounts.map((account) => ({
@@ -138,7 +139,8 @@ export function BankInventoryCard() {
         <div className="flex flex-col gap-1 rounded-xl bg-page/70 px-3.5 py-2.5">
           <div ref={hintRef} className="relative flex items-center gap-1.5">
             <span className="text-[11px] font-semibold text-muted">
-              {locale === "fa" ? "آخرین مانده‌های اعلام‌شدهٔ بانک" : "Latest reported bank balances"}
+              {adjusted ? (locale === "fa" ? "ماندهٔ برآوردی پس از خرج‌ها" : "Estimated balances after expenses")
+                : (locale === "fa" ? "آخرین مانده‌های اعلام‌شدهٔ بانک" : "Latest reported bank balances")}
             </span>
             <button
               type="button"
@@ -250,7 +252,7 @@ export function BankInventoryCard() {
                     <div className="flex items-center gap-1.5">
                       <span className="truncate text-sm font-bold">{label}</span>
                       <span className="shrink-0 rounded-md bg-page px-1.5 py-0.5 text-[10px] font-semibold text-muted">
-                        {t.inventory.lastInventoryBadge}
+                        {item.adjusted ? (locale === "fa" ? "برآوردی" : "Estimated") : t.inventory.lastInventoryBadge}
                       </span>
                     </div>
                     <span className="text-xs text-muted tabular-nums">

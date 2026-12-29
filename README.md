@@ -44,6 +44,25 @@ Browsers cannot read SMS directly. Dakhl uses on-device pasted SMS and offers an
 
 The SMS is parsed in the browser. Amount, currency, income or expense, bank, balance, date and time (Jalali or Gregorian), account digits, a suggested title, and a category are extracted when the message contains them. Nothing is saved until you confirm. Exact duplicate SMS imports are rejected; similar payments are offered for review.
 
+## Persian voice expenses
+
+Open **Add → Voice expenses** in a browser on localhost or HTTPS. Allow microphone access and record up to 60 seconds. Give a full amount and unit for each purchase. For example, say the following in Persian.
+
+> ناهار صد و پنجاه هزار تومان از بانک ملت، تاکسی هشتاد هزار تومان از بانک ملی.
+
+Replay the audio, correct the transcript or individual fields, and confirm or discard each draft. Entries use the selected ledger day. When a matching earlier balance exists, the dashboard shows an estimate after confirmed voice expenses. A newer statement supersedes earlier deductions. If there is no previous balance, the expense can still be recorded. Ambiguous speech can produce incorrect or missing drafts. Check all amounts and banks before saving.
+
+Run the following from the repository root on macOS with Git, a C++ toolchain, curl, shasum and CMake (or Python with pip).
+
+```bash
+npm run voice:setup
+npm run dev
+```
+
+Setup builds [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and downloads the multilingual large-v3 model (about 3 GB) into the ignored `.voice/` directory. After setup, the root dev command starts the engine on loopback. For a frontend started separately, run `npm run dev:voice` in another terminal. Check `http://127.0.0.1:8788/health` for readiness. No cloud API key is required.
+
+The browser sends mono 16 kHz WAV to `/api/voice/transcribe`. The route forwards only audio and speech settings to the server’s `VOICE_ENGINE_URL` (default `http://127.0.0.1:8788`). The browser matches accounts and banks locally. Audio and transcripts are temporary and excluded from IndexedDB and backups. For hosted deployments, run the engine separately on a private network accessible to the frontend server and configure the URL there. Text entry and review still work without the engine.
+
 ## Receipt images
 
 Add → From a receipt sends a JPEG, PNG, or WebP image to the same-origin `/api/receipts/extract` proxy. The proxy forwards the image to the independent engine in [`receipt-engine/`](receipt-engine/). The image and OCR text are not stored in IndexedDB or backups. Nothing is saved until you confirm. If the engine is offline, Dakhl offers manual entry and the rest of the app stays available.

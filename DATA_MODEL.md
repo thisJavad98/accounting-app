@@ -32,7 +32,7 @@ Defined in `src/lib/types.ts` and validated in `src/lib/records.ts`.
 | `bank` | Bank name when known. |
 | `accountId` | Optional linked account. |
 | `balance`, `balanceMinor`, `balanceCurrency` | Bank-reported remaining balance, if any. |
-| `source` | `manual`, `sms`, `receipt`, or `legacy`. |
+| `source` | `manual`, `sms`, `receipt`, `voice`, or `legacy`. |
 | `unnecessary` | Expense classification only. Does not change `amount`. |
 | `fromAccount`, `toAccount` | Transfer endpoints. |
 | `smsFingerprint` | SHA-256 of the normalized SMS. Unique when present. |
@@ -40,6 +40,8 @@ Defined in `src/lib/types.ts` and validated in `src/lib/records.ts`.
 | `receiptFingerprint` | SHA-256 derived from the receipt image hash. Unique when present. The image itself is not stored. |
 | `receiptTrackingFingerprint`, `receiptAccountSuffix` | Optional receipt duplicate hints. OCR text is not stored. |
 | `createdAt`, `updatedAt` | Record timestamps. `updatedAt` is the optimistic concurrency token. |
+
+Confirmed voice expenses have `source: "voice"` and `balance: null`. Inventory subtracts their exact minor units from the latest earlier report for the matching bank and currency, or account when no bank is set. Only expenses after that report count. Editing or deleting a voice expense recalculates the estimate. The original report remains available for editing.
 
 Balance-only SMS records use `kind: "transfer"`, `amount: 0`, and `smsBalanceOnly: true`. They update reported inventory and do not count as income or expense.
 

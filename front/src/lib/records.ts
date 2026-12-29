@@ -63,7 +63,7 @@ export function validateTransaction(input: unknown, fallbackCurrency?: Currency)
   const kind = raw.kind;
   if (kind !== "income" && kind !== "expense" && kind !== "transfer") throw new RecordError("invalid");
   const source = raw.source ?? (fallbackCurrency ? "legacy" : undefined);
-  if (source !== "manual" && source !== "sms" && source !== "receipt" && source !== "legacy") throw new RecordError("invalid");
+  if (source !== "manual" && source !== "sms" && source !== "receipt" && source !== "voice" && source !== "legacy") throw new RecordError("invalid");
   if (raw.unnecessary !== undefined && typeof raw.unnecessary !== "boolean") throw new RecordError("invalid");
   if (raw.smsBalanceOnly !== undefined && typeof raw.smsBalanceOnly !== "boolean") throw new RecordError("invalid");
   const [amount, amountMinor] = money(raw.amount, originalCurrency, raw.amountMinor);
