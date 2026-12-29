@@ -43,6 +43,8 @@ Defined in `src/lib/types.ts` and validated in `src/lib/records.ts`.
 
 Confirmed voice expenses have `source: "voice"` and `balance: null`. Inventory subtracts their exact minor units from the latest earlier report for the matching bank and currency, or account when no bank is set. Only expenses after that report count. Editing or deleting a voice expense recalculates the estimate. The original report remains available for editing.
 
+The hosted voice engine in `voice-engine/` runs whisper.cpp with the Persian fine-tuned `base-persian-q8_0` model. Set `VOICE_ENGINE_URL=https://dakhl-voice-engine.vercel.app` and a shared `VOICE_ENGINE_TOKEN` on the frontend deployment, and set the same token on the engine deployment. Local development keeps using the larger model in `.voice/`.
+
 Balance-only SMS records use `kind: "transfer"`, `amount: 0`, and `smsBalanceOnly: true`. They update reported inventory and do not count as income or expense.
 
 ## Account

@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     const result = await fetch(new URL("/inference", engine), {
       method: "POST", body, cache: "no-store",
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(240_000)]),
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(50_000)]),
     });
     if (!result.ok) throw new Error();
     const data = await result.json();

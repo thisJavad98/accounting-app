@@ -1,4 +1,5 @@
-export const VOICE_SECONDS = 60;
+// Keep recordings short enough that transcription finishes inside Vercel Hobby's 60s function limit.
+export const VOICE_SECONDS = 30;
 const rate = 16000;
 const headerLength = 44;
 

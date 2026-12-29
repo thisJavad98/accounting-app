@@ -29,7 +29,7 @@ const units = new Map<string, Currency>([
 ]);
 
 function tokenize(text: string) {
-  return normalizeSms(text).toLowerCase()
+  const words = normalizeSms(text).toLowerCase()
     .replace(/[\u064b-\u065fـ]/g, "")
     .replace(/(?<=\d)[,٬](?=\d{3}(?!\d))/g, "")
     .replace(/٫/g, ".")
@@ -42,6 +42,9 @@ function tokenize(text: string) {
     .replace(/دو صد/g, "دویست")
     .replace(/(صد|بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود|هزار|میلیون)و(?=\s)/g, "$1 و")
     .match(/\d+(?:\.\d+)?|\p{L}+|[،.,؛!?؟\n]/gu) ?? [];
+  // Whisper sometimes joins صد to the preceding word (ناهارصد).
+  return words.flatMap((word) =>
+    word.length > 4 && word.endsWith("صد") ? [word.slice(0, -2), "صد"] : [word]);
 }
 
 function numeric(word: string) {

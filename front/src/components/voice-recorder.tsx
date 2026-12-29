@@ -30,7 +30,7 @@ export function VoiceRecorder({ onText }: { onText: (text: string, uncertain: bo
         return;
       }
       const result = await fetch("/api/voice/transcribe", {
-        method: "POST", body: wav, signal: AbortSignal.any([signal, AbortSignal.timeout(250_000)]),
+        method: "POST", body: wav, signal: AbortSignal.any([signal, AbortSignal.timeout(55_000)]),
       });
       if (!result.ok) throw new Error();
       const { text, uncertain } = await result.json();
@@ -100,8 +100,8 @@ export function VoiceRecorder({ onText }: { onText: (text: string, uncertain: bo
         «ناهار صد و پنجاه هزار تومن از بانک ملت، تاکسی هشتاد هزار تومن از بانک ملی.»
       </p>
       <p className="text-sm leading-relaxed text-muted">
-        {fa ? "تا یک دقیقه صحبت کنید. صدا برای تبدیل به متن به سرویس دخل فرستاده می‌شود و در دفتر ذخیره نمی‌شود." :
-          "Speak in Persian for up to a minute. Dakhl sends audio to its transcription service and keeps it out of your ledger."}
+        {fa ? "تا نیم دقیقه صحبت کنید. صدا برای تبدیل به متن به سرویس دخل فرستاده می‌شود و در دفتر ذخیره نمی‌شود." :
+          "Speak in Persian for up to half a minute. Dakhl sends audio to its transcription service and keeps it out of your ledger."}
       </p>
       <button type="button" className={primaryButton} disabled={phase === "permission" || phase === "processing"}
         onClick={() => {

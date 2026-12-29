@@ -38,6 +38,7 @@ describe("Persian voice expense review", () => {
     assert.equal(parse("شیر پنجا هزار تومن")[0].amount, 50000);
     assert.equal(parse("بنزین 200 هز\nار تومان")[0].amount, 200000);
     assert.equal(parse("ناهار سد و پنجاه هزار تومان")[0].amount, 150000);
+    assert.deepEqual(parse("ناهارصد و پنجاه هزار تومان از بانک ملت").map((r) => [r.title, r.amount, r.bank]), [["ناهار", 150000, "بانک ملت"]]);
     assert.deepEqual(parse("چای سی هزار و دو تا نان بیست هزار تومن").map((r) => r.amount), [30000, 20000]);
     assert.equal(parse("کرایه پنجاه تومن")[0].checkAmount, true);
     assert.equal(parse("ناهار یک میلیون و دویست تومن")[0].checkAmount, true);
