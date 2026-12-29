@@ -444,17 +444,17 @@ function AdminInner() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-bg">
+    <div className="min-h-[100dvh] overflow-x-clip bg-bg">
       <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <LogoWordmark height={28} alt={t.appName} tone="orange" />
+            <span className="shrink-0"><LogoWordmark height={28} alt={t.appName} tone="orange" /></span>
             <div className="min-w-0">
               <h1 className="truncate text-base font-black tracking-tight sm:text-lg">{copy.title}</h1>
               <p className="hidden text-xs font-medium text-muted sm:block">{copy.brand}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {pendingCount > 0 && (
               <button
                 type="button"
@@ -691,7 +691,7 @@ function AdminInner() {
       )}
 
       {preview && (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-ink/70 p-5" onClick={() => setPreview(null)}>
+        <div className="fixed inset-0 z-40 grid place-items-center bg-ink/70 p-3 sm:p-5" onClick={() => setPreview(null)}>
           <div className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-[24px] bg-surface" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
               <p className="truncate text-sm font-bold text-ink">{preview.room}</p>
@@ -783,15 +783,15 @@ function OverviewView({
                   ? "bg-success/15 text-success"
                   : "bg-sunken text-ink";
           return (
-            <article key={card.label} className="flex flex-col gap-3 rounded-[24px] border border-line bg-surface p-4 sm:p-5">
-              <span className={`inline-flex size-10 items-center justify-center rounded-2xl ${toneClass}`}>
+            <article key={card.label} className="flex min-w-0 flex-col gap-3 rounded-[24px] border border-line bg-surface p-4 sm:p-5">
+              <span className={`inline-flex size-10 shrink-0 items-center justify-center rounded-2xl ${toneClass}`}>
                 <Icon size={21} weight="duotone" aria-hidden />
               </span>
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs font-semibold text-muted">{card.label}</p>
-                <p className="mt-1 text-2xl font-black tabular-nums tracking-tight">
-                  {card.value}
-                  {card.suffix && <span className="ms-1 text-xs font-semibold text-muted">{card.suffix}</span>}
+                <p className="mt-1 flex flex-wrap items-baseline gap-x-1 text-xl font-black tabular-nums tracking-tight sm:text-2xl">
+                  <span className="whitespace-nowrap">{card.value}</span>
+                  {card.suffix && <span className="text-xs font-semibold text-muted">{card.suffix}</span>}
                 </p>
               </div>
             </article>
@@ -799,8 +799,8 @@ function OverviewView({
         })}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
-        <section className="flex flex-col gap-4 rounded-[24px] border border-line bg-surface p-5">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+        <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-black tracking-tight">{oc.pendingTitle}</h2>
             {pending.length > 0 && (
@@ -818,7 +818,7 @@ function OverviewView({
           ) : (
             <ul className="flex flex-col gap-2">
               {pending.slice(0, 4).map((request) => (
-                <li key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-bg p-3.5">
+                <li key={request.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl bg-bg p-3.5">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-bold">{request.cafeName}</p>
                     <p className="text-xs text-muted">
@@ -834,7 +834,7 @@ function OverviewView({
           )}
         </section>
 
-        <section className="flex flex-col gap-4 rounded-[24px] border border-line bg-surface p-5">
+        <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-black tracking-tight">{oc.planDistribution}</h2>
             <button type="button" onClick={onGoToAccounts} className="inline-flex h-9 items-center rounded-full bg-sunken px-3.5 text-xs font-bold text-ink">
@@ -862,14 +862,14 @@ function OverviewView({
         </section>
       </div>
 
-      <section className="flex flex-col gap-4 rounded-[24px] border border-line bg-surface p-5">
+      <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5">
         <h2 className="text-lg font-black tracking-tight">{oc.groups}</h2>
         {orgData.groups.length === 0 ? (
           <EmptyState text={copy.empty} />
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
             {orgData.groups.slice(0, 6).map((group) => (
-              <div key={group.id} className="flex items-center justify-between gap-3 rounded-2xl bg-bg p-3.5">
+              <div key={group.id} className="flex min-w-0 items-center justify-between gap-3 rounded-2xl bg-bg p-3.5">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-ink">
                     <QrCode size={19} weight="duotone" aria-hidden />
@@ -879,7 +879,7 @@ function OverviewView({
                     <p className="truncate text-xs text-muted">{group.cafeName}{group.deletedAt ? ` · ${oc.deletedGroup}` : ""}</p>
                   </div>
                 </div>
-                <span className="shrink-0 text-sm font-black tabular-nums">{formatToman(group.totalRial, locale)}</span>
+                <span className="shrink-0 whitespace-nowrap text-sm font-black tabular-nums">{formatToman(group.totalRial, locale)}</span>
               </div>
             ))}
           </div>
@@ -1142,9 +1142,9 @@ function ManageAccountModal({
   }
 
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-ink/70 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-40 grid place-items-center bg-ink/70 p-3 sm:p-4" onClick={onClose}>
       <form
-        className="flex max-h-[92dvh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-[24px] bg-surface p-5 sm:p-6"
+        className="flex max-h-[92dvh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-[24px] bg-surface p-4 sm:p-6"
         onClick={(event) => event.stopPropagation()}
         onSubmit={(event) => void apply(event)}
       >
@@ -1285,8 +1285,8 @@ function OrgGroupsSection({
                   <QrCode size={22} weight="duotone" aria-hidden />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="flex flex-wrap items-center gap-2 text-base font-black tracking-tight">
-                    <span className="truncate">{group.name}</span>
+                  <h3 className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-base font-black tracking-tight">
+                    <span className="min-w-0 max-w-full truncate">{group.name}</span>
                     {group.deletedAt && <span className="rounded-full bg-sunken px-2 py-0.5 text-[11px] font-bold text-muted">{oc.deletedGroup}</span>}
                   </h3>
                   <p className="mt-0.5 text-xs text-muted">
@@ -1298,9 +1298,9 @@ function OrgGroupsSection({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-sunken px-3 py-1 text-xs font-semibold text-muted">{oc.receipts}: <span className="font-bold text-ink tabular-nums">{formatNumber(group.receiptCount, locale, 0)}</span></span>
-              <span className="rounded-full bg-sunken px-3 py-1 text-xs font-semibold text-muted">{oc.members}: <span className="font-bold text-ink tabular-nums">{formatNumber(group.memberCount, locale, 0)}</span></span>
-              <span className="rounded-full bg-sunken px-3 py-1 text-xs font-semibold text-muted">{oc.splits}: <span className="font-bold text-ink tabular-nums">{formatNumber(group.splitCount, locale, 0)}</span></span>
+              <span className="whitespace-nowrap rounded-full bg-sunken px-3 py-1 text-xs font-semibold text-muted">{oc.receipts}: <span className="font-bold text-ink tabular-nums">{formatNumber(group.receiptCount, locale, 0)}</span></span>
+              <span className="whitespace-nowrap rounded-full bg-sunken px-3 py-1 text-xs font-semibold text-muted">{oc.members}: <span className="font-bold text-ink tabular-nums">{formatNumber(group.memberCount, locale, 0)}</span></span>
+              <span className="whitespace-nowrap rounded-full bg-sunken px-3 py-1 text-xs font-semibold text-muted">{oc.splits}: <span className="font-bold text-ink tabular-nums">{formatNumber(group.splitCount, locale, 0)}</span></span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -1370,12 +1370,12 @@ function GroupDetailModal({
 }) {
   const oc = copy.org;
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-ink/70 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-40 grid place-items-center bg-ink/70 p-3 sm:p-4" onClick={onClose}>
       <div
         className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[24px] bg-surface"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-line p-5">
+        <div className="flex items-start justify-between gap-3 border-b border-line p-4 sm:p-5">
           <div className="min-w-0">
             <p className="text-xs font-bold text-brand-ink">{oc.detailTitle}</p>
             <h2 className="mt-0.5 truncate text-xl font-black tracking-tight">{group.group.name}</h2>
@@ -1387,7 +1387,7 @@ function GroupDetailModal({
             <X size={18} aria-hidden />
           </button>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5">
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-sunken p-4">
             <span className="text-sm font-semibold text-muted">{oc.total}</span>
             <span className="text-xl font-black tabular-nums">{formatToman(group.group.totalRial, locale)} {locale === "fa" ? "تومان" : "toman"}</span>
@@ -1643,7 +1643,7 @@ function AdminRecords({ headers, rows, empty, wrap, rowHrefs, onOpen }: { header
                 {row.slice(1).map((cell, cellIndex) => (
                   <div key={cellIndex} className="flex items-start justify-between gap-3 text-sm">
                     <dt className="shrink-0 text-muted">{headers[cellIndex + 1]}</dt>
-                    <dd className="min-w-0 text-end font-medium">{cell}</dd>
+                    <dd className="min-w-0 break-words text-end font-medium">{cell}</dd>
                   </div>
                 ))}
               </dl>

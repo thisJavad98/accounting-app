@@ -358,8 +358,8 @@ export function OrgGroupView() {
           </p>
         )}
 
-        <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
-          <section className="flex h-fit flex-col gap-5 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <section className="flex h-fit min-w-0 flex-col gap-5 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
             <div className="flex flex-col gap-1.5">
               <h1 className="text-xl font-black tracking-tight">{g.qrTitle}</h1>
               <p className="text-sm leading-relaxed text-muted">{g.qrHint}</p>
@@ -378,38 +378,38 @@ export function OrgGroupView() {
                 <p className="mt-0.5 text-xs text-muted">{account.cafeName}</p>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 gap-2.5 min-[480px]:grid-cols-2">
               <button
                 type="button"
                 onClick={() => void copyLink()}
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-button-primary px-4 text-sm font-bold text-button-primary-text transition-transform active:scale-[0.98]"
+                className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-button-primary px-4 text-sm font-bold text-button-primary-text transition-transform active:scale-[0.98]"
               >
-                <Copy size={17} aria-hidden />
+                <Copy size={17} className="shrink-0" aria-hidden />
                 {g.copyLink}
               </button>
               <a
                 href={qr.dataUrl || undefined}
                 download={`${group.name}-qr.png`}
                 aria-disabled={!qr.dataUrl}
-                className={`inline-flex h-12 items-center justify-center gap-2 rounded-full bg-button-secondary px-4 text-sm font-semibold text-button-secondary-text transition-transform active:scale-[0.98] ${qr.dataUrl ? "" : "pointer-events-none opacity-50"}`}
+                className={`inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-button-secondary px-4 text-sm font-semibold text-button-secondary-text transition-transform active:scale-[0.98] ${qr.dataUrl ? "" : "pointer-events-none opacity-50"}`}
               >
-                <Download size={17} aria-hidden />
+                <Download size={17} className="shrink-0" aria-hidden />
                 {g.downloadQr}
               </a>
               <button
                 type="button"
                 onClick={printQr}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-sunken px-4 text-sm font-semibold text-ink"
+                className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-sunken px-4 text-sm font-semibold text-ink"
               >
-                <Printer size={17} aria-hidden />
+                <Printer size={17} className="shrink-0" aria-hidden />
                 {g.printQr}
               </button>
               <Link
                 href={group.invitePath}
                 target="_blank"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-sunken px-4 text-sm font-semibold text-ink"
+                className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-sunken px-4 text-sm font-semibold text-ink"
               >
-                <QrCode size={17} aria-hidden />
+                <QrCode size={17} className="shrink-0" aria-hidden />
                 {g.openCustomer}
               </Link>
             </div>
@@ -420,7 +420,7 @@ export function OrgGroupView() {
             )}
           </section>
 
-          <form onSubmit={(event) => void saveGroup(event)} className="flex h-fit flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+          <form onSubmit={(event) => void saveGroup(event)} className="flex h-fit min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
             <h2 className="text-lg font-black tracking-tight">{g.editTitle}</h2>
             <label className="flex flex-col gap-2 text-sm font-semibold">
               {g.name}
@@ -453,7 +453,7 @@ export function OrgGroupView() {
         </div>
 
         <div className="grid gap-5 lg:grid-cols-2">
-          <section className="flex flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+          <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex flex-col gap-1">
                 <h2 className="text-lg font-black tracking-tight">{g.receiptsTitle}</h2>
@@ -495,7 +495,7 @@ export function OrgGroupView() {
                         <button
                           type="button"
                           onClick={() => void deleteReceipt(receipt.id)}
-                          className="inline-flex h-9 flex-1 items-center justify-center rounded-full bg-danger/10 text-xs font-bold text-danger"
+                          className="inline-flex h-10 flex-1 items-center justify-center rounded-full bg-danger/10 text-xs font-bold text-danger"
                         >
                           {g.deleteReceiptConfirm}
                         </button>
@@ -503,7 +503,7 @@ export function OrgGroupView() {
                           type="button"
                           aria-label={copy.common.cancel}
                           onClick={() => setConfirmReceipt(null)}
-                          className="grid size-9 place-items-center rounded-full bg-sunken text-muted"
+                          className="grid size-10 shrink-0 place-items-center rounded-full bg-sunken text-muted"
                         >
                           <X size={14} aria-hidden />
                         </button>
@@ -524,7 +524,7 @@ export function OrgGroupView() {
             )}
           </section>
 
-          <section className="flex flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+          <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-lg font-black tracking-tight">{g.membersTitle}</h2>
               <span className="rounded-full bg-sunken px-3 py-1 text-xs font-semibold tabular-nums text-muted">
@@ -561,7 +561,7 @@ export function OrgGroupView() {
                         <button
                           type="button"
                           onClick={() => void removeMember(member.id)}
-                          className="inline-flex h-8 items-center rounded-full bg-danger/10 px-3 text-xs font-bold text-danger"
+                          className="inline-flex h-9 items-center rounded-full bg-danger/10 px-3 text-xs font-bold text-danger"
                         >
                           {g.removeMemberConfirm}
                         </button>
@@ -569,7 +569,7 @@ export function OrgGroupView() {
                           type="button"
                           aria-label={copy.common.cancel}
                           onClick={() => setConfirmMember(null)}
-                          className="grid size-8 place-items-center rounded-full bg-surface text-muted"
+                          className="grid size-9 shrink-0 place-items-center rounded-full bg-surface text-muted"
                         >
                           <X size={13} aria-hidden />
                         </button>
@@ -578,7 +578,7 @@ export function OrgGroupView() {
                       <button
                         type="button"
                         onClick={() => setConfirmMember(member.id)}
-                        className="grid size-9 shrink-0 place-items-center rounded-full text-muted hover:bg-surface hover:text-danger"
+                        className="grid size-10 shrink-0 place-items-center rounded-full text-muted hover:bg-surface hover:text-danger"
                         aria-label={g.removeMember}
                       >
                         <Trash size={16} aria-hidden />
@@ -589,7 +589,7 @@ export function OrgGroupView() {
               </ul>
             )}
             <div className="mt-auto flex flex-col gap-2 rounded-2xl bg-bg p-4">
-              <div className="flex items-center justify-between gap-3 text-sm font-bold">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm font-bold">
                 <span>{g.splitSummary}</span>
                 <span className="tabular-nums">{shareSumLabel}</span>
               </div>
@@ -600,13 +600,13 @@ export function OrgGroupView() {
           </section>
         </div>
 
-        <section className="flex flex-col gap-3 rounded-[24px] border border-danger/30 bg-surface p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="flex flex-col gap-1">
+        <section className="flex min-w-0 flex-col gap-3 rounded-[24px] border border-danger/30 bg-surface p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="flex min-w-0 flex-col gap-1">
             <h2 className="text-base font-black text-danger">{g.dangerTitle}</h2>
             <p className="max-w-xl text-sm leading-relaxed text-muted">{g.dangerBody}</p>
           </div>
           {confirmDelete ? (
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={deleting}

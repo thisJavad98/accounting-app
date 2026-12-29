@@ -31,7 +31,7 @@ export function SazmaniLanding() {
   const featureIcons = [QrCode, Receipt, Divide, UsersThree];
 
   return (
-    <div className="min-h-[100dvh] bg-bg text-ink">
+    <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
       <OrgPublicHeader locale={locale} copy={copy} />
 
       <main>
@@ -71,18 +71,18 @@ export function SazmaniLanding() {
                 initial={reduce ? false : { opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.7, delay: 0.22, ease: EASE }}
-                className="flex flex-wrap items-center gap-3"
+                className="flex w-full flex-wrap items-center gap-3 min-[420px]:w-auto"
               >
                 <Link
                   href="/org/signup"
-                  className="inline-flex h-14 items-center gap-2 rounded-full bg-button-primary px-7 text-base font-bold text-button-primary-text shadow-[0_18px_40px_-18px_rgb(230_83_30/0.55)] transition-transform active:scale-[0.98]"
+                  className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-button-primary px-7 text-base font-bold text-button-primary-text shadow-[0_18px_40px_-18px_rgb(230_83_30/0.55)] transition-transform active:scale-[0.98] min-[420px]:w-auto"
                 >
                   {c.hero.primary}
                   <ArrowLeft size={19} weight="bold" className="ltr:-scale-x-100" aria-hidden />
                 </Link>
                 <a
                   href="#pricing"
-                  className="inline-flex h-14 items-center rounded-full bg-button-secondary px-6 text-base font-semibold text-button-secondary-text transition-transform active:scale-[0.98]"
+                  className="inline-flex h-14 w-full items-center justify-center rounded-full bg-button-secondary px-6 text-base font-semibold text-button-secondary-text transition-transform active:scale-[0.98] min-[420px]:w-auto"
                 >
                   {c.hero.secondary}
                 </a>
@@ -211,8 +211,8 @@ export function SazmaniLanding() {
                       <h3 className="text-lg font-black tracking-tight">{plan.name}</h3>
                       <p className="text-sm font-medium text-muted">{plan.limit}</p>
                     </div>
-                    <div className="flex items-end gap-2">
-                      <span className="text-4xl font-black tabular-nums tracking-tight">{plan.price}</span>
+                    <div className="flex flex-wrap items-end gap-x-2 gap-y-1">
+                      <span className="text-3xl font-black tabular-nums tracking-tight min-[380px]:text-4xl">{plan.price}</span>
                       <span className="pb-1 text-sm font-semibold text-muted">{c.pricing.unit} · {plan.period}</span>
                     </div>
                     <ul className="flex flex-1 flex-col gap-2.5">
@@ -240,15 +240,15 @@ export function SazmaniLanding() {
         </section>
 
         <section id="payment" className="py-16 sm:py-20">
-          <div className="mx-auto grid max-w-6xl gap-6 px-4 sm:px-6 lg:grid-cols-[1fr_1fr]">
-            <div className="flex flex-col gap-5 rounded-[28px] border border-line bg-surface p-6 sm:p-8">
+          <div className="mx-auto grid max-w-6xl gap-6 px-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="flex min-w-0 flex-col gap-5 rounded-[28px] border border-line bg-surface p-6 sm:p-8">
               <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand-ink">
                 <CreditCard size={24} weight="duotone" aria-hidden />
               </span>
               <SectionTitle title={c.payment.title} body={c.payment.body} />
               <div className="rounded-2xl bg-sunken p-4">
                 <p className="text-xs font-semibold text-muted">{c.payment.cardLabel}</p>
-                <p dir="ltr" className="mt-1.5 text-center text-2xl font-black tabular-nums tracking-[0.08em] sm:text-[1.75rem]">
+                <p dir="ltr" className="mt-1.5 whitespace-nowrap text-center text-[clamp(1.125rem,5vw,1.75rem)] font-black tabular-nums leading-tight tracking-[0.03em] sm:tracking-[0.07em]">
                   {locale === "fa" ? ORG_PAYMENT_CARD_DISPLAY.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]) : ORG_PAYMENT_CARD_DISPLAY}
                 </p>
               </div>
@@ -266,7 +266,7 @@ export function SazmaniLanding() {
               </div>
               <p className="text-sm leading-relaxed text-muted">{c.payment.telegramHelp}</p>
             </div>
-            <div className="flex flex-col gap-5 rounded-[28px] bg-ink p-6 text-bg sm:p-8">
+            <div className="flex min-w-0 flex-col gap-5 rounded-[28px] bg-ink p-6 text-bg sm:p-8">
               <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-bg/10 text-bg">
                 <TelegramLogo size={24} weight="duotone" aria-hidden />
               </span>
@@ -289,12 +289,12 @@ export function SazmaniLanding() {
         </section>
 
         <section className="border-y border-line bg-surface/60 py-16 sm:py-20">
-          <div className="mx-auto grid max-w-6xl gap-8 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr]">
+          <div className="mx-auto grid max-w-6xl gap-8 px-4 sm:px-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
             <SectionTitle title={c.faq.title} />
             <div className="flex flex-col gap-3">
               {c.faq.items.map((item) => (
                 <details key={item.q} className="group rounded-2xl border border-line bg-surface px-5 py-4 open:bg-surface">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-bold sm:text-base">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 text-sm font-bold sm:text-base">
                     {item.q}
                     <Plus size={18} className="shrink-0 text-muted transition-transform group-open:rotate-45" aria-hidden />
                   </summary>
@@ -338,11 +338,11 @@ export function SazmaniLanding() {
           <div className="flex items-center gap-2">
             <span className="font-bold text-ink">{copy.brand}</span>
             <span aria-hidden>·</span>
-            <Link href="/terms" className="hover:text-ink">{c.footer.terms}</Link>
+            <Link href="/terms" className="inline-flex h-10 items-center hover:text-ink">{c.footer.terms}</Link>
           </div>
           <div className="flex items-center gap-4">
-            <Link href="/sazmani" className="font-semibold text-brand-ink hover:underline">{copy.brand}</Link>
-            <Link href="/" className="hover:text-ink">{c.footer.personalApp}</Link>
+            <Link href="/sazmani" className="inline-flex h-10 items-center font-semibold text-brand-ink hover:underline">{copy.brand}</Link>
+            <Link href="/" className="inline-flex h-10 items-center hover:text-ink">{c.footer.personalApp}</Link>
           </div>
         </div>
       </footer>

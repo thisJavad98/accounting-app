@@ -92,19 +92,19 @@ export function OrgAuthView({ mode }: { mode: "login" | "signup" }) {
   const planPrice = planKey ? `${copy.plans[planKey].price} ${copy.sazmani.pricing.unit}` : null;
 
   return (
-    <div className="min-h-[100dvh] bg-bg text-ink">
+    <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
       <OrgPublicHeader locale={locale} copy={copy} backHref="/sazmani" backLabel={c.backSazmani} />
-      <main className="mx-auto grid max-w-5xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1fr_0.9fr] md:items-start md:py-16">
-        <form onSubmit={(event) => void submit(event)} className="order-2 flex flex-col gap-5 rounded-[28px] border border-line bg-surface p-6 sm:p-8 md:order-1">
+      <main className="mx-auto grid max-w-5xl gap-6 px-4 py-8 sm:gap-8 sm:px-6 sm:py-10 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] md:items-start md:py-16">
+        <form onSubmit={(event) => void submit(event)} className="flex min-w-0 flex-col gap-5 rounded-[28px] border border-line bg-surface p-5 sm:p-8">
           <div className="flex flex-col gap-2">
             <h1 className="text-2xl font-black tracking-tight sm:text-3xl">{mode === "signup" ? c.signupTitle : c.loginTitle}</h1>
             <p className="text-sm leading-relaxed text-muted">{mode === "signup" ? c.signupBody : c.loginBody}</p>
           </div>
 
           {mode === "signup" && planName && planPrice && (
-            <p className="inline-flex items-center gap-2 self-start rounded-full bg-brand-soft px-3.5 py-1.5 text-xs font-bold text-brand-ink">
-              <Check size={15} weight="bold" aria-hidden />
-              {planName} · {planPrice}
+            <p className="inline-flex max-w-full items-center gap-2 self-start rounded-full bg-brand-soft px-3.5 py-1.5 text-xs font-bold text-brand-ink">
+              <Check size={15} weight="bold" className="shrink-0" aria-hidden />
+              <span className="min-w-0 break-words">{planName} · {planPrice}</span>
             </p>
           )}
 
@@ -200,7 +200,7 @@ export function OrgAuthView({ mode }: { mode: "login" | "signup" }) {
           </div>
         </form>
 
-        <aside className="order-1 flex flex-col gap-5 rounded-[28px] bg-brand-soft p-6 sm:p-8 md:order-2">
+        <aside className="flex min-w-0 flex-col gap-5 rounded-[28px] bg-brand-soft p-5 sm:p-8">
           <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-surface text-brand-ink">
             <ShieldCheck size={26} weight="duotone" aria-hidden />
           </span>

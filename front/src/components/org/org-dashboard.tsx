@@ -201,10 +201,10 @@ export function OrgDashboard() {
           <p className="max-w-2xl text-sm leading-relaxed text-muted">{c.dashboard.subtitle}</p>
         </div>
 
-        <section className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
-          <div className="flex flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+        <section className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+          <div className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex flex-col gap-1">
+              <div className="flex min-w-0 flex-col gap-1">
                 <p className="text-xs font-bold text-muted">{c.dashboard.planLabel}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xl font-black tracking-tight">{plan.name}</span>
@@ -214,13 +214,13 @@ export function OrgDashboard() {
                   </span>
                 </div>
               </div>
-              <Link href="/org/plan" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-button-secondary px-4 text-sm font-semibold text-button-secondary-text">
+              <Link href="/org/plan" className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-button-secondary px-4 text-sm font-semibold text-button-secondary-text">
                 {c.dashboard.managePlan}
                 <ArrowLeft size={16} className="ltr:-scale-x-100" aria-hidden />
               </Link>
             </div>
             <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-3 text-sm font-semibold">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm font-semibold">
                 <span>{plan.limit}</span>
                 <span className="tabular-nums text-muted">
                   {c.dashboard.usage(formatNumber(used, locale, 0), limit === null ? null : formatNumber(limit, locale, 0))}
@@ -235,7 +235,7 @@ export function OrgDashboard() {
             </div>
           </div>
 
-          <form onSubmit={(event) => void saveCafeName(event)} className="flex flex-col gap-3 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+          <form onSubmit={(event) => void saveCafeName(event)} className="flex min-w-0 flex-col gap-3 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
             <label className="flex flex-col gap-2 text-sm font-semibold">
               {c.dashboard.editCafe}
               <input
@@ -264,8 +264,8 @@ export function OrgDashboard() {
           </p>
         )}
 
-        <section className="grid gap-4 lg:grid-cols-[0.85fr_1.15fr]">
-          <form onSubmit={(event) => void createGroup(event)} className="flex h-fit flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+        <section className="grid gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+          <form onSubmit={(event) => void createGroup(event)} className="flex h-fit min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
             <div className="flex items-center gap-2.5">
               <span className="inline-flex size-10 items-center justify-center rounded-2xl bg-brand-soft text-brand-ink">
                 <Plus size={20} weight="bold" aria-hidden />
@@ -314,7 +314,7 @@ export function OrgDashboard() {
             )}
           </form>
 
-          <div className="flex flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-3">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-lg font-black tracking-tight">{c.dashboard.listTitle}</h2>
               <span className="rounded-full bg-sunken px-3 py-1 text-xs font-semibold tabular-nums text-muted">
@@ -331,7 +331,7 @@ export function OrgDashboard() {
               </div>
             ) : (
               groups.map((group) => (
-                <article key={group.id} className="flex flex-col gap-4 rounded-[24px] border border-line bg-surface p-4 sm:p-5">
+                <article key={group.id} className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand-ink">
@@ -365,7 +365,7 @@ export function OrgDashboard() {
                     <button
                       type="button"
                       onClick={() => void copyLink(group)}
-                      className="ms-auto inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-brand-ink transition-colors hover:bg-brand-soft"
+                      className="ms-auto inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-brand-ink transition-colors hover:bg-brand-soft"
                     >
                       <Copy size={15} aria-hidden />
                       {c.dashboard.copyLink}

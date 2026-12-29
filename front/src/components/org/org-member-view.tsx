@@ -232,7 +232,7 @@ export function OrgMemberView() {
 
   if (noAccess) {
     return (
-      <div className="min-h-[100dvh] bg-bg text-ink">
+      <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
         {topBar}
         <main className="mx-auto max-w-2xl px-4 py-10">
           <OrgErrorCard message={m.noTokenBody}>
@@ -248,7 +248,7 @@ export function OrgMemberView() {
 
   if (notFound) {
     return (
-      <div className="min-h-[100dvh] bg-bg text-ink">
+      <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
         {topBar}
         <main className="mx-auto max-w-2xl px-4 py-10">
           <OrgErrorCard message={m.notFound}>
@@ -263,7 +263,7 @@ export function OrgMemberView() {
 
   if ((loading && !detail) || token === undefined) {
     return (
-      <div className="min-h-[100dvh] bg-bg text-ink">
+      <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
         {topBar}
         <main className="mx-auto max-w-2xl px-4 py-10">
           <OrgLoading label={copy.common.loading} />
@@ -274,7 +274,7 @@ export function OrgMemberView() {
 
   if (error && !detail) {
     return (
-      <div className="min-h-[100dvh] bg-bg text-ink">
+      <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
         {topBar}
         <main className="mx-auto max-w-2xl px-4 py-10">
           <OrgErrorCard message={error} retryLabel={copy.common.retry} onRetry={() => token && void load(token)} />
@@ -295,7 +295,7 @@ export function OrgMemberView() {
       : m.remaining(formatNumber(computed.remainingToman, locale, 0));
 
   return (
-    <div className="min-h-[100dvh] bg-bg text-ink">
+    <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
       {topBar}
       <main className="mx-auto flex max-w-2xl flex-col gap-5 px-4 pb-20 pt-6">
         {notice && (
@@ -305,14 +305,14 @@ export function OrgMemberView() {
           </p>
         )}
 
-        <section className="flex flex-col gap-4 rounded-[28px] border border-line bg-surface p-5 sm:p-6">
+        <section className="flex min-w-0 flex-col gap-4 rounded-[28px] border border-line bg-surface p-5 sm:p-6">
           <div className="flex flex-col gap-1">
-            <p className="text-sm font-bold text-brand-ink">{detail.group.cafeName}</p>
-            <h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">{detail.group.name}</h1>
+            <p className="break-words text-sm font-bold text-brand-ink">{detail.group.cafeName}</p>
+            <h1 className="break-words text-2xl font-black leading-tight tracking-tight sm:text-3xl">{detail.group.name}</h1>
           </div>
           <div className="rounded-2xl bg-sunken p-4">
             <p className="text-xs font-semibold text-muted">{m.totalLabel}</p>
-            <p className="mt-1 text-3xl font-black tabular-nums tracking-tight">
+            <p className="mt-1 break-words text-2xl font-black tabular-nums tracking-tight sm:text-3xl">
               {totalSet ? `${formatToman(detail.group.totalRial, locale)} ${copy.common.toman}` : m.totalUnset}
             </p>
           </div>
@@ -406,7 +406,7 @@ export function OrgMemberView() {
                       </p>
                     </div>
                     {detail.split && member.amountRial !== null && (
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="ms-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
                         <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${member.paid ? "bg-success/15 text-success" : "bg-warning/15 text-warning"}`}>
                           {member.paid ? m.paid : m.unpaid}
                         </span>
@@ -414,7 +414,7 @@ export function OrgMemberView() {
                           type="button"
                           disabled={paidBusy === member.id}
                           onClick={() => void togglePaid(member.id, !member.paid)}
-                          className={`inline-flex h-9 items-center rounded-full px-3 text-xs font-bold disabled:opacity-50 ${
+                          className={`inline-flex h-10 items-center whitespace-nowrap rounded-full px-3 text-xs font-bold disabled:opacity-50 ${
                             member.paid ? "bg-surface text-muted" : "bg-brand text-on-brand"
                           }`}
                         >
@@ -429,7 +429,7 @@ export function OrgMemberView() {
           )}
         </section>
 
-        <section className="flex flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+        <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
           <div className="flex flex-col gap-1.5">
             <h2 className="text-lg font-black tracking-tight">{m.splitTitle}</h2>
             <p className="text-sm leading-relaxed text-muted">{m.splitBody}</p>

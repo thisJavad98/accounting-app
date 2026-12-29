@@ -78,7 +78,7 @@ export function OrgJoinView() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-bg text-ink">
+    <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
       <OrgPublicHeader locale={locale} copy={copy} backHref="/sazmani" backLabel={c.backHome} />
       <main className="mx-auto flex max-w-lg flex-col gap-5 px-4 py-8 sm:px-6 sm:py-12">
         {loading ? (
@@ -94,14 +94,14 @@ export function OrgJoinView() {
           </OrgErrorCard>
         ) : (
           <>
-            <section className="flex flex-col gap-4 rounded-[28px] border border-line bg-surface p-6">
+            <section className="flex min-w-0 flex-col gap-4 rounded-[28px] border border-line bg-surface p-5 sm:p-6">
               <div className="flex flex-col gap-1">
-                <p className="text-sm font-bold text-brand-ink">{c.from(invite.cafeName)}</p>
-                <h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">{invite.groupName}</h1>
+                <p className="break-words text-sm font-bold text-brand-ink">{c.from(invite.cafeName)}</p>
+                <h1 className="break-words text-2xl font-black leading-tight tracking-tight sm:text-3xl">{invite.groupName}</h1>
               </div>
               <div className="rounded-2xl bg-sunken p-4">
                 <p className="text-xs font-semibold text-muted">{c.totalLabel}</p>
-                <p className="mt-1 text-3xl font-black tabular-nums tracking-tight">
+                <p className="mt-1 break-words text-2xl font-black tabular-nums tracking-tight sm:text-3xl">
                   {invite.totalRial > 0 ? `${formatToman(invite.totalRial, locale)} ${copy.common.toman}` : copy.panel.member.totalUnset}
                 </p>
               </div>
@@ -132,7 +132,7 @@ export function OrgJoinView() {
               </Link>
             )}
 
-            <form onSubmit={(event) => void join(event)} className="flex flex-col gap-4 rounded-[28px] border border-line bg-surface p-6">
+            <form onSubmit={(event) => void join(event)} className="flex min-w-0 flex-col gap-4 rounded-[28px] border border-line bg-surface p-5 sm:p-6">
               <div className="flex flex-col gap-1.5">
                 <h2 className="text-lg font-black tracking-tight">{c.joinTitle}</h2>
                 <p className="text-sm leading-relaxed text-muted">{c.joinBody}</p>

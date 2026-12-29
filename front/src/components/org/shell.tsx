@@ -42,14 +42,14 @@ export function OrgPublicHeader({ locale, copy, backHref, backLabel }: { locale:
   return (
     <header className="sticky top-0 z-30 border-b border-line/80 bg-bg/85 backdrop-blur-xl">
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
-        <Link href="/sazmani" className="inline-flex shrink-0 items-center gap-2 rounded-lg" aria-label={copy.brand}>
+        <Link href="/sazmani" className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg" aria-label={copy.brand}>
           <LogoWordmark height={28} alt="" tone="orange" />
           <span className="hidden rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-bold text-brand-ink sm:inline">{copy.brand}</span>
         </Link>
         <div className="flex min-w-0 items-center gap-1 sm:gap-2">
           {backHref && backLabel && (
-            <Link href={backHref} className="inline-flex h-10 items-center rounded-full px-3 text-sm font-semibold text-muted transition-colors hover:bg-sunken hover:text-ink">
-              {backLabel}
+            <Link href={backHref} className="inline-flex h-10 min-w-0 items-center rounded-full px-2 text-sm font-semibold text-muted transition-colors hover:bg-sunken hover:text-ink sm:px-3">
+              <span className="truncate">{backLabel}</span>
             </Link>
           )}
           <OrgLocaleToggle locale={locale} />
@@ -120,7 +120,7 @@ export function OrgPanelHeader({
 
 export function OrgPageShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
-    <div className="min-h-[100dvh] bg-bg text-ink">
+    <div className="min-h-[100dvh] overflow-x-clip bg-bg text-ink">
       <div className={`mx-auto flex w-full flex-col ${wide ? "max-w-6xl" : "max-w-5xl"} px-4 pb-20 sm:px-6`}>{children}</div>
     </div>
   );
@@ -183,7 +183,7 @@ export function CopyButton({
       onClick={() => void copy()}
       className={
         className ||
-        "inline-flex h-12 items-center justify-center gap-2 rounded-full bg-button-primary px-5 text-sm font-bold text-button-primary-text transition-transform active:scale-[0.98]"
+        "inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-button-primary px-5 text-sm font-bold text-button-primary-text transition-transform active:scale-[0.98]"
       }
     >
       {copied ? <Check size={18} weight="bold" aria-hidden /> : <Copy size={18} aria-hidden />}

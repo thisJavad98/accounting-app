@@ -221,6 +221,8 @@ Local backend default: `DATABASE_URL=postgres://127.0.0.1:5432/dakhl`, API `http
 - `front`: `npm run typecheck` passes; `npm run build` passes with Node v22 (all new routes build: `/sazmani`, `/org`, `/org/login`, `/org/signup`, `/org/plan`, `/org/groups/[groupId]`, `/org/join/[token]`, `/org/view/[groupId]`).
 - Smoke-tested org signup/login, group create/list/detail, receipt upload/delete, invite preview/join, equal/custom split, paid toggle, payment request submit, admin org overview/plan activation/request approval/group detail/delete, and file authorization via HTTP against the local backend.
 - Personal Dongi Dongi routes and tables were not modified; only `/admin` UI shell and `admin` i18n keys were expanded.
+- Mobile responsiveness verified at 320, 360, 390, 768, and 1280 px on `/sazmani`, `/org`, `/org/login`, `/org/signup`, `/org/plan`, `/org/groups/[groupId]`, `/org/join/[token]`, `/org/view/[groupId]`, `/admin` (overview + org tabs + modals) in both FA/RTL and EN/LTR: no page-level horizontal overflow (`documentElement.scrollWidth <= innerWidth`), no clipped text outside intentional truncation, and interactive rows/buttons sized for touch. `OrgPageShell` and standalone page wrappers use `overflow-x-clip` as a safety net; the real layout fixes are fluid card-number typography, `minmax(0,1fr)` grid tracks with `min-w-0` children, stacked mobile actions, and form-first ordering on mobile auth pages.
+- Next.js API proxy (`front/src/app/api/backend/[...path]/route.ts`) now forwards `x-org-member-token` so guest member pages and receipt files work through `/api/backend/*`.
 
 ---
 

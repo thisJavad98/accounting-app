@@ -10,9 +10,11 @@ async function proxy(request: Request, path: string[]) {
   const cookie = request.headers.get("cookie");
   const contentType = request.headers.get("content-type");
   const authorization = request.headers.get("authorization");
+  const memberToken = request.headers.get("x-org-member-token");
   if (cookie) headers.set("cookie", cookie);
   if (contentType) headers.set("content-type", contentType);
   if (authorization) headers.set("authorization", authorization);
+  if (memberToken) headers.set("x-org-member-token", memberToken);
 
   const init: RequestInit = {
     method: request.method,

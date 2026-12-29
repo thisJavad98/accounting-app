@@ -204,7 +204,7 @@ export function OrgPlanView() {
           </p>
         )}
 
-        <section className="flex flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+        <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex flex-col gap-1">
               <p className="text-xs font-bold text-muted">{p.currentPlan}</p>
@@ -219,7 +219,7 @@ export function OrgPlanView() {
             <span className="rounded-full bg-brand-soft px-3.5 py-1.5 text-xs font-bold text-brand-ink">{plan.limit}</span>
           </div>
           <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-3 text-sm font-semibold">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm font-semibold">
               <span>{plan.limit}</span>
               <span className="tabular-nums text-muted">
                 {c.dashboard.usage(formatNumber(used, locale, 0), limit === null ? null : formatNumber(limit, locale, 0))}
@@ -231,8 +231,8 @@ export function OrgPlanView() {
           </div>
         </section>
 
-        <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
-          <section className="flex h-fit flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <section className="flex h-fit min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
             <span className="inline-flex size-11 items-center justify-center rounded-2xl bg-brand-soft text-brand-ink">
               <CreditCard size={22} weight="duotone" aria-hidden />
             </span>
@@ -242,7 +242,7 @@ export function OrgPlanView() {
             </div>
             <div className="rounded-2xl bg-sunken p-4">
               <p className="text-xs font-semibold text-muted">{p.cardLabel}</p>
-              <p dir="ltr" className="mt-1.5 text-center text-2xl font-black tabular-nums tracking-[0.08em]">{cardDisplay}</p>
+              <p dir="ltr" className="mt-1.5 whitespace-nowrap text-center text-[clamp(1.125rem,5vw,1.75rem)] font-black tabular-nums leading-tight tracking-[0.03em] sm:tracking-[0.07em]">{cardDisplay}</p>
             </div>
             <div className="flex flex-wrap gap-2.5">
               <CopyButton value={ORG_PAYMENT_CARD_DIGITS} label={p.copyCard} copiedLabel={p.copiedCard} />
@@ -265,7 +265,7 @@ export function OrgPlanView() {
             <p className="text-xs leading-relaxed text-muted">{p.telegramHelp}</p>
           </section>
 
-          <form onSubmit={(event) => void submit(event)} className="flex h-fit flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+          <form onSubmit={(event) => void submit(event)} className="flex h-fit min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
             <div className="flex flex-col gap-1.5">
               <h2 className="text-lg font-black tracking-tight">{p.formTitle}</h2>
               <p className="text-sm leading-relaxed text-muted">{p.formBody}</p>
@@ -359,7 +359,7 @@ export function OrgPlanView() {
           </form>
         </div>
 
-        <section className="flex flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
+        <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-black tracking-tight">{p.historyTitle}</h2>
             <span className="rounded-full bg-sunken px-3 py-1 text-xs font-semibold tabular-nums text-muted">
@@ -377,7 +377,7 @@ export function OrgPlanView() {
                       <p className="text-sm font-black">{p.requestedPlan(copy.plans[request.plan].name)}</p>
                       <p className="text-xs text-muted">{formatOrgDate(request.createdAt, locale)}</p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-bold tabular-nums">
                         {formatNumber(request.amountToman, locale, 0)} {copy.common.toman}
                       </span>
@@ -415,7 +415,7 @@ export function OrgPlanView() {
                       href={orgPaymentReceiptUrl(request.id)}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex h-9 items-center gap-1.5 self-start rounded-full bg-sunken px-3 text-xs font-semibold text-ink"
+                      className="inline-flex h-10 items-center gap-1.5 self-start rounded-full bg-sunken px-3.5 text-xs font-semibold text-ink"
                     >
                       <ImageIcon size={15} aria-hidden />
                       {p.receiptLabel}
