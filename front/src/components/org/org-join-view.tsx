@@ -6,7 +6,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { OrgErrorCard, OrgLoading } from "@/components/org/shell";
 import { inputClass, primaryButton } from "@/components/ui";
-import { DongApiError } from "@/lib/dong-api";
+import { useAuth } from "@/components/auth-provider";
+import { DongApiError, dongFetch } from "@/lib/dong-api";
 import { formatNumber } from "@/lib/format";
 import { useStore } from "@/components/store";
 import { orgCopy } from "@/lib/org-copy";
@@ -18,6 +19,7 @@ export function OrgJoinView() {
   const params = useParams();
   const token = String(params.token ?? "");
   const { t, settings: { locale } } = useStore();
+  const { user, ready, refresh } = useAuth();
   const copy = orgCopy[locale];
   const c = copy.panel.join;
   const router = useRouter();
@@ -63,7 +65,8 @@ export function OrgJoinView() {
   async function join(event: React.FormEvent) {
     event.preventDefault();
     const trimmed = name.trim().replace(/\s+/g, " ");
-    if (trimmed.length < 2 || trimmed.length > 40) {
+    if (!ready || joining) return;
+    if (!user && (trimmed.length < 2 || trimmed.length > 40)) {
       setNameError(c.nameError);
       return;
     }
@@ -71,15 +74,16 @@ export function OrgJoinView() {
     setJoinError("");
     setJoining(true);
     try {
-      const data = await orgFetch(`/invites/${encodeURIComponent(token)}/join`, {
+      const data = await dongFetch(`/org/invites/${encodeURIComponent(token)}/join`, {
         method: "POST",
-        body: JSON.stringify({ name: trimmed }),
+        body: JSON.stringify(user ? {} : { name: trimmed }),
       });
       saveMemberToken(data.groupId, data.memberToken);
       router.replace(`/app/dong/plus/${data.groupId}`);
     } catch (err) {
       const code = err instanceof DongApiError ? err.code : "request_failed";
-      if (code === "group_full") setJoinError(c.groupFull);
+      if (code === "login_required") await refresh();
+      else if (code === "group_full") setJoinError(c.groupFull);
       else if (code === "invalid_input") setNameError(c.nameError);
       else if (code === "not_found") setInvalid(true);
       else if (code === "rate_limited") setJoinError(copy.auth.errors.rate_limited);
@@ -96,7 +100,7 @@ export function OrgJoinView() {
         {t.dong.title}
       </Link>
       <div className="flex flex-col gap-5 px-4 pt-3">
-        {loading ? (
+        {loading || !ready ? (
           <OrgLoading label={copy.common.loading} />
         ) : offline ? (
           <OrgErrorCard message={c.offline} retryLabel={copy.common.retry} onRetry={retry} />
@@ -140,23 +144,25 @@ export function OrgJoinView() {
             <form onSubmit={(event) => void join(event)} className="flex min-w-0 flex-col gap-4 rounded-[28px] border border-line bg-surface p-5 sm:p-6">
               <div className="flex flex-col gap-1.5">
                 <h2 className="text-lg font-black tracking-tight">{c.joinTitle}</h2>
-                <p className="text-sm leading-relaxed text-muted">{c.joinBody}</p>
+                <p className="text-sm leading-relaxed text-muted">{user ? c.joinAs(user.nickname) : c.joinBody}</p>
               </div>
-              <label className="flex flex-col gap-2 text-sm font-semibold">
-                {c.nameLabel}
-                <input
-                  className={inputClass}
-                  autoComplete="name"
-                  maxLength={40}
-                  value={name}
-                  disabled={joining}
-                  placeholder={c.namePlaceholder}
-                  aria-invalid={Boolean(nameError)}
-                  onChange={(event) => setName(event.target.value)}
-                />
-                <span className="text-xs font-normal leading-relaxed text-muted">{c.nameHelper}</span>
-                {nameError && <span className="text-sm font-medium text-danger">{nameError}</span>}
-              </label>
+              {!user && (
+                <label className="flex flex-col gap-2 text-sm font-semibold">
+                  {c.nameLabel}
+                  <input
+                    className={inputClass}
+                    autoComplete="name"
+                    maxLength={40}
+                    value={name}
+                    disabled={joining}
+                    placeholder={c.namePlaceholder}
+                    aria-invalid={Boolean(nameError)}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                  <span className="text-xs font-normal leading-relaxed text-muted">{c.nameHelper}</span>
+                  {nameError && <span className="text-sm font-medium text-danger">{nameError}</span>}
+                </label>
+              )}
               {joinError && <p className="rounded-2xl bg-danger/10 px-4 py-3 text-sm font-semibold text-danger" role="alert">{joinError}</p>}
               <button className={primaryButton} type="submit" disabled={joining}>
                 {joining ? c.joining : c.join}

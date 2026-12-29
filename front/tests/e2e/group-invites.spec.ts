@@ -164,57 +164,84 @@ test("scanning a group QR photo confirms the group and joins inside the app", as
   expect(api.joins()).toBe(1);
 });
 
-test("guests scan a Plus QR, chat and reopen the same membership in Dongi", async ({ page }) => {
-  await setup(page, false, true);
-  const memberToken = "b".repeat(48);
-  const invite = { groupId: roomId, groupName: "Table seven", cafeName: "Cafe test", totalRial: 120000,
-    receiptCount: 0, memberCount: 1, createdAt: new Date().toISOString() };
-  const group = { id: roomId, name: invite.groupName, cafeName: invite.cafeName, totalRial: invite.totalRial };
-  let joins = 0;
-  let personalRequests = 0;
-  await page.route("**/api/backend/**", (route) => {
-    const req = route.request();
-    const path = new URL(req.url()).pathname.replace("/api/backend", "");
-    if (path === "/rooms" || path.startsWith("/invites/")) personalRequests++;
-    if (path === `/org/invites/${token}`) return route.fulfill({ json: { invite } });
-    if (path === `/org/invites/${token}/join`) {
-      expect(req.postDataJSON()).toEqual({ name: "Maryam" });
-      joins++;
-      return route.fulfill({ status: 201, json: { groupId: roomId, memberToken } });
-    }
-    if (path === "/org/member/groups") {
-      expect(req.postDataJSON()).toEqual({ tokens: [memberToken] });
-      return route.fulfill({ json: { groups: [{ ...group, memberCount: 1, joinedAt: invite.createdAt }] } });
-    }
-    if (path.startsWith("/org/member/groups/")) {
-      expect(req.headers()["x-org-member-token"]).toBe(memberToken);
-      if (path.endsWith("/chat")) {
-        return route.fulfill({ json: { message: { id: "m", memberId: "guest", displayName: "Maryam",
-          body: req.postDataJSON().body, createdAt: invite.createdAt } } });
+for (const signedIn of [false, true]) {
+  test(signedIn ? "signed-in users join Plus with their account name" : "guests join Plus before signup and keep their name and membership in chat", async ({ page }) => {
+    await setup(page, false, true);
+    const memberToken = "b".repeat(48);
+    const invite = { groupId: roomId, groupName: "Table seven", cafeName: "Cafe test", totalRial: 120000,
+      receiptCount: 0, memberCount: 1, createdAt: new Date().toISOString() };
+    const group = { id: roomId, name: invite.groupName, cafeName: invite.cafeName, totalRial: invite.totalRial };
+    let joins = 0;
+    let personalRequests = 0;
+    let authenticated = signedIn;
+    const displayName = signedIn ? user.nickname : "Maryam";
+    await page.route("**/api/backend/**", (route) => {
+      const req = route.request();
+      const path = new URL(req.url()).pathname.replace("/api/backend", "");
+      if (path === "/auth/me" && authenticated) return route.fulfill({ json: { user: { ...user, nickname: displayName } } });
+      if (path === "/auth/signup") {
+        expect(req.postDataJSON()).toMatchObject({ nickname: displayName, acceptedTerms: true, termsVersion: TERMS_VERSION });
+        authenticated = true;
+        return route.fulfill({ status: 201, json: { user: { ...user, nickname: displayName } } });
       }
-      return route.fulfill({ json: { group, members: [], receipts: [], split: false, messages: [], chat: [], me: { memberId: "guest" } } });
+      if (path === "/rooms" && authenticated) return route.fulfill({ json: { rooms: [], ownedCount: 0 } });
+      if (path === "/rooms" || path.startsWith("/invites/")) personalRequests++;
+      if (path === `/org/invites/${token}`) return route.fulfill({ json: { invite } });
+      if (path === `/org/invites/${token}/join`) {
+        expect(req.postDataJSON()).toEqual(signedIn ? {} : { name: displayName });
+        joins++;
+        return route.fulfill({ status: 201, json: { groupId: roomId, memberToken } });
+      }
+      if (path === "/org/member/groups") {
+        expect(req.postDataJSON()).toEqual({ tokens: [memberToken] });
+        return route.fulfill({ json: { groups: [{ ...group, memberCount: 1, joinedAt: invite.createdAt }] } });
+      }
+      if (path.startsWith("/org/member/groups/")) {
+        expect(req.headers()["x-org-member-token"]).toBe(memberToken);
+        if (path.endsWith("/chat")) {
+          expect(authenticated).toBe(true);
+          return route.fulfill({ json: { message: { id: "m", memberId: "guest", displayName,
+            body: req.postDataJSON().body, createdAt: invite.createdAt } } });
+        }
+        return route.fulfill({ json: { group, members: [{ id: "guest", displayName, joinedAt: invite.createdAt, amountRial: null }], receipts: [], split: false, messages: [], chat: [], me: { memberId: "guest" } } });
+      }
+      return route.fulfill({ status: 401, json: { error: "unauthorized" } });
+    });
+    const path = `/plus/join/${token}`;
+    await page.goto("/app/dong");
+    await page.getByRole("button", { name: "Scan QR to join" }).click();
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "plus.png", mimeType: "image/png", buffer: await QRCode.toBuffer(SITE_URL + path, { width: 420 }),
+    });
+    if (signedIn) {
+      await expect(page.getByText(`You’ll join as ${displayName}.`)).toBeVisible();
+      await expect(page.locator('input[autocomplete="name"]')).toHaveCount(0);
+    } else {
+      await page.getByPlaceholder("For example Maryam").fill(displayName);
     }
-    return route.fulfill({ status: 401, json: { error: "unauthorized" } });
+    await page.getByRole("main").getByRole("button", { name: "Join group" }).click();
+    await expect(page.getByRole("tab", { name: "Receipts" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator('input[type="tel"]')).toHaveCount(0);
+    await page.getByRole("tab", { name: "Chat" }).click();
+    if (!signedIn) {
+      await expect(page.locator("#org-member-chat")).toHaveCount(0);
+      await expect(page.locator('input[autocomplete="nickname"]')).toHaveValue(displayName);
+      await page.locator('input[type="tel"]').fill(user.phone);
+      await page.locator('input[type="password"]').fill("Valid password");
+      await page.getByRole("button", { name: "Create account", exact: true }).click();
+    }
+    await expect(page).toHaveURL(new RegExp(`/app/dong/plus/${roomId}$`));
+    await page.locator("#org-member-chat").fill("Hello cafe");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(page.getByText("Hello cafe")).toBeVisible();
+    await page.locator('header a[href="/app/dong"]').click();
+    await expect(page.getByRole("link", { name: /Table seven/ })).toBeVisible();
+    await page.goto(path);
+    await expect(page).toHaveURL(new RegExp(`/app/dong/plus/${roomId}$`));
+    expect(joins).toBe(1);
+    expect(personalRequests).toBe(0);
   });
-  const path = `/plus/join/${token}`;
-  await page.goto("/app/dong");
-  await page.getByRole("button", { name: "Scan QR to join" }).click();
-  await page.locator('input[type="file"]').setInputFiles({
-    name: "plus.png", mimeType: "image/png", buffer: await QRCode.toBuffer(SITE_URL + path, { width: 420 }),
-  });
-  await page.getByPlaceholder("For example Maryam").fill("Maryam");
-  await page.getByRole("main").getByRole("button", { name: "Join group" }).click();
-  await page.getByRole("tab", { name: "Chat" }).click();
-  await page.locator("#org-member-chat").fill("Hello cafe");
-  await page.getByRole("button", { name: "Send message" }).click();
-  await expect(page.getByText("Hello cafe")).toBeVisible();
-  await page.locator('header a[href="/app/dong"]').click();
-  await expect(page.getByRole("link", { name: /Table seven/ })).toBeVisible();
-  await page.goto(path);
-  await expect(page).toHaveURL(new RegExp(`/app/dong/plus/${roomId}$`));
-  expect(joins).toBe(1);
-  expect(personalRequests).toBe(0);
-});
+}
 
 test("saved Plus memberships remain accessible at the personal creation limit", async ({ page }) => {
   await setup(page);

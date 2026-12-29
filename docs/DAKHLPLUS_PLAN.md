@@ -23,11 +23,11 @@ Goal: add a business plan for cafes and restaurants (branded **DakhlPlus / دخ�
    - Pin an admin message with an optional free-text discount code (Pro and Max plans only). The admin message card sits above the tabs on both the cafe group page and the customer group page. Free accounts see an upgrade card instead of the composer.
    - Manage QR/edit, receipts, and customers in tabs below the admin message card.
    - Soft-delete the group (frees a group slot and disables its link/QR).
-5. Customers scan the QR and open `/plus/join/<inviteToken>`. They only enter a display name (no Dakhl account needed). The server returns a per-member token that is saved in `localStorage` under `dakhl:org-member:<groupId>` (key kept for backward compatibility; backend `/org/*` API paths and `org_*` tables are also unchanged internally).
+5. Customers scan the QR and open `/plus/join/<inviteToken>`. Signed-in customers join under their account nickname. Guests enter a display name once. The server returns a per-member token that is saved in `localStorage` under `dakhl:org-member:<groupId>` (key kept for backward compatibility; backend `/org/*` API paths and `org_*` tables are also unchanged internally).
 6. Customers can scan or paste the same invite in Dongi Dongi without signing in. The list shows Plus memberships saved in this browser alongside personal groups. The three-group creation limit is based only on owned personal rooms. Returning members reopen their existing group at `/app/dong/plus/<groupId>`.
    - Sees the cafe name, group name, total bill, and the cafe card number with a copy button when the cafe has set one.
    - Sees the latest admin message and discount code pinned above the tabs, with earlier messages in a collapsible list and copy buttons for discount codes.
-   - Uses tabs for receipts, group chat, members, and split. Group chat lets members send short messages (1..500 chars) to coordinate shares and settlement, and members can mark shares as paid / unpaid.
+   - Uses tabs for receipts, group chat, members, and split. Opening Chat as a guest shows signup with the guest name prefilled and an option to log in. Both flows keep the same membership. Signed-in members can read chat and send short messages (1..500 chars) to coordinate shares and settlement, and members can mark shares as paid / unpaid.
    - Splits the bill **equally** or enters a **custom** share per member (shares must sum to the total).
    - Can refresh the group; joining/opening again from the same browser reuses the stored member token.
 
@@ -130,10 +130,10 @@ Auth profile endpoints:
 | Method | Path | Auth | Body | Notes |
 | --- | --- | --- | --- | --- |
 | GET | `/org/invites/:token` | public | none | Public preview: group id/name, cafe name, total, receipt/member counts. Hidden for blocked accounts or deleted groups (`404`). |
-| POST | `/org/invites/:token/join` | public | `{ name }` | Max 40 members/group (`409 group_full`); returns `{ groupId, memberId, memberToken }`. |
+| POST | `/org/invites/:token/join` | public | `{ name }` for guests, `{}` when signed in | Max 40 members/group (`409 group_full`); returns `{ groupId, memberId, memberToken }`. |
 | POST | `/org/member/groups` | per-group tokens | `{ tokens: string[] }` | Lists group summaries for valid memberships. The app batches 100 tokens per request with no membership cap. |
-| GET | `/org/member/groups/:id` | `x-org-member-token` header | none | Full group view for that member: `{ group, receipts, members, split, messages, chat, me }`; `group` includes `cardNumber`. |
-| POST | `/org/member/groups/:id/chat` | member token, must match group | `{ body }` | Adds a member chat message (1..500 chars, rate-limited); returns created `{ message }`. |
+| GET | `/org/member/groups/:id` | `x-org-member-token` header | none | Group view with an empty chat array unless signed in with accepted terms. Response fields include `{ group, receipts, members, split, messages, chat, me }`; `group` includes `cardNumber`. |
+| POST | `/org/member/groups/:id/chat` | matching member token and Dongi session with accepted terms | `{ body }` | Adds a member chat message (1..500 chars, rate-limited); returns created `{ message }`. |
 | POST | `/org/member/groups/:id/split` | member token, must match group | `{ mode: "equal" }` or `{ mode: "custom", shares: [{ memberId, amountRial }] }` | Replaces shares transactionally; reuses `back/src/split.ts` validation (`equalSplit`, `customSplit`). |
 | PATCH | `/org/member/groups/:id/shares/:memberId` | member token, must match group | `{ paid: boolean }` | Returns `{ share }`. |
 

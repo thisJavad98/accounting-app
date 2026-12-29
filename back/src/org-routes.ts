@@ -1,7 +1,8 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { randomBytes } from "node:crypto";
 import { rateLimit } from "express-rate-limit";
-import { hashPassword, verifyPassword } from "./auth.js";
+import { hasAcceptedTerms } from "./terms.js";
+import { hashPassword, userFromRequest, verifyPassword } from "./auth.js";
 import { pool, query } from "./db.js";
 import { removeUpload, saveUpload, upload } from "./files.js";
 import { normalizeCardNumber, normalizePassword, normalizePhone } from "./phone.js";
@@ -249,7 +250,7 @@ async function loadGroupDetail(groupId: string) {
   };
 }
 
-async function loadMemberGroup(groupId: string, memberId: string) {
+async function loadMemberGroup(groupId: string, memberId: string, req: Request) {
   const groupFound = await query<{
     id: string;
     name: string;
@@ -266,7 +267,11 @@ async function loadMemberGroup(groupId: string, memberId: string) {
   );
   const group = groupFound.rows[0];
   if (!group) return null;
-  const [detail, chat] = await Promise.all([loadGroupDetail(groupId), loadGroupChat(groupId)]);
+  const user = await userFromRequest(req);
+  const [detail, chat] = await Promise.all([
+    loadGroupDetail(groupId),
+    user && hasAcceptedTerms(user) ? loadGroupChat(groupId) : [],
+  ]);
   return {
     group: {
       id: group.id,
@@ -627,7 +632,9 @@ orgRouter.get("/invites/:token", async (req, res) => {
 });
 
 orgRouter.post("/invites/:token/join", async (req, res) => {
-  const displayName = cleanName(String(req.body?.name ?? ""), 2, 40);
+  const user = await userFromRequest(req);
+  if (!user && req.body?.name === undefined) return sendError(res, 401, "login_required");
+  const displayName = user?.nickname ?? cleanName(String(req.body?.name ?? ""), 2, 40);
   if (!displayName) return sendError(res, 400, "invalid_input");
   const found = await query<{ id: string; member_count: number }>(
     `SELECT g.id,
@@ -671,7 +678,7 @@ orgRouter.post("/member/groups", async (req, res) => {
 orgRouter.get("/member/groups/:id", requireMember, async (req: OrgRequest, res) => {
   const id = param(req.params.id);
   if (req.member!.group_id !== id) return sendError(res, 403, "forbidden");
-  const detail = await loadMemberGroup(id, req.member!.id);
+  const detail = await loadMemberGroup(id, req.member!.id, req);
   if (!detail) return sendError(res, 404, "not_found");
   res.set("Cache-Control", "private, no-store").json(detail);
 });
@@ -679,6 +686,9 @@ orgRouter.get("/member/groups/:id", requireMember, async (req: OrgRequest, res) 
 orgRouter.post("/member/groups/:id/chat", requireMember, orgChatLimit, async (req: OrgRequest, res) => {
   const id = param(req.params.id);
   if (req.member!.group_id !== id) return sendError(res, 403, "forbidden");
+  const user = await userFromRequest(req);
+  if (!user) return sendError(res, 401, "login_required");
+  if (!hasAcceptedTerms(user)) return sendError(res, 403, "terms_required");
   const body = cleanChatBody(req.body?.body);
   if (!body) return sendError(res, 400, "invalid_input");
   const created = await query<{ id: string; body: string; created_at: string }>(
@@ -747,7 +757,7 @@ orgRouter.post("/member/groups/:id/split", requireMember, async (req: OrgRequest
   } finally {
     client.release();
   }
-  const detail = await loadMemberGroup(id, req.member!.id);
+  const detail = await loadMemberGroup(id, req.member!.id, req);
   if (!detail) return sendError(res, 404, "not_found");
   res.json(detail);
 });

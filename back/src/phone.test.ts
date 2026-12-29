@@ -20,6 +20,8 @@ test("normalizes 16-digit card numbers", () => {
 test("validates nickname and password", () => {
   assert.equal(normalizeNickname("  مینا  "), "مینا");
   assert.equal(normalizeNickname("ا"), null);
+  assert.equal(normalizeNickname("a".repeat(40)), "a".repeat(40));
+  assert.equal(normalizeNickname("a".repeat(41)), null);
   assert.equal(normalizePassword("12345"), null);
   assert.equal(normalizePassword("123456"), "123456");
 });

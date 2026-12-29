@@ -1,4 +1,4 @@
-import { DongApiError } from "./dong-api";
+import { DongApiError, dongFetch } from "./dong-api";
 
 const NO_REFRESH = new Set(["/auth/login", "/auth/signup", "/auth/refresh"]);
 
@@ -53,20 +53,14 @@ export async function orgFetch(path: string, init: RequestInit = {}) {
 export async function orgMemberFetch(groupId: string, token: string, path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   headers.set("x-org-member-token", token);
-  if (init.body && !(init.body instanceof FormData) && !headers.has("content-type")) {
-    headers.set("content-type", "application/json");
-  }
-  try {
-    const response = await fetch(`/api/backend/org/member/groups/${groupId}${path}`, {
-      ...init,
-      headers,
-      credentials: "include",
+  // Chat additionally needs a Dongi session, including its access-token refresh.
+  if (path === "/chat") return dongFetch(`/org/member/groups/${groupId}/chat`, { ...init, headers });
+  return send(`/member/groups/${groupId}${path}`, { ...init, headers })
+    .then(parse)
+    .catch((error) => {
+      if (error instanceof DongApiError) throw error;
+      throw new DongApiError(0, "request_failed");
     });
-    return parse(response);
-  } catch (error) {
-    if (error instanceof DongApiError) throw error;
-    throw new DongApiError(0, "request_failed");
-  }
 }
 
 const MEMBER_KEY = "dakhl:org-member:";

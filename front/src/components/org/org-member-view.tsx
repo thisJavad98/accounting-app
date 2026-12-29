@@ -16,6 +16,8 @@ import {
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AccountForm } from "@/components/auth-form";
+import { useAuth } from "@/components/auth-provider";
 import { DeferredImage } from "@/components/deferred-image";
 import { CopyButton, OrgErrorCard, OrgLoading } from "@/components/org/shell";
 import { useStore } from "@/components/store";
@@ -47,6 +49,7 @@ export function OrgMemberView() {
 
 function MemberGroup({ groupId }: { groupId: string }) {
   const { t, settings: { locale } } = useStore();
+  const { ready, user, refresh: refreshAuth } = useAuth();
   const copy = orgCopy[locale];
   const m = copy.panel.member;
   const [token] = useState(() => readMemberToken(groupId));
@@ -63,6 +66,7 @@ function MemberGroup({ groupId }: { groupId: string }) {
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState<string | null>(null);
   const [tab, setTab] = useState<"receipts" | "chat" | "members" | "split">("receipts");
+  const [authMode, setAuthMode] = useState<"signup" | "login">("signup");
   const [chatBody, setChatBody] = useState("");
   const [chatError, setChatError] = useState("");
   const [sendingChat, setSendingChat] = useState(false);
@@ -90,7 +94,7 @@ function MemberGroup({ groupId }: { groupId: string }) {
 
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!token) return;
+    if (!token || !ready) return;
     let alive = true;
     void orgMemberFetch(groupId, token, "").then((data) => {
       if (alive) applyDetail(data);
@@ -103,7 +107,7 @@ function MemberGroup({ groupId }: { groupId: string }) {
       if (alive) setLoading(false);
     });
     return () => { alive = false; };
-  }, [groupId, token, attempt, applyDetail, m.loadError]);
+  }, [groupId, token, ready, user?.id, user?.termsAccepted, attempt, applyDetail, m.loadError]);
 
   function refresh() {
     setLoading(true);
@@ -214,7 +218,7 @@ function MemberGroup({ groupId }: { groupId: string }) {
 
   async function sendChat(event: React.FormEvent) {
     event.preventDefault();
-    if (!token) return;
+    if (!token || !user || sendingChat) return;
     const body = chatBody.trim();
     if (!body) {
       setChatError(m.chatRequired);
@@ -235,6 +239,10 @@ function MemberGroup({ groupId }: { groupId: string }) {
       setChatBody("");
     } catch (err) {
       const code = err instanceof DongApiError ? err.code : "request_failed";
+      if (code === "login_required" || code === "terms_required") {
+        await refreshAuth();
+        return;
+      }
       setChatError(code === "invalid_input" ? m.chatTooLong : m.chatError);
     } finally {
       setSendingChat(false);
@@ -528,12 +536,29 @@ function MemberGroup({ groupId }: { groupId: string }) {
           </section>
         )}
 
-        {tab === "chat" && (
+        {tab === "chat" && !user && (
+          <section className="flex min-w-0 flex-col gap-4">
+            <h2 className="text-lg font-black tracking-tight">{authMode === "signup" ? m.chatSignup : m.chatLogin}</h2>
+            <p className="text-sm text-muted">
+              {authMode === "signup" ? t.auth.haveAccount : t.auth.needAccount}{" "}
+              <button
+                type="button"
+                className="font-semibold text-brand-ink"
+                onClick={() => setAuthMode(authMode === "signup" ? "login" : "signup")}
+              >
+                {authMode === "signup" ? t.auth.haveAccountAction : t.auth.needAccountAction}
+              </button>
+            </p>
+            <AccountForm key={authMode} mode={authMode} initialNickname={me?.displayName} />
+          </section>
+        )}
+
+        {tab === "chat" && user?.termsAccepted && (
           <section className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line bg-surface p-5 sm:p-6">
             <div className="flex flex-col gap-1">
               <h2 className="flex items-center gap-2 text-lg font-black tracking-tight">
                 <ChatCircleText size={20} weight="duotone" className="shrink-0 text-brand-ink" aria-hidden />
-                {m.tabsLabel}
+                {m.chatTitle}
               </h2>
               <p className="text-sm leading-relaxed text-muted">{m.chatHint}</p>
             </div>

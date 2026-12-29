@@ -24,8 +24,8 @@ export const RELEASES: ReleaseNote[] = [
         en: "Scan the cafe’s QR code in Dongi Dongi to join without an account.",
       },
       {
-        fa: "گروه‌های دخل‌پلاس روی همین دستگاه در دسترس‌اند. در هر گروه می‌توانید گفتگو کنید، رسیدها را ببینید و صورت‌حساب را تقسیم کنید.",
-        en: "Reopen your Plus groups on this device to chat, view receipts and split the bill.",
+        fa: "برای گفتگو وارد حساب شوید یا با همان نامی که در گروه وارد کردید حساب بسازید. دیدن رسیدها و تقسیم صورت‌حساب به حساب نیاز ندارد.",
+        en: "To chat, log in or sign up with the name you used to join. You can view receipts and split bills as a guest.",
       },
       {
         fa: "می‌توانید به هر تعداد گروه دخل‌پلاس بپیوندید و همچنان ۳ گروه شخصی بسازید.",

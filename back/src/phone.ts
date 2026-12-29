@@ -21,7 +21,7 @@ export function normalizePhone(input: string): string | null {
 
 export function normalizeNickname(input: string): string | null {
   const value = input.trim().replace(/\s+/g, " ");
-  if (value.length < 2 || value.length > 32) return null;
+  if (value.length < 2 || value.length > 40) return null;
   return value;
 }
 

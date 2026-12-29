@@ -37,7 +37,7 @@ function ProfileBody() {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const copy = t.auth;
   const trimmed = nickname.trim().replace(/\s+/g, " ");
-  const valid = trimmed.length >= 2 && trimmed.length <= 32;
+  const valid = trimmed.length >= 2 && trimmed.length <= 40;
   const changed = trimmed !== (user?.nickname ?? "");
 
   async function save() {
