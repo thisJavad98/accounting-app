@@ -1,0 +1,106 @@
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  overflow: hidden;
+  background: black;
+  color: #fff6fb;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+.dialog[open] {
+  display: grid;
+  place-items: center;
+}
+
+.dialog::backdrop { background: black; }
+
+.close {
+  position: absolute;
+  z-index: 2;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: #fff9;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.close:hover, .close:focus-visible { color: white; background: #ffffff17; }
+
+.stage {
+  position: relative;
+  width: min(100vw, 54.12dvh);
+  aspect-ratio: 460 / 850;
+  container-type: inline-size;
+}
+
+.stage canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.caption, .message {
+  position: absolute;
+  width: 100%;
+  text-align: center;
+  font-size: min(4.45cqw, 3vh);
+  line-height: 1.32;
+  letter-spacing: .04em;
+  text-shadow: 0 0 9px #ffc3eb55;
+}
+
+.caption { top: 6%; color: #eee4e9; }
+.message { top: 78%; white-space: nowrap; }
+.message span, .fallback {
+  color: #ff0076;
+  text-shadow: 0 0 10px #ff006c, 0 0 24px #ff007688;
+  font-family: sans-serif;
+}
+
+.message span { margin-left: .38em; font-size: 1.2em; }
+.fallback { position: absolute; inset: 17% 0 auto; text-align: center; font-size: 65cqw; }
+
+.code {
+  position: absolute;
+  bottom: 18%;
+  left: 3%;
+  width: 94%;
+  height: 38.5cqw;
+  font-size: 3.08cqw;
+  line-height: 5.5cqw;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  white-space: pre;
+  mask-image: linear-gradient(transparent, black 42%);
+  text-shadow: 0 0 4px #000, 0 0 8px #000;
+}
+
+.number {
+  display: inline-block;
+  width: 5cqw;
+  margin-right: 3.2cqw;
+  text-align: right;
+  color: #514851;
+}
+
+.comment { color: #a999a6; }
+.code i, .message i {
+  display: inline-block;
+  width: .48em;
+  height: 1.1em;
+  vertical-align: -.18em;
+  background: #ff59ac;
+}
+.message i { width: 1px; background: white; }

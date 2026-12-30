@@ -9,6 +9,8 @@ export const env = {
   port: Number(process.env.PORT ?? 4000),
   sessionSecret: process.env.SESSION_SECRET ?? "dakhl-local-dev-secret",
   adminPhone: normalizePhone(process.env.ADMIN_PHONE ?? "") ?? "",
+  welcomePhone: process.env.WELCOME_PHONE?.trim(),
+  welcomeMessage: process.env.WELCOME_MESSAGE?.trim(),
   adminPassword: process.env.ADMIN_PASSWORD ?? "",
   uploadDir: resolve(process.cwd(), process.env.UPLOAD_DIR ?? "./uploads"),
   corsOrigin: process.env.CORS_ORIGIN ?? "http://localhost:3000",

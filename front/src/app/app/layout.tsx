@@ -13,6 +13,7 @@ import { TermsGate } from "@/components/terms-gate";
 import { WhatsNew } from "@/components/whats-new";
 import { PushLifecycle } from "@/components/push-lifecycle";
 import { GroupInviteHandoff } from "@/components/group-invite-handoff";
+import { WelcomeGate } from "@/components/welcome/welcome-gate";
 
 export const metadata: Metadata = { title: "دخل | Dakhl" };
 
@@ -28,20 +29,22 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
         <RequestTimeMarker />
       </Suspense>
       <Suspense fallback={<AppSplash />}>
-        <StoreProvider>
-          <AuthProvider>
-          <PushLifecycle />
-          <GroupInviteHandoff />
-          <OfflineBanner />
-          <main className="flex flex-1 flex-col pb-48">{children}</main>
-          <BottomNav />
-          <Sheets />
-          <ToastViewport />
-          <WhatsNew />
-          <ReleaseNotes />
-          <TermsGate />
-          </AuthProvider>
-        </StoreProvider>
+        <AuthProvider>
+          <StoreProvider>
+            <GroupInviteHandoff />
+            <WelcomeGate>
+              <PushLifecycle />
+              <OfflineBanner />
+              <main className="flex flex-1 flex-col pb-48">{children}</main>
+              <BottomNav />
+              <Sheets />
+              <ToastViewport />
+              <WhatsNew />
+              <ReleaseNotes />
+              <TermsGate />
+            </WelcomeGate>
+          </StoreProvider>
+        </AuthProvider>
       </Suspense>
     </div>
   );

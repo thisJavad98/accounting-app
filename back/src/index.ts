@@ -23,6 +23,7 @@ import {
 } from "./auth.js";
 import { pool, query } from "./db.js";
 import { env } from "./env.js";
+import { sessionUser } from "./session-user.js";
 import { ensureUploadDir, removeUpload, saveUpload, sendStoredFile, upload } from "./files.js";
 import { ensureSchema } from "./schema-ready.js";
 import { normalizeCardNumber, normalizeNickname, normalizePassword, normalizePhone } from "./phone.js";
@@ -46,6 +47,10 @@ const io = new Server(httpServer, {
 app.set("trust proxy", 1);
 app.use(cors({ origin: env.corsOrigin, credentials: true }));
 app.use(cookieParser());
+app.use("/auth", (_req, res, next) => {
+  res.set("Cache-Control", "private, no-store");
+  next();
+});
 app.use(express.json({ limit: "1mb" }));
 app.use(async (_req, _res, next) => {
   try {
@@ -140,16 +145,6 @@ async function roomRecord(roomId: string) {
     deleted_at: string | null;
   }>(`SELECT * FROM dong_rooms WHERE id = $1`, [roomId]);
   return result.rows[0] ?? null;
-}
-
-function publicUser(user: AuthUser) {
-  return {
-    id: user.id,
-    phone: user.phone,
-    nickname: user.nickname,
-    hasAvatar: Boolean(user.avatar_path),
-    termsAccepted: hasAcceptedTerms(user),
-  };
 }
 
 function isUuid(value: string) {
@@ -330,7 +325,7 @@ app.post("/auth/signup", authLimit, async (req, res) => {
     );
     const user = created.rows[0];
     await issueUserTokens(res, user.id);
-    res.status(201).json({ user: publicUser(user) });
+    res.status(201).json({ user: sessionUser(user) });
   } catch (error) {
     if ((error as { code?: string }).code === "23505") return sendError(res, 409, "phone_taken");
     throw error;
@@ -350,13 +345,13 @@ app.post("/auth/login", authLimit, async (req, res) => {
     return sendError(res, 401, "invalid_credentials");
   }
   await issueUserTokens(res, user.id);
-  res.json({ user: publicUser(user) });
+  res.json({ user: sessionUser(user) });
 });
 
 app.post("/auth/refresh", authLimit, async (req, res) => {
   const user = await refreshUserAccess(req, res);
   if (!user) return sendError(res, 401, "unauthorized");
-  res.json({ user: publicUser(user) });
+  res.json({ user: sessionUser(user) });
 });
 
 app.post("/auth/logout", async (req, res) => {
@@ -372,7 +367,7 @@ app.get("/auth/me", async (req, res) => {
   const user = await userFromRequest(req);
   if (!user) return sendError(res, 401, "unauthorized");
   if (await userNeedsUpgrade(req)) await issueUserTokens(res, user.id);
-  res.json({ user: publicUser(user) });
+  res.json({ user: sessionUser(user) });
 });
 
 app.post("/auth/me/terms", async (req, res) => {
@@ -383,7 +378,7 @@ app.post("/auth/me/terms", async (req, res) => {
     `UPDATE users SET terms_accepted_at = now(), terms_version = $1 WHERE id = $2 RETURNING ${USER_COLUMNS}`,
     [TERMS_VERSION, user.id],
   );
-  res.json({ user: publicUser(updated.rows[0]) });
+  res.json({ user: sessionUser(updated.rows[0]) });
 });
 
 app.patch("/auth/me", requireUser, async (req: AuthedRequest, res) => {
@@ -393,7 +388,7 @@ app.patch("/auth/me", requireUser, async (req: AuthedRequest, res) => {
     `UPDATE users SET nickname = $1 WHERE id = $2 RETURNING ${USER_COLUMNS}`,
     [nickname, req.user!.id],
   );
-  res.json({ user: publicUser(updated.rows[0]) });
+  res.json({ user: sessionUser(updated.rows[0]) });
 });
 
 app.post("/auth/me/avatar", requireUser, upload.single("image"), async (req: AuthedRequest, res) => {
@@ -405,7 +400,7 @@ app.post("/auth/me/avatar", requireUser, upload.single("image"), async (req: Aut
     [filename, req.user!.id],
   );
   if (previous && previous !== filename) await removeUpload(previous);
-  res.json({ user: publicUser(updated.rows[0]) });
+  res.json({ user: sessionUser(updated.rows[0]) });
 });
 
 app.get("/rooms", requireDongUser, async (req: AuthedRequest, res) => {
