@@ -16,6 +16,7 @@ import { summarizeTransactions } from "@/lib/finance";
 import { formatNumber } from "@/lib/format";
 import { useLivePrices } from "@/lib/use-live-prices";
 import { AppLink } from "./app-link";
+import { SpendingCard } from "./spending-card";
 import { BankInventoryCard } from "./bank-inventory-card";
 import { DailyPortfolioCard } from "./daily-portfolio-card";
 import { LiveMarketTicker } from "./live-market-ticker";
@@ -224,6 +225,8 @@ export function DayView() {
               ))}
               {dayTxs.length > 0 && <span className="text-sm text-muted">{t.day.entries(formatNumber(dayTxs.length, locale))}</span>}
             </section>
+
+            {settings.spendingPlan?.enabled && <SpendingCard plan={settings.spendingPlan} rate={irrPerUsd} />}
 
             {untitled.length > 0 && (
               <button

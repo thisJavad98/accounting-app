@@ -1,0 +1,126 @@
+.sprite {
+  background: url("/assist/cats.webp") no-repeat;
+  background-size: 400% 400%;
+  clip-path: inset(0 5% 3.1%);
+}
+
+.stage {
+  --size: clamp(92px, 28vw, 116px);
+  --delay: 540ms;
+  position: absolute;
+  inset: auto 0 100%;
+  height: calc(var(--size) + 128px);
+  overflow: hidden;
+  pointer-events: none;
+  direction: ltr;
+}
+
+.jump, .shadow {
+  position: absolute;
+  left: 18%;
+  margin-left: calc(var(--size) * -0.5);
+  width: var(--size);
+  transform-origin: 50% 96%;
+}
+
+.jump {
+  bottom: calc(var(--size) * -0.04);
+  animation: springUp 670ms both;
+}
+
+.body {
+  width: 100%;
+  aspect-ratio: 1;
+  transform-origin: 50% 95%;
+  will-change: transform;
+  animation: breathe 2.1s ease-in-out 650ms infinite alternate;
+}
+
+.shadow {
+  bottom: -6px;
+  height: 14px;
+  background: radial-gradient(ellipse, rgb(67 34 14 / 34%), transparent 66%);
+  animation: ground 660ms ease-out both;
+}
+
+.bubble {
+  position: absolute;
+  bottom: calc(var(--size) + 10px);
+  left: 14px;
+  width: max-content;
+  max-width: min(75%, 222px);
+  padding: 10px 15px;
+  border-radius: 22px;
+  background: var(--elevated);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.75;
+  text-align: center;
+  text-wrap: balance;
+  filter: drop-shadow(0 2px 1px rgb(var(--shadow) / 10%)) drop-shadow(0 6px 14px rgb(var(--shadow) / 14%));
+  transform-origin: 25% 100%;
+  animation: speak 340ms var(--delay) both;
+}
+
+.bubble::after, .bubble::before {
+  content: "";
+  position: absolute;
+  left: 38px;
+  bottom: -6px;
+  width: 16px;
+  height: 16px;
+  background: var(--elevated);
+  border-radius: 100%;
+}
+
+.bubble::after { left: 50px; bottom: -13px; width: 7px; height: 7px; }
+.stage[data-bye="true"] { --delay: 210ms; }
+.stage[data-bye="true"] .jump { animation: droop 420ms ease-out both; }
+.stage[data-leaving="true"] .jump { animation: hopDown 590ms both; }
+.stage[data-leaving="true"] .bubble { animation: vanish 170ms ease-in both; }
+.stage[data-leaving="true"] .shadow { animation: vanish 380ms ease-out both; }
+
+@keyframes springUp {
+  0% { transform: translate(-14%, 108%) rotate(-12deg); animation-timing-function: cubic-bezier(.18,.68,.4,1); }
+  43% { transform: translate(-3%, -30%) rotate(5deg); animation-timing-function: cubic-bezier(.48,0,.8,.48); }
+  69% { transform: scale(1.06,.9); animation-timing-function: ease-out; }
+  86% { transform: scale(.98,1.035); }
+  100% { transform: none; }
+}
+
+@keyframes ground {
+  0%, 45% { opacity: .12; transform: scaleX(.45); }
+  72% { opacity: 1; transform: scaleX(1.1); }
+  100% { transform: none; }
+}
+
+@keyframes breathe {
+  from { transform: rotate(-1.3deg) scale(.994,1.012); }
+  to { transform: rotate(1.3deg) scale(1.01,.984); }
+}
+
+@keyframes speak {
+  0% { opacity: 0; transform: translateY(8px) scale(.64); }
+  68% { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes droop {
+  0% { transform: translateY(35%); }
+  60% { transform: translateY(-3%); }
+  100% { transform: rotate(-4deg) scaleY(.96); }
+}
+
+@keyframes hopDown {
+  0% { transform: none; }
+  23% { transform: scale(1.04,.88); animation-timing-function: ease-out; }
+  48% { transform: translate(4%, -18%) rotate(5deg); animation-timing-function: ease-in; }
+  100% { transform: translate(13%, 110%) rotate(12deg); }
+}
+
+@keyframes vanish { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .stage .body, .stage .bubble, .stage .shadow, .stage .jump,
+  .stage[data-leaving] .bubble, .stage[data-leaving] .shadow, .stage[data-leaving] .jump { animation: none; }
+}

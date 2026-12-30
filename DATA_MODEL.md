@@ -67,6 +67,9 @@ Stored under metadata key `settings`:
 - `currency`: display preference
 - `theme`: `system`, `light`, or `dark`
 - `customCategories`, `favoriteCategories`
+- Optional `spendingPlan` stores `enabled`, the local activation day `start`, the activation calendar (`fa` or `en`), `currency`, positive integer `limitMinor`, `level` (`gentle`, `steady`, or `strict`), `assistant`, `cat`, and `sound`.
+
+The first spending period includes the activation day through the last day of that month. Subsequent months reuse the limit. Changing language or display currency leaves the plan's calendar and unit intact. Totals come from the ledger and exclude entries without a conversion rate. No voice playback history is stored.
 
 `dk_lang` and `dk_theme` cookies mirror locale and theme for first paint.
 

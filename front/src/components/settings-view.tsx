@@ -38,6 +38,7 @@ import { LogoMark } from "./logo";
 import { installPrompt } from "./service-worker";
 import { useAuth } from "./auth-provider";
 import { UserAvatar } from "./user-avatar";
+import { SpendingLink } from "./spending-card";
 import { NotificationSettings } from "./notification-settings";
 import { useStore } from "./store";
 import { chipClass, dangerButton, secondaryButton } from "./ui";
@@ -247,6 +248,7 @@ export function SettingsView() {
       <h1 className="text-2xl font-black tracking-tight">{t.settings.title}</h1>
 
       <SettingsAccountCard />
+      <SpendingLink />
       <NotificationSettings />
 
       <div className="flex flex-col gap-2">

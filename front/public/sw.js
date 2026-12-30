@@ -1,4 +1,4 @@
-const CACHE = "dakhl-shell-2026-12-27-dongi-terms";
+const CACHE = "dakhl-shell-2026-12-30-assist";
 const SHELL = [
   "/app",
   "/app/transactions",
@@ -9,10 +9,13 @@ const SHELL = [
   "/app/reports/savings",
   "/app/reports/prices",
   "/app/settings",
+  "/app/settings/spending",
   "/app/categories",
   "/app/settings/sms-ios",
 ];
-const ASSETS = ["/icon.svg", "/icons/192", "/icons/512", "/icons/maskable", "/icons/maskable-192", "/icons/apple", "/brand/dakhl-logo-ink.svg", "/brand/dakhl-logo-white.svg", "/brand/dakhl-logo-orange.svg", "/brand/icon-192.svg", "/manifest.webmanifest"];
+const CAT_LINES = ["hello", "back", "bye", "logged", "good", "watch", "warn", "limit", "over"];
+const CAT_AUDIO = ["katayoun", "eskandar"].flatMap((cat) => CAT_LINES.map((line) => `/assist/${cat}-${line}.mp3`));
+const ASSETS = ["/assist/cats.webp", ...CAT_AUDIO, "/icon.svg", "/icons/192", "/icons/512", "/icons/maskable", "/icons/maskable-192", "/icons/apple", "/brand/dakhl-logo-ink.svg", "/brand/dakhl-logo-white.svg", "/brand/dakhl-logo-orange.svg", "/brand/icon-192.svg", "/manifest.webmanifest"];
 
 function isAsset(url) {
   return url.pathname.startsWith("/_next/static/") ||

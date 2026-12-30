@@ -23,7 +23,7 @@ import { hasConnectionMarker, testSmsConnection, writeShortcutStatus } from "@/l
 import { MAX_SMS_LENGTH } from "@/lib/sms-parser";
 import { isCustomCategoryId, newCustomCategoryId, parseFavoriteCategories } from "@/lib/categories";
 import { RecordError } from "@/lib/records";
-import type { Account, CategoryId, Currency, Locale, Settings, SmsImportMethod, Theme, Transaction, TxKind } from "@/lib/types";
+import type { Account, AssistantCat, CategoryId, Currency, Locale, Settings, SpendingPlan, SmsImportMethod, Theme, Transaction, TxKind } from "@/lib/types";
 import { AppSplash, splashRemainingMs } from "./app-splash";
 
 export type TxSheetDraft = {
@@ -75,7 +75,12 @@ type Toast = {
 
 const CHANNEL = "dakhl-data";
 
+type Preview = { id: number; cat: AssistantCat; line: "hello" | "back" | "bye" };
+
 type StoreValue = {
+  preview: Preview | null;
+  showCat: (cat: AssistantCat, line: Preview["line"]) => void;
+  hideCat: () => void;
   t: Dictionary;
   settings: Settings;
   transactions: Transaction[];
@@ -91,6 +96,9 @@ type StoreValue = {
   cancelCategoryReturn: () => CategoryReturn | null;
   setLocale: (locale: Locale) => void;
   setCurrency: (currency: Currency) => void;
+  saveSpendingPlan: (plan: SpendingPlan) => Promise<boolean>;
+  newExpenses: Transaction[];
+  finishExpense: (id: string) => void;
   setTheme: (theme: Theme) => void;
   setFavoriteCategories: (favorites: CategoryId[]) => void;
   toggleFavoriteCategory: (category: CategoryId) => void;
@@ -235,9 +243,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [fa, notify, refresh, t.confirmSms.duplicate]);
 
-  const saveTransaction = useCallback(async (tx: Transaction, account?: Account) => (
-    !!await runMutation((db) => saveRecords(db, [tx], account))
-  ), [runMutation]);
+  // Only explicit, successful inserts should speak. A refresh may also be a
+  // restore, an undo, or an update from another tab.
+  const previewId = useRef(0);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const hideCat = useCallback(() => setPreview(null), []);
+  const [newExpenses, setNewExpenses] = useState<Transaction[]>([]);
+  const finishExpense = useCallback((id: string) => {
+    setNewExpenses((queue) => queue.filter((tx) => tx.id !== id));
+  }, []);
+  const onInsert = useCallback((record?: Transaction) => {
+    if (settings.spendingPlan?.enabled && settings.spendingPlan.assistant &&
+        record?.kind === "expense" && !record.smsBalanceOnly) {
+      setPreview(null);
+      setNewExpenses((queue) => [...queue, record]);
+    }
+  }, [settings.spendingPlan]);
+
+  const saveTransaction = useCallback(async (tx: Transaction, account?: Account) => {
+    const saved = await runMutation((db) => saveRecords(db, [tx], account));
+    if (saved && !transactions.some((row) => row.id === tx.id)) onInsert(saved.value[0]);
+    return !!saved;
+  }, [onInsert, runMutation, transactions]);
 
   const deleteTransaction = useCallback(async (id: string, expectedVersion?: number | null) => {
     const erased = await runMutation((db) => deleteRecord(db, id, expectedVersion));
@@ -434,11 +461,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
     });
     if (!saved) return false;
+    onInsert(saved.value[0]);
     setSelectedDay(dayKey(new Date(tx.at)));
     setSheet(null);
     notify(duplicate ? t.confirmReceipt.duplicate : t.toast.saved);
     return true;
-  }, [notify, runMutation, t]);
+  }, [notify, onInsert, runMutation, t]);
 
   const confirmSms = useCallback(async (tx: Transaction, account?: Account) => {
     let duplicate = false;
@@ -452,12 +480,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
     });
     if (!saved) return false;
+    onInsert(saved.value[0]);
     setSelectedDay(dayKey(new Date(tx.at)));
     setSheet((current) => current?.type === "confirm" && current.tx.id === tx.id ? advanceSms(current) : current);
     if (!duplicate && tx.smsImportMethod === "shortcut") writeShortcutStatus({ lastImport: Date.now() });
     notify(duplicate ? t.confirmSms.duplicate : t.toast.saved);
     return true;
-  }, [notify, runMutation, t]);
+  }, [notify, onInsert, runMutation, t]);
 
   const closeSheet = useCallback(() => {
     setSheet((current) => {
@@ -499,6 +528,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setCategoryReturn(null);
         if (categoryReturn) setSheet(categoryReturn.sheet);
         return categoryReturn;
+      },
+      newExpenses, finishExpense, preview, hideCat, showCat: (cat, line) => setPreview({ id: ++previewId.current, cat, line }),
+      saveSpendingPlan: async (spendingPlan) => {
+        const saved = await updateSettings((current) => ({ ...current, spendingPlan }));
+        if (saved && (!spendingPlan.enabled || !spendingPlan.assistant)) setNewExpenses([]);
+        return !!saved;
       },
       setLocale: (locale) => patchSettings({ locale }),
       setTheme: (theme) => patchSettings({ theme }),
@@ -554,7 +589,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       restoreBackup: async (data) => (await runMutation((db) => mergeRestore(db, data)))?.value ?? null,
       clearTransactions: async () => !!await runMutation(clearLedger),
     };
-  }, [accounts,
+  }, [accounts, newExpenses, finishExpense, preview, hideCat,
     t, settings, transactions, selectedDay, sheet, toast, categoryReturn, snapshot, notify, dismissToast,
     closeSheet, saveTransaction, deleteTransaction, saveBalance, deleteBalance, receiveSms, confirmSms, receiveReceipt, confirmReceipt, runMutation,
   ]);

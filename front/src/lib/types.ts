@@ -77,7 +77,22 @@ export type Transaction = {
 
 export type Theme = "system" | "light" | "dark";
 
+export type AssistantCat = "katayoun" | "eskandar";
+
+export type SpendingPlan = {
+  enabled: boolean;
+  start: string;
+  calendar: Locale;
+  currency: Exclude<Currency, "EUR">;
+  limitMinor: number;
+  level: "gentle" | "steady" | "strict";
+  assistant: boolean;
+  cat: AssistantCat;
+  sound: boolean;
+};
+
 export type Settings = {
+  spendingPlan?: SpendingPlan;
   locale: Locale;
   currency: Currency;
   theme: Theme;

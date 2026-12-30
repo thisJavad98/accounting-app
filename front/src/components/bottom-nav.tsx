@@ -9,6 +9,7 @@ import { AppLink } from "./app-link";
 import { needsTermsAcceptance } from "@/lib/terms";
 import { useAuth } from "./auth-provider";
 import { PoweredByCredit } from "./powered-by-footer";
+import { SpendingAssistant } from "./spending-assistant";
 import { useStore } from "./store";
 
 type NavHref = "/app" | "/app/dong" | "/app/reports/savings" | "/app/settings";
@@ -120,6 +121,7 @@ export function BottomNav() {
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[440px]">
+      <SpendingAssistant />
       <div className="pointer-events-auto overflow-visible border-t border-line bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
         <nav aria-label={t.appName}>
           <ul className="grid grid-cols-5 items-end overflow-visible">

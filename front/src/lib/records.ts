@@ -1,7 +1,7 @@
 import { DEFAULT_FAVORITE_CATEGORIES, isBuiltinCategory, isCustomCategoryId, isKnownCategory } from "./categories";
 import { minorToMoney, moneyToMinor } from "./finance";
 import type { PortfolioHolding } from "./portfolio";
-import type { Account, Currency, Settings, Transaction } from "./types";
+import type { Account, Currency, Settings, SpendingPlan, Transaction } from "./types";
 
 export const CURRENCIES = ["IRT", "IRR", "USD", "EUR"] as const;
 
@@ -195,6 +195,21 @@ export function validateHolding(input: unknown, fallbackCurrency?: Currency): Po
   };
 }
 
+function validateSpendingPlan(input: unknown): SpendingPlan {
+  const { enabled, start, calendar, currency, limitMinor, level, assistant, cat, sound } = asObject(input);
+  if (typeof enabled !== "boolean" || typeof assistant !== "boolean" || typeof sound !== "boolean" ||
+      typeof start !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(start) ||
+      !Number.isFinite(Date.parse(start)) || new Date(start).toISOString().slice(0, 10) !== start ||
+      (calendar !== "fa" && calendar !== "en") || !isCurrency(currency) || currency === "EUR" ||
+      typeof limitMinor !== "number" || !Number.isSafeInteger(limitMinor) || limitMinor <= 0 ||
+      (currency === "IRT" && limitMinor % 10 !== 0) ||
+      (level !== "gentle" && level !== "steady" && level !== "strict") ||
+      (cat !== "katayoun" && cat !== "eskandar")) {
+    throw new RecordError("invalid");
+  }
+  return { enabled, start, calendar, currency, limitMinor, level, assistant, cat, sound };
+}
+
 export function validateSettings(input: unknown): Settings {
   const raw = asObject(input);
   const { locale, currency, theme } = raw;
@@ -215,7 +230,10 @@ export function validateSettings(input: unknown): Settings {
       !favoriteCategories.every((id) => isKnownCategory(id, customCategories))) {
     throw new RecordError("relationship");
   }
-  return { locale, currency: currency === "EUR" ? "IRT" : currency, theme, customCategories, favoriteCategories };
+  return {
+    locale, currency: currency === "EUR" ? "IRT" : currency, theme, customCategories, favoriteCategories,
+    ...(raw.spendingPlan !== undefined && { spendingPlan: validateSpendingPlan(raw.spendingPlan) }),
+  };
 }
 
 export function validateRelationships(tx: Transaction, settings: Settings, accounts: ReadonlyMap<string, Account>) {
