@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { dialogue, lines, type CatLine } from "../../src/lib/cat-dialogue";
 
 test.beforeEach(async ({ context, page, baseURL }) => {
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
@@ -72,4 +73,27 @@ test("the offline shell can open the plan and play Persian clips with reduced mo
   const cat = page.locator("[data-cat=katayoun]");
   await expect(cat).toContainText("کتایونم");
   expect(await cat.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+
+  const alternate = page.waitForResponse((res) => res.url().endsWith("/katayoun-hello-2.mp3"));
+  await page.getByRole("button", { name: "Katayoun" }).click();
+  await expect(cat).toContainText(lines.katayoun.hello[1]);
+  expect((await alternate).fromServiceWorker()).toBe(true);
+
+  const clips = (["katayoun", "eskandar"] as const).flatMap((name) =>
+    (Object.keys(lines[name]) as CatLine[]).flatMap((line) =>
+      [false, true].map((alternate) => dialogue(name, line, alternate)),
+    ),
+  );
+  expect(new Set(clips.map((clip) => clip.text)).size).toBe(36);
+  const sources = [...new Set(clips.map((clip) => clip.src))];
+  expect(sources).toHaveLength(36);
+  await page.evaluate(async (urls) => {
+    const audio = new OfflineAudioContext(1, 1, 44100);
+    for (const url of urls) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`Missing offline clip ${url}`);
+      const buffer = await audio.decodeAudioData(await response.arrayBuffer());
+      if (buffer.duration < 1) throw new Error(`Incomplete clip ${url}`);
+    }
+  }, sources);
 });

@@ -7,9 +7,11 @@
 .stage {
   --size: clamp(92px, 28vw, 116px);
   --delay: 540ms;
+  --accent: #f29554;
+  container-type: inline-size;
   position: absolute;
   inset: auto 0 100%;
-  height: calc(var(--size) + 128px);
+  height: calc(var(--size) + 154px);
   overflow: hidden;
   pointer-events: none;
   direction: ltr;
@@ -43,38 +45,44 @@
   animation: ground 660ms ease-out both;
 }
 
+.stage[data-cat="eskandar"] { --accent: #76bdbb; }
+
 .bubble {
   position: absolute;
-  bottom: calc(var(--size) + 10px);
+  bottom: calc(var(--size) + 14px);
   left: 14px;
   width: max-content;
-  max-width: min(75%, 222px);
-  padding: 10px 15px;
+  max-width: min(85%, 252px);
+  padding: 11px 17px;
+  border: 2px solid var(--accent);
   border-radius: 22px;
-  background: var(--elevated);
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 650;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 15px;
+  font-weight: 700;
   line-height: 1.75;
   text-align: center;
   text-wrap: balance;
-  filter: drop-shadow(0 2px 1px rgb(var(--shadow) / 10%)) drop-shadow(0 6px 14px rgb(var(--shadow) / 14%));
+  filter: drop-shadow(0 3px 2px rgb(24 15 9 / 14%)) drop-shadow(0 7px 12px rgb(24 15 9 / 18%));
   transform-origin: 25% 100%;
   animation: speak 340ms var(--delay) both;
 }
 
-.bubble::after, .bubble::before {
+/* The tail follows the cat's head across the full range of nav widths. */
+.bubble::after {
   content: "";
   position: absolute;
-  left: 38px;
-  bottom: -6px;
-  width: 16px;
-  height: 16px;
-  background: var(--elevated);
-  border-radius: 100%;
+  left: calc(18cqw - 26px);
+  bottom: -9px;
+  width: 17px;
+  height: 17px;
+  background: var(--ink);
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  border-bottom-right-radius: 5px;
+  transform: rotate(45deg) skew(-8deg, -8deg);
 }
 
-.bubble::after { left: 50px; bottom: -13px; width: 7px; height: 7px; }
 .stage[data-bye="true"] { --delay: 210ms; }
 .stage[data-bye="true"] .jump { animation: droop 420ms ease-out both; }
 .stage[data-leaving="true"] .jump { animation: hopDown 590ms both; }
