@@ -14,6 +14,7 @@ import { AccountField, resolveAccountInput } from "./account-field";
 import { CategoryPicker } from "./category-picker";
 import { FieldSelect } from "./field-select";
 import { Sheet } from "./sheet";
+import { SpendingExclusion } from "./spending-exclusion";
 import { useStore, type TxSheetDraft } from "./store";
 import { TransactionDateField } from "./transaction-date-field";
 import { TransactionTimeField } from "./transaction-time-field";
@@ -128,6 +129,7 @@ export function TransactionSheet({
   const [category, setCategory] = useState<CategoryId>(
     draft ? defaultCategory : (existing?.category ?? defaultCategory),
   );
+  const [excluded, setExcluded] = useState(draft?.excludeFromSpendingPlan ?? !!existing?.excludeFromSpendingPlan);
   const [unnecessary, setUnnecessary] = useState<boolean>(
     draft?.unnecessary ?? !!existing?.unnecessary,
   );
@@ -175,7 +177,7 @@ export function TransactionSheet({
         id,
         kind,
         category,
-        draft: { kind, amountText, title, note, unnecessary, fromAccount, toAccount, currency, dateText, timeText, accountId, accountName, bank },
+        draft: { kind, amountText, title, note, unnecessary, excludeFromSpendingPlan: excluded, fromAccount, toAccount, currency, dateText, timeText, accountId, accountName, bank },
       },
     });
     navigateWithRouter(router, "/app/categories?new=1");
@@ -262,6 +264,7 @@ export function TransactionSheet({
         ? existing.bank : account?.bank ?? storedAccount?.bank ?? enteredBank,
       balance: existing?.balance ?? null,
       source: existing?.source ?? (existing ? "legacy" : "manual"),
+      excludeFromSpendingPlan: kind === "expense" && excluded ? true : undefined,
       unnecessary: kind === "expense" && !balanceOnly && unnecessary ? true : undefined,
       fromAccount: transfer ? from : undefined,
       toAccount: transfer ? to : undefined,
@@ -356,6 +359,7 @@ export function TransactionSheet({
           </div>
         )}
 
+        {kind === "expense" && <SpendingExclusion checked={excluded} onChange={setExcluded} />}
         <div className="flex flex-col gap-3">
           <TransactionDateField id={`${ids}-date`} label={words.date} locale={locale} value={dateText} onChange={(value) => { setDateText(value); setErrors((current) => ({ ...current, date: false })); }} error={errors.date ? words.invalidDate : undefined} />
           <TransactionTimeField

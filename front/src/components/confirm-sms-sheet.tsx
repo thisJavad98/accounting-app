@@ -17,6 +17,7 @@ import { CategoryPicker } from "./category-picker";
 import { FieldSelect } from "./field-select";
 import { DeferredImage } from "./deferred-image";
 import { Sheet } from "./sheet";
+import { SpendingExclusion } from "./spending-exclusion";
 import { useStore } from "./store";
 import { TransactionDateField } from "./transaction-date-field";
 import { TransactionTimeField } from "./transaction-time-field";
@@ -51,6 +52,7 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
     return initialBalanceCurrency ? formatMoney(tx.balance, locale, initialBalanceCurrency) : formatAmountInput(String(tx.balance), locale, 0);
   });
   const [balanceCurrency, setBalanceCurrency] = useState<Currency | "">(initialBalanceCurrency);
+  const [excluded, setExcluded] = useState(false);
   const [kind, setKind] = useState<TxKind | "">(review.missingKind ? "" : tx.kind);
   const [bank, setBank] = useState(() => localizeDigits(tx.bank, locale));
   const [accountId, setAccountId] = useState(tx.accountId ?? "");
@@ -124,6 +126,7 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
         ...tx,
         at: date === statedDay && time === review.clock && tx.smsAt !== undefined ? tx.smsAt : at,
         kind,
+        excludeFromSpendingPlan: kind === "expense" && excluded ? true : undefined,
         amount: value,
         originalCurrency: currency || balanceCurrency || settings.currency,
         balance: balanceValue,
@@ -223,6 +226,7 @@ export function ConfirmSmsSheet({ tx, review, old }: { tx: Transaction; review: 
             </div>
           </>
         )}
+        {kind === "expense" && <SpendingExclusion checked={excluded} onChange={setExcluded} />}
         {review.missingDate && review.writtenDate && <p className="text-sm text-muted">{smart.dateAsWritten} <bdi>{localizeDigits(review.writtenDate, locale)}</bdi></p>}
         <TransactionDateField id={`${ids}-date`} label={copy.date} value={date} locale={locale} onChange={setDate} />
         <div className="grid gap-3">

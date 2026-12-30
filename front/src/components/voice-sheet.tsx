@@ -13,11 +13,12 @@ import type { Account, Currency } from "@/lib/types";
 import { parseVoiceExpenses, type VoiceExpense } from "@/lib/voice-expenses";
 import { FieldSelect } from "./field-select";
 import { Sheet } from "./sheet";
+import { SpendingExclusion } from "./spending-exclusion";
 import { useStore } from "./store";
 import { inputClass, primaryButton, secondaryButton } from "./ui";
 import { VoiceRecorder } from "./voice-recorder";
 
-type Draft = Omit<VoiceExpense, "amount"> & { id: string; amountText: string; accountId?: string };
+type Draft = Omit<VoiceExpense, "amount"> & { id: string; amountText: string; accountId?: string; excludeFromSpendingPlan?: boolean };
 
 function compatible(account: Account, currency: Currency) {
   return account.currency === currency || (isIranianCurrency(account.currency) && isIranianCurrency(currency));
@@ -97,6 +98,7 @@ export function VoiceSheet() {
     try {
       if (await saveTransaction({
         id: row.id, kind: "expense", at, title: row.title.trim(), note: "", category: row.category,
+        excludeFromSpendingPlan: row.excludeFromSpendingPlan,
         amount, originalCurrency: row.currency, bank: row.bank, accountId: row.accountId,
         source: "voice", balance: null,
       })) {
@@ -179,6 +181,10 @@ export function VoiceSheet() {
                     </FieldSelect>
                   </label>
                 </div>
+                <SpendingExclusion
+                  checked={!!row.excludeFromSpendingPlan}
+                  onChange={(checked) => change(row.id, { excludeFromSpendingPlan: checked })}
+                />
                 {!amount && <p className="text-xs text-danger">{fa ? "مبلغ کامل و معتبر را وارد کنید." : "Enter a valid full amount."}</p>}
                 {!!amount && row.checkAmount && <p className="text-xs leading-5 text-danger">{fa ? "مبلغ و واحد را بررسی کنید. اگر منظورتان هزار تومان است، مبلغ کامل را بنویسید." : "Check the amount and unit. Enter the full amount, including thousands."}</p>}
                 <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">

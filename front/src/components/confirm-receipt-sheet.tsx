@@ -11,6 +11,7 @@ import type { CategoryId, Currency, Locale, Transaction, TxKind } from "@/lib/ty
 import { CategoryPicker } from "./category-picker";
 import { FieldSelect } from "./field-select";
 import { Sheet } from "./sheet";
+import { SpendingExclusion } from "./spending-exclusion";
 import { useStore } from "./store";
 import { TransactionDateField } from "./transaction-date-field";
 import { TransactionTimeField } from "./transaction-time-field";
@@ -34,6 +35,7 @@ export function ConfirmReceiptSheet({ tx, review, old }: { tx: Transaction; revi
     if (review.missingAmount || !tx.originalCurrency) return "";
     return formatMoney(tx.amount, locale, tx.originalCurrency);
   });
+  const [excluded, setExcluded] = useState(false);
   const [kind, setKind] = useState<TxKind>(tx.kind);
   const [bank, setBank] = useState(() => localizeDigits(tx.bank, locale));
   const [title, setTitle] = useState(() => localizeDigits(tx.title, locale));
@@ -61,6 +63,7 @@ export function ConfirmReceiptSheet({ tx, review, old }: { tx: Transaction; revi
         ...tx,
         at,
         kind,
+        excludeFromSpendingPlan: kind === "expense" && excluded ? true : undefined,
         amount: value,
         originalCurrency: currency,
         bank: bank.trim(),
@@ -113,6 +116,7 @@ export function ConfirmReceiptSheet({ tx, review, old }: { tx: Transaction; revi
             </FieldSelect>
           </label>
         </div>
+        {kind === "expense" && <SpendingExclusion checked={excluded} onChange={setExcluded} />}
         <TransactionDateField id={`${ids}-date`} label={copy.date} value={date} locale={locale} onChange={setDate} />
         <TransactionTimeField id={`${ids}-time`} label={t.form.when} value={time} locale={locale} onChange={setTime} />
         <label className="grid gap-1.5 text-sm font-semibold">

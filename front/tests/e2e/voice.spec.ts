@@ -5,13 +5,20 @@ import { DEFAULT_SETTINGS } from "../../src/lib/records";
 test.use({
   serviceWorkers: "block",
   permissions: ["microphone"],
-  launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
+  launchOptions: {
+    args: [
+      "--use-fake-device-for-media-stream",
+      "--use-fake-ui-for-media-stream",
+      // Headless Chromium can stall opening its fake microphone on macOS.
+      ...(process.platform === "darwin" ? ["--disable-features=AudioServiceOutOfProcess"] : []),
+    ],
+  },
 });
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-29-dongi-plus");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-30-spending");
   });
 });
 

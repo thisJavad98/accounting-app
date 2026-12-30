@@ -7,7 +7,7 @@ test("release notes open after onboarding and the update button is available", a
 
   const notes = page.getByRole("dialog", { name: "دخل به‌روز شد" });
   await expect(notes).toBeVisible();
-  await expect(notes.getByText("کد QR کافه را در دَنگی دُنگی اسکن کنید و بدون ساخت حساب به گروه بپیوندید.", { exact: true })).toBeVisible();
+  await expect(notes.getByText("در تنظیمات، مدیریت هزینه را فعال کنید و برای خرج‌های امروز تا آخر ماه سقف بگذارید.", { exact: true })).toBeVisible();
   await expect(notes.getByRole("button", { name: "به‌روزرسانی برنامه" })).toBeVisible();
   await notes.getByRole("button", { name: "متوجه شدم", exact: true }).click();
   await expect(notes).toBeHidden();

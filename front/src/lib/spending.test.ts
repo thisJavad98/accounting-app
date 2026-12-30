@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { exportBackup, previewBackup } from "./backup";
 import { fromDayKey } from "./dates";
-import { DEFAULT_SETTINGS, validateSettings } from "./records";
+import { summarizeTransactions } from "./finance";
+import { DEFAULT_SETTINGS, validateSettings, validateTransaction } from "./records";
 import { expenseLine, spendingStatus } from "./spending";
 import type { SpendingPlan, Transaction } from "./types";
 
@@ -65,4 +66,19 @@ test("settings and backups accept previous versions and validate the optional sp
   for (const invalid of [{ start: "2026-02-31" }, { limitMinor: 0 }, { level: "unknown" }, { cat: "../other" }]) {
     assert.throws(() => validateSettings({ ...settings, spendingPlan: { ...plan, ...invalid } }));
   }
+});
+
+test("an excluded expense stays in reports and backups without affecting the plan or assistant", () => {
+  const excluded = { ...tx(80), title: "Refundable deposit", source: "manual", excludeFromSpendingPlan: true } as const;
+  const json = exportBackup({ settings: DEFAULT_SETTINGS, accounts: [], holdings: [], transactions: [excluded] });
+  const [restored] = previewBackup(json, "IRT").data.transactions;
+  assert.equal(restored.excludeFromSpendingPlan, true);
+  const entries = [restored, { ...tx(20), id: "lunch" }];
+  assert.equal(summarizeTransactions(entries)[0].expenses, 100);
+  const status = spendingStatus(plan, entries, plan.start);
+  assert.equal(status.percent, 20);
+  assert.equal(expenseLine(plan, restored, status), null);
+  assert.equal(spendingStatus(plan, [{ ...restored, originalCurrency: "USD" }], plan.start).skipped, 0);
+  assert.equal(validateTransaction({ ...excluded, kind: "income" }).excludeFromSpendingPlan, undefined);
+  assert.throws(() => validateTransaction({ ...excluded, excludeFromSpendingPlan: "false" }));
 });

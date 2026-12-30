@@ -69,6 +69,7 @@ export type Transaction = {
   receiptAccountSuffix?: string;
   /** Marked by the user in the month-end report as an unnecessary buy to cut/save. */
   unnecessary?: boolean;
+  excludeFromSpendingPlan?: boolean;
   /** Transfers only: the account the money left. */
   fromAccount?: string;
   /** Transfers only: the account the money arrived in. */

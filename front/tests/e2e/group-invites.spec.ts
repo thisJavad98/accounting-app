@@ -36,7 +36,7 @@ async function setup(page: Page, standalone = false, fresh = false, clipboard = 
   await page.context().addCookies([{ name: "dk_lang", value: "en", url: test.info().project.use.baseURL! }]);
   await page.addInitScript(({ standalone, fresh, clipboard }) => {
     if (!fresh) localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-29-dongi-plus");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-30-spending");
     if (standalone) Object.defineProperty(navigator, "standalone", { configurable: true, value: true });
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
       async readText() { sessionStorage.setItem("clipboardReads", String(Number(sessionStorage.getItem("clipboardReads") ?? "0") + 1)); return clipboard; },

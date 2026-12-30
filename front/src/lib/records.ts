@@ -65,6 +65,7 @@ export function validateTransaction(input: unknown, fallbackCurrency?: Currency)
   const source = raw.source ?? (fallbackCurrency ? "legacy" : undefined);
   if (source !== "manual" && source !== "sms" && source !== "receipt" && source !== "voice" && source !== "legacy") throw new RecordError("invalid");
   if (raw.unnecessary !== undefined && typeof raw.unnecessary !== "boolean") throw new RecordError("invalid");
+  if (raw.excludeFromSpendingPlan !== undefined && typeof raw.excludeFromSpendingPlan !== "boolean") throw new RecordError("invalid");
   if (raw.smsBalanceOnly !== undefined && typeof raw.smsBalanceOnly !== "boolean") throw new RecordError("invalid");
   const [amount, amountMinor] = money(raw.amount, originalCurrency, raw.amountMinor);
   if (amountMinor < 0 || (amountMinor === 0 && kind !== "transfer" && source !== "legacy")) {
@@ -146,6 +147,7 @@ export function validateTransaction(input: unknown, fallbackCurrency?: Currency)
     receiptFingerprint,
     receiptTrackingFingerprint,
     receiptAccountSuffix,
+    excludeFromSpendingPlan: kind === "expense" && raw.excludeFromSpendingPlan === true ? true : undefined,
     unnecessary: kind === "expense" && raw.unnecessary === true ? true : undefined,
     accountId: optionalText(raw.accountId, 256) || undefined,
     fromAccount: kind === "transfer" ? optionalText(raw.fromAccount, 256) : undefined,

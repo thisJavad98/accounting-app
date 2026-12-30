@@ -22,6 +22,7 @@ import { pendingGroupInvite } from "@/lib/group-invite";
 import { hasConnectionMarker, testSmsConnection, writeShortcutStatus } from "@/lib/sms/connection";
 import { MAX_SMS_LENGTH } from "@/lib/sms-parser";
 import { isCustomCategoryId, newCustomCategoryId, parseFavoriteCategories } from "@/lib/categories";
+import { countsTowardPlan } from "@/lib/spending";
 import { RecordError } from "@/lib/records";
 import type { Account, AssistantCat, CategoryId, Currency, Locale, Settings, SpendingPlan, SmsImportMethod, Theme, Transaction, TxKind } from "@/lib/types";
 import { AppSplash, splashRemainingMs } from "./app-splash";
@@ -32,6 +33,7 @@ export type TxSheetDraft = {
   title: string;
   note: string;
   unnecessary: boolean;
+  excludeFromSpendingPlan?: boolean;
   fromAccount?: string;
   toAccount?: string;
   currency?: Currency;
@@ -254,7 +256,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const onInsert = useCallback((record?: Transaction) => {
     if (settings.spendingPlan?.enabled && settings.spendingPlan.assistant &&
-        record?.kind === "expense" && !record.smsBalanceOnly) {
+        record && countsTowardPlan(record)) {
       setPreview(null);
       setNewExpenses((queue) => [...queue, record]);
     }

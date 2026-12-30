@@ -15,6 +15,25 @@ export type ReleaseNote = {
 /** Newest production release first. Add a new entry whenever production ships user-facing changes. */
 export const RELEASES: ReleaseNote[] = [
   {
+    id: "2026-12-30-spending",
+    date: { fa: "۹ دی ۱۴۰۵", en: "30 December 2026" },
+    title: { fa: "مدیریت هزینه با کتایون و اسکندر", en: "Spending plans with Katayoun and Eskandar" },
+    items: [
+      {
+        fa: "در تنظیمات، مدیریت هزینه را فعال کنید و برای خرج‌های امروز تا آخر ماه سقف بگذارید.",
+        en: "Turn on Spending plan in Settings and set a limit from today through the end of the month.",
+      },
+      {
+        fa: "ماندهٔ بودجه را در صفحهٔ اصلی ببینید. اگر دوست داشتید، کتایون یا اسکندر با صدای فارسی نزدیک شدن به سقف را یادآوری می‌کند.",
+        en: "See your remaining budget on the home screen. Choose Katayoun or Eskandar for optional spoken reminders in Persian.",
+      },
+      {
+        fa: "هنگام ثبت یا ویرایش، می‌توانید خرجی را از بودجه کنار بگذارید. مبلغ آن همچنان در گزارش‌ها و ماندهٔ حساب لحاظ می‌شود.",
+        en: "Exclude individual expenses from your plan when adding or editing them. They still count in reports and account balances.",
+      },
+    ],
+  },
+  {
     id: "2026-12-29-dongi-plus",
     date: { fa: "۸ دی ۱۴۰۵", en: "29 December 2026" },
     title: { fa: "گروه‌های دخل‌پلاس در دَنگی دُنگی", en: "DakhlPlus groups in Dongi Dongi" },

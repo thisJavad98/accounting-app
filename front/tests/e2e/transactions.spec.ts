@@ -4,7 +4,7 @@ test.beforeEach(async ({ context, page, baseURL }) => {
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
   await page.addInitScript(() => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-29-dongi-plus");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-30-spending");
   });
   await page.goto("/app");
 });
@@ -13,6 +13,7 @@ test("edits date, account, money and classification and refreshes transaction fi
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: /Add manually/ }).click();
   const editor = page.getByRole("dialog", { name: "Log a payment" });
+  await expect(editor.getByRole("checkbox", { name: /Exclude from spending plan/ })).toHaveCount(0);
   await editor.getByRole("combobox", { name: "Currency", exact: true }).selectOption("USD");
   await editor.getByLabel("Amount", { exact: true }).fill("-12.34");
   await editor.getByLabel("Title", { exact: true }).fill("Synthetic studio lunch");

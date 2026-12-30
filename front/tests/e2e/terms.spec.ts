@@ -7,7 +7,7 @@ async function setup(page: Page, locale: string) {
   await page.context().addCookies([{ name: "dk_lang", value: locale, url: test.info().project.use.baseURL! }]);
   await page.addInitScript(() => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-29-dongi-plus");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-30-spending");
   });
 }
 

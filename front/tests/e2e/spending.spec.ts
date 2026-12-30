@@ -5,7 +5,7 @@ test.beforeEach(async ({ context, page, baseURL }) => {
   await context.addCookies([{ name: "dk_lang", value: "en", url: baseURL! }]);
   await page.addInitScript(() => {
     localStorage.setItem("dakhl:onboarding:v1", "1");
-    localStorage.setItem("dakhl:release-notes:seen", "2026-12-29-dongi-plus");
+    localStorage.setItem("dakhl:release-notes:seen", "2026-12-30-spending");
     localStorage.setItem("dakhl:whats-new:portfolio-v1", "1");
   });
 });
@@ -96,4 +96,61 @@ test("the offline shell can open the plan and play Persian clips with reduced mo
       if (buffer.duration < 1) throw new Error(`Incomplete clip ${url}`);
     }
   }, sources);
+});
+
+test("an expense can be excluded, saved and counted again on edit", async ({ page }) => {
+  await page.goto("/app/settings/spending");
+  await page.getByRole("switch", { name: "Monthly spending limit" }).click();
+  await page.getByLabel("Spending limit", { exact: true }).fill("1000");
+  await page.getByRole("button", { name: "Enable spending plan" }).click();
+  await page.getByRole("switch", { name: "Spending assistant" }).click();
+  await expect(page.locator("[data-cat=katayoun]")).toBeVisible();
+  await page.goto("/app");
+  const card = page.locator('a[href="/app/settings/spending"]');
+  await expect(card).toContainText("Spent 0 of");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Add manually/ }).click();
+  const dialog = page.getByRole("dialog");
+  const option = dialog.getByRole("checkbox", { name: /Exclude from spending plan/ });
+  await expect(option).not.toBeChecked();
+  await dialog.getByText("Income", { exact: true }).click();
+  await expect(option).toHaveCount(0);
+  await dialog.getByText("Expense", { exact: true }).click();
+  await dialog.getByLabel("Amount", { exact: true }).fill("400");
+  await dialog.getByLabel("Title", { exact: true }).fill("Deposit");
+  await option.check();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  const row = page.getByRole("button", { name: /Deposit.*400/ });
+  await expect(row).toBeVisible();
+  await expect(card).toContainText("Spent 0 of");
+  await expect(page.locator("[data-cat]")).toHaveCount(0);
+  await page.reload();
+  await row.click();
+  await expect(option).toBeChecked();
+  await option.uncheck();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card).toContainText("40%");
+});
+
+test("voice review keeps the choice separate for each expense without an assistant", async ({ page }) => {
+  await page.goto("/app/settings/spending");
+  await page.getByRole("switch", { name: "Monthly spending limit" }).click();
+  await page.getByLabel("Spending limit", { exact: true }).fill("200000");
+  await page.getByRole("button", { name: "Enable spending plan" }).click();
+  await expect(page.getByRole("switch", { name: "Spending assistant" })).not.toBeChecked();
+  await page.goto("/app");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: /Voice expenses/ }).click();
+  await page.getByRole("button", { name: "Enter text instead" }).click();
+  await page.getByLabel("Transcript").fill("ناهار صد و پنجاه هزار تومن و تاکسی هشتاد هزار تومن");
+  await page.getByRole("button", { name: "Find expenses" }).click();
+  const choices = page.getByRole("checkbox", { name: /Exclude from spending plan/ });
+  await expect(choices).toHaveCount(2);
+  await choices.first().check();
+  const confirm = page.getByRole("button", { name: "Confirm expense" });
+  await confirm.first().click();
+  await expect(choices).toHaveCount(1);
+  await expect(choices).not.toBeChecked();
+  await confirm.click();
+  await expect(page.locator('a[href="/app/settings/spending"]')).toContainText("40%");
 });

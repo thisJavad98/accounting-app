@@ -33,6 +33,7 @@ Defined in `src/lib/types.ts` and validated in `src/lib/records.ts`.
 | `accountId` | Optional linked account. |
 | `balance`, `balanceMinor`, `balanceCurrency` | Bank-reported remaining balance, if any. |
 | `source` | `manual`, `sms`, `receipt`, `voice`, or `legacy`. |
+| `excludeFromSpendingPlan` | Optional expense flag. Skips the monthly limit and assistant while keeping the expense in balances and reports. |
 | `unnecessary` | Expense classification only. Does not change `amount`. |
 | `fromAccount`, `toAccount` | Transfer endpoints. |
 | `smsFingerprint` | SHA-256 of the normalized SMS. Unique when present. |

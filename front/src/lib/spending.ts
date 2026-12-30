@@ -9,6 +9,10 @@ export const thresholds = {
   strict: [40, 70],
 } as const;
 
+export function countsTowardPlan(tx: Transaction) {
+  return tx.kind === "expense" && !tx.smsBalanceOnly && !tx.excludeFromSpendingPlan;
+}
+
 export function spendingStatus(plan: SpendingPlan, transactions: readonly Transaction[], today: string, rate?: number | null) {
   const days = monthDays(today, plan.calendar);
   const start = plan.start > days[0] ? plan.start : days[0];
@@ -16,7 +20,7 @@ export function spendingStatus(plan: SpendingPlan, transactions: readonly Transa
   let spent = BigInt(0);
   let skipped = 0;
   for (const tx of transactionsInDays(transactions, start, end)) {
-    if (tx.kind !== "expense" || tx.smsBalanceOnly) continue;
+    if (!countsTowardPlan(tx)) continue;
     const amount = convertMinor(transactionMinor(tx), transactionCurrency(tx), plan.currency, rate);
     if (amount === null) skipped++;
     else spent += amount;
@@ -31,7 +35,7 @@ export function spendingStatus(plan: SpendingPlan, transactions: readonly Transa
 }
 
 export function expenseLine(plan: SpendingPlan, tx: Transaction, status: ReturnType<typeof spendingStatus>, rate?: number | null) {
-  if (!plan.enabled || !plan.assistant || tx.kind !== "expense" || tx.smsBalanceOnly) return null;
+  if (!plan.enabled || !plan.assistant || !countsTowardPlan(tx)) return null;
   const date = dayKey(new Date(tx.at));
   if (date < status.start || date > status.end ||
       convertMinor(transactionMinor(tx), transactionCurrency(tx), plan.currency, rate) === null) return "logged";
