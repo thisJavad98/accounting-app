@@ -1,4 +1,4 @@
-const CACHE = "dakhl-shell-2026-12-30-assist-voices-v3";
+const CACHE = "dakhl-shell-2026-12-30-assist-voices-v4";
 const SHELL = [
   "/app",
   "/app/transactions",
